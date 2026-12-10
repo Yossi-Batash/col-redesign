@@ -1,5 +1,6 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseList } from '../_lib/parse.js';
+import { enrichSourceCategories } from '../_lib/enrich.js';
 import { CATEGORIES } from '../_lib/categories.js';
 
 export { CATEGORIES };
@@ -33,7 +34,7 @@ async function freshHomepageItems(page) {
       }
     }
   }
-  return all;
+  return enrichSourceCategories(all);
 }
 
 export async function onRequestGet(context) {
