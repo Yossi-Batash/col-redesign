@@ -20,7 +20,9 @@ export async function fetchCol(path) {
 // Cache one complete successful endpoint response, never individual articles.
 export async function cachedEndpoint(context, build, ttl = 60) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const request = new Request(context.request.url, { method: 'GET' });
+  const cacheUrl = new URL(context.request.url);
+  cacheUrl.searchParams.set('__cache_version', 'source-labels-v1');
+  const request = new Request(cacheUrl.toString(), { method: 'GET' });
   if (cache) {
     try {
       const hit = await cache.match(request);
