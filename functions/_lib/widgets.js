@@ -155,7 +155,7 @@ export function parseMazlat(html) {
   const seen = new Set();
   for (const candidate of candidates) {
     if (/<(?:style|script|nav|header|footer)\b/i.test(candidate.block) || /@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text)) continue;
-    const text = candidate.text.replace(/\s+/g, ' ').trim();
+    const text = candidate.text.replace(/\bהוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (text.length < 30 || text.length > 700) continue;
     const normalized = text.replace(/^(?:לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)\s*/,'').slice(0, 180);
     if (seen.has(normalized)) continue;
@@ -215,7 +215,7 @@ export function parseEvents(html) {
   const weddings=weddingCandidates.map((x,i)=>{
     const lines=x.block.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|div|li|h[1-6])>/gi,'\n').split('\n').map((line)=>stripTags(line)).filter(Boolean);
     const text=lines.join(' · ').replace(/\s+/g,' ').trim();
-    const key=(lines.find((line)=>line.includes('&')||/חתונת|שמחת נישואי/.test(line))||lines[0]||text).replace(/\s+/g,' ').slice(0,90);if(!text||weddingSeen.has(key))return null;weddingSeen.add(key);
+    const coupleLine=lines.find((line)=>line.includes('&')||/חתונת|שמחת נישואי/.test(line))||lines[0]||text;const hallIdentity=lines.find((line)=>/בית|אולם|היכל|אוהל|זלטא/.test(line))||'';const key=(coupleLine+'|'+hallIdentity).normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().slice(0,180);if(!text||weddingSeen.has(key))return null;weddingSeen.add(key);
     const dateLine=lines.find((line)=>/(כסלו|טבת|שבט|אדר|ניסן|אייר|סיון|תמוז|אב|אלול|תשרי|חשוון|מרחשוון)/.test(line))||'';
     const hallLine=lines.find((line)=>line.includes('·')&&line!==dateLine)||'';
     const couple=lines.find((line)=>line.includes('&')||/חתונת|שמחת נישואי/.test(line))||lines[0]||'';
