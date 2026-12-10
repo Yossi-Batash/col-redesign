@@ -12,7 +12,10 @@ export async function onRequestGet(context) {
       const { html } = await fetchCol(source);
       const parsed = parseList(html);
       const seen = new Set();
+      const terms = q.toLocaleLowerCase('he').split(/\s+/).filter(Boolean);
       const items = parsed.items.filter((item) => {
+        const haystack = `${item.title || ''} ${item.excerpt || ''}`.toLocaleLowerCase('he');
+        if (!terms.every((term) => haystack.includes(term))) return false;
         if (!item || item.id == null || seen.has(String(item.id))) return false;
         seen.add(String(item.id));
         return true;
