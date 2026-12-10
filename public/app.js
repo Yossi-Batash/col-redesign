@@ -188,15 +188,19 @@ async function renderHome() {
     const hero = items[0];
     const storyItems = (latest.shluchimStory || []).slice(0, 8);
     const story = storyItems[0];
-    const mazalItems = (mazal.items || []).slice(0, 3);
-    const weddings = (events.weddings || []).slice(0, 4);
+    const mazalItems = (mazal.items || []).slice(0, 6);
+    const weddings = (events.weddings || []).slice(0, 6);
     const sidebar = latest.sidebar || [];
     const widgetItems = (prefix) => sidebar.filter((item) => String(item.label || '').startsWith(prefix + ':'));
     const mediaWidget = (title, list, emptyText) => '<section class="sidebar-widget"><h3>' + title + '</h3>' +
-      (list.length ? list.slice(0, 4).map((item) => '<a class="sidebar-media-link" href="' + esc(item.url) + '" target="_blank" rel="noopener">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy">' : '') + '<span>' + esc(item.label.replace(/^[^:]+:\s*/, '')) + '</span></a>').join('') : '<p class="source-note">' + emptyText + '</p>') + '</section>';
+      (list.length ? list.slice(0, 6).map((item) => {
+        const articleId = String(item.url || '').match(/\/news\/(\d+)/);
+        const href = articleId ? '/article/' + articleId[1] : item.url;
+        return '<a class="sidebar-media-link" href="' + esc(href) + '"' + (articleId ? '' : ' target="_blank" rel="noopener"') + '>' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy">' : '') + '<span>' + esc(item.label.replace(/^[^:]+:\s*/, '')) + '</span></a>';
+      }).join('') : '<p class="source-note">' + emptyText + '</p>') + '</section>';
     const storyWidget = '<section class="sidebar-widget story-widget"><h3>שלוחים סטורי</h3>' +
-      (story ? '<div class="story-feature" data-story-id="' + esc(String(story.id)) + '">' + (story.image ? '<img src="' + esc(story.image) + '" alt="" loading="lazy">' : '') + '<button type="button" class="story-play" data-story-play="' + esc(String(story.id)) + '">▶ נגן פרק</button><strong>' + esc(story.title) + '</strong><span>' + esc(story.city || '') + '</span><div class="story-player" id="storyPlayer"></div></div>' : '<p class="source-note">לא נמצאו פרקים זמינים במקור.</p>') +
-      (storyItems.length > 1 ? '<div class="story-links">' + storyItems.slice(1, 5).map((item) => '<a href="/article/' + item.id + '">' + esc(item.title) + '</a>').join('') + '</div>' : '') + '<a href="#/shluchim-story">לכל הפרקים ←</a></section>';
+      (story ? '<div class="story-feature" data-story-id="' + esc(String(story.id)) + '">' + (story.image ? '<img src="' + esc(story.image) + '" alt="" loading="lazy">' : '') + '<strong>' + esc(story.title) + '</strong><span>' + esc(story.city || '') + (story.number ? ' · פרק ' + esc(String(story.number)) : '') + '</span><div class="story-player" id="storyPlayer"><p class="source-note">טוען נגן מהכתבה המקורית…</p></div></div>' : '<p class="source-note">לא נמצאו פרקים זמינים במקור.</p>') +
+      (story && story.episodes && story.episodes.length ? '<div class="story-links">' + story.episodes.slice(0, 6).map((episode) => '<span>' + esc(episode) + '</span>').join('') + '</div>' : '') + (story ? '<a href="/article/' + story.id + '">לכתבה המלאה ←</a>' : '') + '</section>';
     const mazalWidget = '<section class="sidebar-widget"><h3>מזל טוב</h3>' +
       (mazalItems.length ? mazalItems.map((item) => '<article class="sidebar-mazal">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy">' : '') + '<p>' + esc(clipText(item.text, 115)) + '</p></article>').join('') : '<p class="source-note">אין כרגע ברכות זמינות במקור.</p>') + '<a href="#/mazal-tov">לכל הברכות ←</a></section>';
     const eventWidget = '<section class="sidebar-widget"><h3>לוח אירועים</h3>' +
@@ -214,21 +218,18 @@ async function renderHome() {
       eventWidget + diaryWidget +
       mediaWidget('הכי נצפים', widgetItems('הכי נצפים'), 'אין כרגע נתונים זמינים במקור.') +
       mediaWidget('סרטונים אחרונים', widgetItems('סרטונים'), 'אין כרגע סרטונים זמינים במקור.') +
-      mediaWidget('היום בהיסטוריה', widgetItems('היום בהיסטוריה'), 'אין כרגע פריטי היסטוריה זמינים במקור.') + '</aside></div>';
+      mediaWidget('היום בהיסטוריה', widgetItems('היום לפני'), 'אין כרגע פריטי היסטוריה זמינים במקור.') + '</aside></div>';
     wireFeedCarousel();
-    document.querySelectorAll('[data-story-play]').forEach((button) => button.addEventListener('click', async () => {
-      const id = button.dataset.storyPlay, player = $('#storyPlayer');
-      if (!player || !id) return;
-      button.disabled = true; button.textContent = 'טוען נגן…';
+    if (story) {
+      const player = $('#storyPlayer');
       try {
-        const article = await api('/api/article?id=' + encodeURIComponent(id));
-        if (article.video) player.innerHTML = '<div class="video-wrap"><iframe src="' + esc(article.video) + '" title="' + esc(article.title) + '" allowfullscreen loading="lazy"></iframe></div>';
-        else if (article.audioEmbed) player.innerHTML = '<div class="audio-embed"><iframe src="' + esc(article.audioEmbed) + '" title="האזנה ב־Spotify" loading="lazy"></iframe></div>';
-        else if (article.audio) player.innerHTML = '<audio controls autoplay src="' + esc(article.audio) + '"></audio>';
-        else player.innerHTML = '<p class="source-note">לא נמצא קובץ מדיה מוטמע בפרק המקור.</p>';
-      } catch (err) { player.textContent = err.message; }
-      button.textContent = 'הנגן נטען'; button.disabled = false;
-    }));
+        const article = await api('/api/article?id=' + encodeURIComponent(story.id));
+        const media = (article.video ? '<div class="video-wrap"><iframe src="' + esc(article.video) + '" title="' + esc(article.title) + '" allowfullscreen loading="lazy"></iframe></div>' : '') +
+          (article.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(article.audioEmbed) + '" title="האזנה ב־Spotify" loading="lazy"></iframe></div>' : '') +
+          (article.audio ? '<audio controls preload="none" src="' + esc(article.audio) + '"></audio>' : '');
+        if (player) player.innerHTML = media || '<p class="source-note">לא נמצא נגן מוטמע בפרק המקור.</p>';
+      } catch (err) { if (player) player.textContent = err.message; }
+    }
     const known = new Set(items.map((item) => String(item.id)));
     let page = 1;
     $('#loadMore').addEventListener('click', async (event) => {
@@ -372,7 +373,7 @@ async function renderPodcast() {
       const spotifyPlayer = item.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(item.audioEmbed) + '" title="האזנה ב־Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>' : '';
       const audioPlayer = item.audio ? '<audio controls preload="none" src="' + esc(item.audio) + '"></audio>' : '';
       const player = videoPlayer + spotifyPlayer + audioPlayer || '<p class="source-note">לא נמצא נגן מוטמע בפריט המקור הזה.</p>';
-      return '<article class="podcast-card">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<div><span class="tag-chip">' + esc(item.series) + '</span><h2>' + esc(item.title) + '</h2>' + (item.excerpt ? '<p>' + esc(clipText(item.excerpt, 220)) + '</p>' : '') + player + '<a href="' + esc(item.url) + '" target="_blank" rel="noopener">לכתבה המקורית ב־COL ←</a></div></article>';
+      return '<article class="podcast-card">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<div><span class="tag-chip">' + esc(item.series) + '</span><h2>' + esc(item.title) + '</h2>' + (item.excerpt ? '<p>' + esc(clipText(item.excerpt, 220)) + '</p>' : '') + player + '<a href="' + '/article/' + item.id + '">לפרק המלא באתר ←</a></div></article>';
     }).join('') + '</div>';
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
@@ -409,10 +410,10 @@ function sidebarZmanimMarkup() {
   try {
     const data = window.KosherZmanim.getZmanimJson({date, timeZoneId:city.tz, locationName:city.name, latitude:city.lat, longitude:city.lon, elevation:0, complexZmanim:true});
     const times = data.Zmanim || data.BasicZmanim || {};
-    const rows = [['הנץ החמה','Sunrise'],['חצות היום','Chatzos'],['שקיעה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];
-    return '<div class="sidebar-zmanim-grid">' + rows.map((row) => '<div><span>' + row[0] + '</span><strong>' + zmanTime(times[row[1]], city.tz) + '</strong></div>').join('') + '</div><small>' + hebrewDate(date) + ' · ' + city.name + '</small>';
+    return '<div class="sidebar-zmanim-grid">' + ZMAN_ROWS.map((row) => '<div><span>' + row[0] + '</span><strong>' + (times[row[1]] ? zmanTime(times[row[1]], city.tz) : '—') + '</strong></div>').join('') + '</div><small>' + hebrewDate(date) + ' · ' + city.name + '</small>';
   } catch { return '<p class="source-note">לא ניתן לחשב כרגע את זמני היום.</p>'; }
 }
+
 function cityByName(name){return ZMAN_CITIES.find(c=>c.name===name)||ZMAN_CITIES[0];}
 function dateInZone(zone,offset){const p=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const g=k=>p.find(x=>x.type===k)?.value;const d=new Date(g('year')+'-'+g('month')+'-'+g('day')+'T12:00:00');d.setDate(d.getDate()+offset);return d;}
 function zmanTime(value,zone){if(!value||value==='N/A')return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('he-IL',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);}
