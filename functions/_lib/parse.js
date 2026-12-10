@@ -283,14 +283,16 @@ export function parseArticle(html, id) {
   const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
   const categoryInfo = categoryFromMarkup(meta.articleSection || html.match(/<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category)["'][^>]*content=["']([^"']+)["']/i)?.[1] || '');
   const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
+  const tagCategory = categoryFromMarkup(tagM ? tagM[1] : '');
+  const resolvedCategory = categoryInfo.category ? categoryInfo : tagCategory;
   return {
     id: Number(id),
     title: meta.headline ? decodeEntities(meta.headline) : titleM ? stripTags(titleM[1]) : '',
     excerpt: meta.description ? decodeEntities(meta.description) : excerptM ? stripTags(excerptM[1]) : '',
     image: meta.image && meta.image[0] ? meta.image[0] : imgM ? imgM[1] : null,
     caption: capM ? stripTags(capM[1]) : '',
-    tag: tagM ? stripTags(tagM[1]) : (categoryInfo.category || ''),
-    category: categoryInfo.category,\n    categoryId: categoryInfo.categoryId,\n    kind: 'news',
+    tag: tagM ? stripTags(tagM[1]) : (resolvedCategory.category || ''),
+    category: resolvedCategory.category,\n    categoryId: resolvedCategory.categoryId,\n    kind: 'news',
     author: meta.author && meta.author.name ? meta.author.name : '',
     datePublished: meta.datePublished || '',
     dateModified: meta.dateModified || '',
