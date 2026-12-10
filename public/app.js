@@ -58,14 +58,11 @@ function hebrewDate(iso) {
  } catch { return ''; }
 }
 function displayHebrewDate(value){
- const raw=String(value||'').trim();
- if(!raw)return '';
- if(!/\d/.test(raw))return raw;
- const parsed=new Date(raw);
- if(!Number.isNaN(parsed.getTime()))return hebrewDate(parsed);
- const parts=raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
- if(parts){const date=new Date(Number(parts[3]),Number(parts[2])-1,Number(parts[1]),12);return Number.isNaN(date.getTime())?'':hebrewDate(date);}
- return '';
+ const raw=String(value||'').trim();if(!raw)return '';if(!/\d/.test(raw))return raw;
+ const parsed=new Date(raw);if(!Number.isNaN(parsed.getTime()))return hebrewDate(parsed);
+ const n=raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);if(n){const d=new Date(+n[3],+n[2]-1,+n[1],12);return Number.isNaN(d.getTime())?'':hebrewDate(d);}
+ const months={'בינואר':0,'בפברואר':1,'במרץ':2,'באפריל':3,'במאי':4,'ביוני':5,'ביולי':6,'באוגוסט':7,'בספטמבר':8,'באוקטובר':9,'בנובמבר':10,'בדצמבר':11};
+ const m=raw.match(/^(\d{1,2})\s+(בינואר|בפברואר|במרץ|באפריל|במאי|ביוני|ביולי|באוגוסט|בספטמבר|באוקטובר|בנובמבר|בדצמבר)\s+(\d{4})$/);if(m){const d=new Date(+m[3],months[m[2]],+m[1],12);return Number.isNaN(d.getTime())?'':hebrewDate(d);}return '';
 }
 function hebrewToday(){return hebrewDate(new Date());}
 function relTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';const mins=Math.max(0,Math.round((Date.now()-d)/60000));if(mins<1)return 'עכשיו';if(mins===1)return 'לפני דקה';if(mins<60)return `לפני ${mins} דקות`;const h=Math.floor(mins/60);if(h===1)return 'לפני שעה';if(h<24)return `לפני ${h} שעות`;const days=Math.floor(h/24);if(days===1)return 'אתמול';if(days<7)return `לפני ${days} ימים`;return hebrewDate(iso);}
@@ -205,9 +202,13 @@ function wireFeedCarousel() {
     const touch=event.changedTouches[0],dx=touch.clientX-startX,dy=touch.clientY-startY;
     if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))move(dx<0?3:-3);
   },{passive:true});
-  let pointerX=0;
-  viewport.addEventListener('pointerdown',(event)=>{if(mobile()||event.pointerType==='touch')return;pointerX=event.clientX;});
-  viewport.addEventListener('pointerup',(event)=>{if(mobile()||event.pointerType==='touch'||!pointerX)return;const dx=event.clientX-pointerX;pointerX=0;if(Math.abs(dx)>55)move(dx<0?3:-3);});
+  let pointerX=0,dragging=false;
+  viewport.addEventListener('pointerdown',event=>{if(mobile()||event.pointerType!=='mouse'||event.button!==0)return;pointerX=event.clientX;dragging=true;viewport.setPointerCapture?.(event.pointerId);viewport.classList.add('is-dragging');});
+  viewport.addEventListener('pointermove',event=>{if(dragging&&Math.abs(event.clientX-pointerX)>5)event.preventDefault();});
+  const finishDrag=event=>{if(!dragging)return;const dx=event.clientX-pointerX;dragging=false;pointerX=0;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35)move(dx<0?3:-3);};
+  viewport.addEventListener('pointerup',finishDrag);
+  viewport.addEventListener('pointercancel',()=>{dragging=false;pointerX=0;viewport.classList.remove('is-dragging');});
+  viewport.addEventListener('lostpointercapture',()=>{dragging=false;pointerX=0;viewport.classList.remove('is-dragging');});
   viewport.addEventListener('scroll',()=>{
     if(!mobile())return;
     const first=track.firstElementChild;if(!first)return;
@@ -225,11 +226,9 @@ async function renderHome() {
     const feedPromise = api('/api/feed').catch(() => ({items:[]}));
     const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
     const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
-    const results = await Promise.allSettled([api('/api/latest?page=1&fast=1')]);
-    const latest = results[0].status === 'fulfilled' ? results[0].value : {items:[],hero:null,sidebar:[],shluchimStory:[]};
-    const feed = {items:[]};
-    const mazal = {items:[]};
-    const events = {weddings:[],sections:[]};
+    const [latest, feed, mazal, events] = await Promise.all([
+      api('/api/latest?page=1&fast=1'), feedPromise, mazalPromise, eventsPromise
+    ]);
     latestCache[1] = latest;
     const items = (latest.items || []).filter((item) => item && item.id != null).sort((a, b) => newsTimestamp(b) - newsTimestamp(a));
     if (!items.length) { app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
@@ -240,12 +239,12 @@ async function renderHome() {
     const weddings = (events.weddings || []).slice(0, 6);
     const sidebar = latest.sidebar || [];
     const widgetItems = (prefix) => sidebar.filter((item) => String(item.label || '').startsWith(prefix + ':'));
-    const mediaWidget = (title, list) => list.length ? '<section class="sidebar-widget"><h3>' + title + '</h3>' +
+    const mediaWidget = (title, list) => '<section class="sidebar-widget"><h3>' + title + '</h3>' +
       list.slice(0, 6).map((item) => {
         const articleId = String(item.url || '').match(/\/news\/(\d+)/);
         const href = articleId ? '/article/' + articleId[1] : item.url;
         return '<a class="sidebar-media-link" href="' + esc(href) + '"' + (articleId ? '' : ' target="_blank" rel="noopener"') + '>' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy">' : '') + '<span>' + esc(item.label.replace(/^[^:]+:\s*/, '')) + '</span></a>';
-      }).join('') + '</section>' : '';
+      }).join('') + (list.length ? '' : '<p class="source-note">אין כרגע פריטים זמינים במקור.</p>') + '</section>';
     const storyWidget = '<section class="sidebar-widget story-widget"><h3>שלוחים סטורי</h3>' +
       (story ? '<div class="story-feature" data-story-id="' + esc(String(story.id)) + '">' + (story.image ? '<img src="' + esc(story.image) + '" alt="" loading="lazy">' : '') + '<strong>' + esc(story.title) + '</strong><span>' + esc(story.city || '') + (story.number ? ' · פרק ' + esc(String(story.number)) : '') + '</span><div class="story-player" id="storyPlayer"><p class="source-note">טוען נגן מהכתבה המקורית…</p></div></div>' : '<p class="source-note">לא נמצאו פרקים זמינים במקור.</p>') +
       (story && story.episodes && story.episodes.length ? '<div class="story-links">' + story.episodes.filter((episode) => !story.number || !new RegExp('פרק\\s*' + story.number + '(?:\\D|$)').test(episode)).slice(0, 6).map((episode) => '<span>' + esc(episode) + '</span>').join('') + '</div>' : '') + (story ? '<a href="/article/' + story.id + '">לכתבה המלאה ←</a>' : '') + '</section>';
@@ -263,8 +262,8 @@ async function renderHome() {
     const heroFeed = (feed.items || []).filter((item) => !excludedHeroIds.has(String(item.id)) && !isStoryDuplicate(item));
     let gridItems = items.filter((item) => !excludedHeroIds.has(String(item.id)) && !feedIds.has(String(item.id)) && !isStoryDuplicate(item));
     app.innerHTML =
-      '<section class="home-hero" aria-label="הידיעה האחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
-      '<div class="home-hero-copy"><span class="hero-kicker">הידיעה האחרונה</span><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
+      '<section class="home-hero" aria-label="כתבה ראשית">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
+      '<div class="home-hero-copy"><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
       (hero.excerpt ? '<p>' + esc(clipText(hero.excerpt, 250)) + '</p>' : '') + '<a class="hero-read" href="/article/' + hero.id + '">לכתבה המלאה ←</a></div></section>' +
       feedCarouselMarkup(heroFeed) + '<div class="home-layout"><main class="home-main"><div class="section-head"><h2>כל החדשות</h2></div><div class="grid" id="homeGrid">' + gridItems.map(cardHTML).join('') + '</div><div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div></main>' +
       '<aside class="home-sidebar" aria-label="תוכן נוסף">' + storyWidget + mazalWidget +
@@ -274,6 +273,7 @@ async function renderHome() {
       mediaWidget('סרטונים אחרונים', widgetItems('סרטונים')) +
       mediaWidget('היום בהיסטוריה', widgetItems('היום לפני')) + '</aside></div>';
     wireFeedCarousel();
+    wireSidebarZmanim();
     // Secondary panels load after the first screen is interactive.
     feedPromise.then((data) => {
       const excluded = new Set([hero.id, latest.hero && latest.hero.id, data.hero && data.hero.id].filter((id) => id != null).map(String));
@@ -505,13 +505,14 @@ const ZMAN_CITIES = [
 ];
 const ZMAN_ROWS = [['עלות השחר','Alos16Point1Degrees'],['טלית ותפילין','Misheyakir11Point5Degrees'],['הנץ החמה','Sunrise'],['סוף זמן קריאת שמע (מג״א)','SofZmanShmaMGA72Minutes'],['סוף זמן קריאת שמע (גר״א)','SofZmanShmaGRA'],['סוף זמן תפילה (מג״א)','SofZmanTfilaMGA72Minutes'],['סוף זמן תפילה (גר״א)','SofZmanTfilaGRA'],['חצות היום','Chatzos'],['מנחה גדולה','MinchaGedola'],['מנחה קטנה','MinchaKetana'],['פלג המנחה','PlagHamincha'],['שקיעת החמה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];
 function sidebarZmanimMarkup() {
-  const city = ZMAN_CITIES[0], date = dateInZone(city.tz, 0);
-  if (!window.KosherZmanim || !window.KosherZmanim.getZmanimJson) return '<p class="source-note">זמני היום אינם זמינים כרגע.</p>';
-  try {
-    const data = window.KosherZmanim.getZmanimJson({date, timeZoneId:city.tz, locationName:city.name, latitude:city.lat, longitude:city.lon, elevation:0, complexZmanim:true});
-    const times = data.Zmanim || data.BasicZmanim || {};
-    return '<div class="sidebar-zmanim-grid">' + ZMAN_ROWS.map((row) => '<div><span>' + row[0] + '</span><strong>' + (times[row[1]] ? zmanTime(times[row[1]], city.tz) : '—') + '</strong></div>').join('') + '</div><small>' + hebrewDate(date) + ' · ' + city.name + '</small>';
-  } catch { return '<p class="source-note">לא ניתן לחשב כרגע את זמני היום.</p>'; }
+ return '<div class="sidebar-zmanim-controls"><label>עיר<select id="homeZmanCity">'+ZMAN_CITIES.map(c=>'<option value="'+esc(c.name)+'">'+esc(c.name)+'</option>').join('')+'</select></label><div class="zmanim-tabs"><button type="button" class="active" data-home-zman-day="0">היום</button><button type="button" data-home-zman-day="1">מחר</button></div></div><div id="homeZmanDate" class="sidebar-zmanim-date"></div><div id="homeZmanResult" class="sidebar-zmanim-grid"></div>';
+}
+function wireSidebarZmanim(){
+ const select=$('#homeZmanCity'),result=$('#homeZmanResult');if(!select||!result)return;let city=cityByName(select.value),offset=0;
+ const draw=()=>{const date=dateInZone(city.tz,offset);$('#homeZmanDate').textContent=hebrewDate(date)+' · '+city.name;if(!window.KosherZmanim?.getZmanimJson){result.textContent='ספריית זמני היום לא נטענה.';return;}
+ try{const data=window.KosherZmanim.getZmanimJson({date,timeZoneId:city.tz,locationName:city.name,latitude:city.lat,longitude:city.lon,elevation:0,complexZmanim:true}),times=data.Zmanim||data.BasicZmanim||{};result.innerHTML=ZMAN_ROWS.map(r=>'<div><span>'+r[0]+'</span><strong>'+zmanTime(times[r[1]],city.tz)+'</strong></div>').join('');}catch{result.textContent='לא ניתן לחשב זמני יום למיקום זה.';}};
+ select.addEventListener('change',()=>{city=cityByName(select.value);draw();});
+ document.querySelectorAll('[data-home-zman-day]').forEach(b=>b.addEventListener('click',()=>{offset=Number(b.dataset.homeZmanDay);document.querySelectorAll('[data-home-zman-day]').forEach(x=>x.classList.toggle('active',x===b));draw();}));draw();
 }
 
 function cityByName(name){return ZMAN_CITIES.find(c=>c.name===name)||ZMAN_CITIES[0];}
@@ -562,9 +563,9 @@ async function renderDiary(){
  try{
   const data=await api('/api/events'),sections=data.sections||[];
    if(!sections.some(x=>x.key==='chabad'))sections.push({key:'chabad',title:'ימי חב״ד',text:'לא נמצאו ימי חב״ד מיוחדים לתאריך זה.'});
-  const ribbon=(data.dateRibbon||[]).map((x,i)=>{const label=String(x.label||'').replace(/\s+/g,' ').trim();return '<a class="'+(x.today||/היום/.test(label)||i===0?'today':'')+'" href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(label)+'</a>';}).join('');
+  const ribbon=(data.dateRibbon||[]).map((x,i)=>{const raw=String(x.label||'').replace(/\s+/g,' ').trim(),label=/\d/.test(raw)?(displayHebrewDate(raw)||''):raw;if(!label)return '';return '<a class="'+(x.today||/היום/.test(label)||i===0?'today':'')+'" href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(label)+'</a>';}).join('');
   const weddings=data.weddings||[];
-  app.innerHTML='<section class="page-head"><h1>'+esc(data.title||'יומן חב״ד')+'</h1><p>'+esc(data.day||'לוח היום ומועדי חב״ד.')+'</p></section><div class="diary-date-ribbon"><strong class="today">היום</strong>'+ribbon+'</div><div class="diary-layout"><aside class="diary-sidebar"><h3>יומן חב״ד</h3><div class="diary-ribbon">'+ribbon+'</div><h3>אירועים קרובים</h3>'+(weddings.map(w=>'<div class="wedding-mini">'+esc(w.title)+'</div>').join('')||'<p>אין אירועים נוספים להצגה.</p>')+'</aside><div class="diary-main"><div class="diary-tabs"><button class="active" data-diary="all">הכל</button><button data-diary="daf">דף גמרא יומי</button><button data-diary="customs">לוח מנהגים</button><button data-diary="chabad">ימי חב״ד</button><button data-diary="memorial">זכרון להולכים</button></div><div id="diarySections">'+(sections.map(x=>'<section class="diary-section" data-section="'+esc(x.key)+'"><h2>'+esc(x.title)+'</h2><div>'+esc(x.text).replace(/\n/g,'<br>')+'</div></section>').join('')||'<p>לא נמצאו פרטי יומן.</p>')+'</div><section class="weddings" data-section="events"><h2>לוח אירועים ושמחות</h2>'+(weddings.map(w=>'<article class="wedding-card"><p>'+esc(w.couple||w.title)+'</p>'+(w.date?'<strong>'+esc(w.date)+'</strong>':'')+(w.hall?'<p>אולם: '+esc(w.hall)+'</p>':'')+(w.city?'<p>עיר: '+esc(w.city)+'</p>':'')+ '<div><a href="https://wa.me/?text='+encodeURIComponent(w.couple||w.title)+'" target="_blank" rel="noopener">שיתוף בוואטסאפ</a></div></article>').join('')||'<p>אין כרגע חתונות קרובות שמופיעות ביומן.</p>')+'</section></div></div>';
+  app.innerHTML='<section class="page-head"><h1>'+esc(data.title||'יומן חב״ד')+'</h1><p>'+esc(displayHebrewDate(data.day)||data.day||'לוח היום ומועדי חב״ד.')+'</p></section><div class="diary-date-ribbon"><strong class="today">היום</strong>'+ribbon+'</div><div class="diary-layout"><aside class="diary-sidebar"><h3>יומן חב״ד</h3><div class="diary-ribbon">'+ribbon+'</div><h3>אירועים קרובים</h3>'+(weddings.map(w=>'<div class="wedding-mini">'+esc(w.title)+'</div>').join('')||'<p>אין אירועים נוספים להצגה.</p>')+'</aside><div class="diary-main"><div class="diary-tabs"><button class="active" data-diary="all">הכל</button><button data-diary="daf">דף גמרא יומי</button><button data-diary="customs">לוח מנהגים</button><button data-diary="chabad">ימי חב״ד</button><button data-diary="memorial">זכרון להולכים</button></div><div id="diarySections">'+(sections.map(x=>'<section class="diary-section" data-section="'+esc(x.key)+'"><h2>'+esc(x.title)+'</h2><div>'+esc(x.text).replace(/\n/g,'<br>')+'</div></section>').join('')||'<p>לא נמצאו פרטי יומן.</p>')+'</div><section class="weddings" data-section="events"><h2>לוח אירועים ושמחות</h2>'+(weddings.map(w=>'<article class="wedding-card"><p>'+esc(w.couple||w.title)+'</p>'+(w.date?'<strong>'+esc(w.date)+'</strong>':'')+(w.hall?'<p>אולם: '+esc(w.hall)+'</p>':'')+(w.city?'<p>עיר: '+esc(w.city)+'</p>':'')+ '<div><a href="https://wa.me/?text='+encodeURIComponent(w.couple||w.title)+'" target="_blank" rel="noopener">שיתוף בוואטסאפ</a></div></article>').join('')||'<p>אין כרגע חתונות קרובות שמופיעות ביומן.</p>')+'</section></div></div>';
   document.querySelectorAll('[data-diary]').forEach(b=>b.addEventListener('click',()=>{const key=b.dataset.diary;document.querySelectorAll('[data-diary]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('[data-section]').forEach(x=>{x.hidden=key!=='all'&&x.dataset.section!==key;});}));
  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
@@ -651,5 +652,10 @@ async function initChrome() {
   $('#navSearch')?.addEventListener('click',(e)=>{e.preventDefault();$('#searchInput')?.focus();});
 }
 
+let deferredInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;const b=$('#installApp');if(b)b.hidden=false;});
+window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;const b=$('#installApp');if(b)b.hidden=true;});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 window.addEventListener('hashchange', route);
 initChrome().then(route);
+document.addEventListener('click',async event=>{if(!event.target.closest('#installApp'))return;const b=$('#installApp');if(!deferredInstallPrompt){toast('אפשר להתקין דרך תפריט הדפדפן: הוספה למסך הבית');return;}deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;if(b)b.hidden=true;});
