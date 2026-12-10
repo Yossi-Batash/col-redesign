@@ -1,21 +1,20 @@
-import { fetchCol, jsonResponse, errorResponse } from '../_lib/fetch-col.js';
+import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseArticle } from '../_lib/parse.js';
+import { parseBanners } from '../_lib/widgets.js';
 
-// GET /api/article?id=184820 — full article (title, body, image, video)
 export async function onRequestGet(context) {
   try {
-    const url = new URL(context.request.url);
-    const id = url.searchParams.get('id');
-    if (!id || !/^\d+$/.test(id)) {
-      return errorResponse('missing or invalid article id', 400);
-    }
-    const { html, cached } = await fetchCol(`/news/${id}`, context);
-    const article = parseArticle(html, id);
-    if (!article.title) {
-      return errorResponse('article not found', 404);
-    }
-    return jsonResponse({ ...article, cached });
+    return await cachedEndpoint(context, async () => {
+      const url = new URL(context.request.url);
+      const id = url.searchParams.get('id');
+      if (!id || !/^[0-9]+$/.test(id)) return errorResponse('מספר כתבה חסר או לא תקין.', 400);
+      const { html } = await fetchCol(`/news/${id}`);
+      const article = parseArticle(html, id);
+      if (!article.title) return errorResponse('הכתבה לא נמצאה.', 404);
+      return jsonResponse({ ...article, banners: parseBanners(html), cached: false });
+    }, 300);
   } catch (err) {
-    return errorResponse(err.message || 'failed to load article', err.status === 404 ? 404 : 502);
+    console.error('COL /api/article failed:', err);
+    return errorResponse('לא הצלחנו לטעון את הכתבה כרגע. נא לנסות שוב.', err.status === 404 ? 404 : 502);
   }
 }

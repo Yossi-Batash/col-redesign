@@ -1,14 +1,15 @@
-import { fetchCol, jsonResponse, errorResponse } from '../_lib/fetch-col.js';
+import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseNewsSitemap } from '../_lib/parse.js';
 
-// GET /api/sitemap — latest headlines from the Google News sitemap
-// (structured XML: title + publication date + image; no excerpt)
 export async function onRequestGet(context) {
   try {
-    const { html, cached } = await fetchCol('/news-sitemap.xml', context);
-    const items = parseNewsSitemap(html);
-    return jsonResponse({ items, count: items.length, cached, source: 'https://col.org.il/news-sitemap.xml' });
+    return await cachedEndpoint(context, async () => {
+      const { html } = await fetchCol('/news-sitemap.xml');
+      const items = parseNewsSitemap(html);
+      return jsonResponse({ items, count: items.length, cached: false, source: 'https://col.org.il/news-sitemap.xml' });
+    }, 120);
   } catch (err) {
-    return errorResponse(err.message || 'failed to load sitemap');
+    console.error('COL /api/sitemap failed:', err);
+    return errorResponse('לא הצלחנו לטעון את הכותרות האחרונות כרגע. נא לנסות שוב.');
   }
 }

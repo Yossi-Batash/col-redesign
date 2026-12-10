@@ -191,12 +191,14 @@ export function parseArticle(html, id) {
   }
 
   const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
+  const tagM = html.match(/<div class="(?:newsBranding|image_branding)"[^>]*>([\s\S]*?)<\/div>/);
   return {
     id: Number(id),
     title: meta.headline ? decodeEntities(meta.headline) : titleM ? stripTags(titleM[1]) : '',
     excerpt: meta.description ? decodeEntities(meta.description) : excerptM ? stripTags(excerptM[1]) : '',
     image: meta.image && meta.image[0] ? meta.image[0] : imgM ? imgM[1] : null,
     caption: capM ? stripTags(capM[1]) : '',
+    tag: tagM ? stripTags(tagM[1]) : '',
     author: meta.author && meta.author.name ? meta.author.name : 'מערכת COL',
     datePublished: meta.datePublished || '',
     dateModified: meta.dateModified || '',

@@ -10,10 +10,10 @@
 <meta property="og:title" content="חב״ד און ליין - COL מרכז התקשורת החב״די">
 <meta property="og:description" content="חדשות חב״ד בארץ ובעולם — מרכז התקשורת החב״די.">
 <meta property="og:image" content="https://col.org.il/files/website/img/col/logo_temp.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css">
+<script>
+(function(){var ua=navigator.userAgent||'';var c=/iPhone|iPad|iPod|Macintosh/.test(ua)?'device-apple':(/SamsungBrowser|SM-[A-Z0-9]+|Samsung/i.test(ua)?'device-samsung':(/Android|Windows/i.test(ua)?'device-heebo':'device-heebo'));document.documentElement.classList.add(c);})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="https://col.org.il/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="https://col.org.il/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="https://col.org.il/favicon-32.png">
@@ -45,6 +45,9 @@
   <div class="ticker-viewport"><div class="ticker-track" id="tickerTrack"></div></div>
 </div>
 
+<div id="globalAds" class="global-ads container" aria-label="פרסומות"></div>
+<div class="ticker mazal-ticker" id="mazalTicker" hidden aria-label="מזל טוב"><span class="ticker-label">מזל טוב</span><div class="ticker-viewport"><div class="ticker-track" id="mazalTickerTrack"></div></div></div>
+<aside id="earAd" class="ear-ad" aria-label="פרסומת"></aside>
 <main id="app" class="container" aria-live="polite"></main>
 
 <footer class="site-footer">
@@ -52,7 +55,7 @@
     <div>
       <img class="footer-logo" src="https://col.org.il/files/website/img/col/logo_temp.jpg" alt="חב״ד און ליין — COL" width="476" height="140" loading="lazy" referrerpolicy="no-referrer">
       <p>מרכז התקשורת החב״די — חדשות חב״ד בארץ ובעולם.</p>
-      <p class="credit">כל התוכן, הכותרות והתמונות מגיעים מאתר
+      <p class="credit">התוכן: <a href="https://col.org.il" target="_blank" rel="noopener">col.org.il</a>. כל התוכן, הכותרות והתמונות מגיעים מאתר
         <a href="https://col.org.il" target="_blank" rel="noopener">col.org.il — חב״ד און ליין</a>.</p>
     </div>
     <nav aria-label="מדורים בתחתית">
@@ -61,7 +64,7 @@
     </nav>
     <div>
       <strong>על האתר</strong>
-      <p>החדשות מתעדכנות בזמן אמת, כל כמה דקות.</p>
+      <p>החדשות מתעדכנות בזמן אמת, כל כמה דקות.</p><p class="legal-note">אתר לא רשמי, אינו קשור למערכת COL. כל הזכויות על התוכן, הכותרות והתמונות שמורות ל־col.org.il — התוכן מוצג כאן עם קרדיט וקישור למקור.</p>
       <p><a href="https://col.org.il" target="_blank" rel="noopener">col.org.il ←</a></p>
     </div>
   </div>
@@ -74,6 +77,6 @@
 <div class="toast" id="toast" role="status"></div>
 <button class="to-top" id="toTop" aria-label="חזרה למעלה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 14 12 7 19 14"/></svg></button>
 
-<script src="/app.js"></script>
+<script defer src="https://unpkg.com/kosher-zmanim@0.9.0/dist/kosher-zmanim.min.js"></script>\n<script defer src="/app.js"></script>
 </body>
 </html>
