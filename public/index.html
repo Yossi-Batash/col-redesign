@@ -13,7 +13,7 @@
 <script>
 (function(){var ua=navigator.userAgent||'';var c=/iPhone|iPad|iPod|Macintosh/.test(ua)?'device-apple':(/SamsungBrowser|SM-[A-Z0-9]+|Samsung/i.test(ua)?'device-samsung':(/Android|Windows/i.test(ua)?'device-heebo':'device-heebo'));document.documentElement.classList.add(c);})();
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Noto+Sans+Hebrew:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="https://col.org.il/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="https://col.org.il/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="https://col.org.il/favicon-32.png">
@@ -27,9 +27,9 @@
       <img class="brand-logo" src="https://col.org.il/files/website/img/col/logo_temp.jpg" alt="חב״ד און ליין — COL" width="476" height="140" fetchpriority="high" referrerpolicy="no-referrer">
     </a>
 
-    <nav class="main-nav" id="mainNav" aria-label="מדורים ראשיים"></nav>
+    <nav class="main-nav" id="mainNav" aria-label="ניווט ראשי"></nav>
 
-    <div class="header-actions">
+    <div class="header-actions"><div class="header-clock" aria-label="תאריך ושעה"><span id="headerHebrewDate"></span><time id="headerClock"></time></div>
       <form class="search" id="searchForm" role="search">
         <input type="search" id="searchInput" placeholder="חיפוש בחדשות…" aria-label="חיפוש בחדשות">
         <button type="submit" aria-label="חיפוש"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg></button>
@@ -37,17 +37,8 @@
       <button class="icon-btn" id="themeToggle" aria-label="מעבר בין מצב בהיר לכהה" title="מצב כהה / בהיר"><svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg><svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><line x1="12" y1="1.5" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22.5"/><line x1="4.2" y1="4.2" x2="6" y2="6"/><line x1="18" y1="18" x2="19.8" y2="19.8"/><line x1="1.5" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22.5" y2="12"/><line x1="4.2" y1="19.8" x2="6" y2="18"/><line x1="18" y1="6" x2="19.8" y2="4.2"/></svg></button>
     </div>
   </div>
-  <div class="cat-strip" id="catStrip" aria-label="כל המדורים"></div>
 </header>
 
-<div class="ticker" id="ticker" aria-label="כותרות אחרונות">
-  <span class="ticker-label">מבזקים</span>
-  <div class="ticker-viewport"><div class="ticker-track" id="tickerTrack"></div></div>
-</div>
-
-<div id="globalAds" class="global-ads container" aria-label="פרסומות"></div>
-<div class="ticker mazal-ticker" id="mazalTicker" hidden aria-label="מזל טוב"><span class="ticker-label">מזל טוב</span><div class="ticker-viewport"><div class="ticker-track" id="mazalTickerTrack"></div></div></div>
-<aside id="earAd" class="ear-ad" aria-label="פרסומת"></aside>
 <main id="app" class="container" aria-live="polite"></main>
 
 <footer class="site-footer">
@@ -55,11 +46,10 @@
     <div>
       <img class="footer-logo" src="https://col.org.il/files/website/img/col/logo_temp.jpg" alt="חב״ד און ליין — COL" width="476" height="140" loading="lazy" referrerpolicy="no-referrer">
       <p>מרכז התקשורת החב״די — חדשות חב״ד בארץ ובעולם.</p>
-      <p class="credit">התוכן: <a href="https://col.org.il" target="_blank" rel="noopener">col.org.il</a>. כל התוכן, הכותרות והתמונות מגיעים מאתר
-        <a href="https://col.org.il" target="_blank" rel="noopener">col.org.il — חב״ד און ליין</a>.</p>
+      <p class="credit">התוכן: <a href="https://col.org.il" target="_blank" rel="noopener">col.org.il</a>.</p>
     </div>
-    <nav aria-label="מדורים בתחתית">
-      <strong>מדורים</strong>
+    <nav aria-label="קישורים בתחתית">
+      <strong>קישורים</strong>
       <div id="footerCats" class="footer-links"></div>
     </nav>
     <div>
@@ -70,13 +60,14 @@
   </div>
   <div class="footer-bottom container">
     <span id="hebrewDate"></span>
-    <span>התוכן: <a href="https://col.org.il" target="_blank" rel="noopener">col.org.il</a> © כל הזכויות שמורות למקור</span>
+    <span>© כל הזכויות שמורות למקור col.org.il</span>
   </div>
 </footer>
 
 <div class="toast" id="toast" role="status"></div>
 <button class="to-top" id="toTop" aria-label="חזרה למעלה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 14 12 7 19 14"/></svg></button>
 
-<script defer src="https://unpkg.com/kosher-zmanim@0.9.0/dist/kosher-zmanim.min.js"></script>\n<script defer src="/app.js"></script>
+<script defer src="https://unpkg.com/kosher-zmanim@0.9.0/dist/kosher-zmanim.min.js"></script>
+<script defer src="/app.js"></script>
 </body>
 </html>

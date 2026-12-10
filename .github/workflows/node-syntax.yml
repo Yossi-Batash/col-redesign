@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/col-round-1-cloudflare-ui-hebrew
+      - fix/col-round-3-production-audit
   pull_request:
     branches:
       - main
@@ -18,9 +19,9 @@ jobs:
           node-version: 22
       - name: Check changed JavaScript files
         run: |
+          echo "Running node --check for COL round 3"
           for file in \
             functions/_lib/fetch-col.js \
-            functions/_lib/classify.js \
             functions/_lib/parse.js \
             functions/_lib/widgets.js \
             functions/api/latest.js \
@@ -31,7 +32,9 @@ jobs:
             functions/api/meta.js \
             functions/api/mazlat.js \
             functions/api/events.js \
-            'functions/api/ads/click/[id].js' \
+            functions/api/search/news.js \
+            functions/api/search.js \
+            functions/api/section.js \
             public/app.js; do
             node --check --input-type=module < "$file"
           done

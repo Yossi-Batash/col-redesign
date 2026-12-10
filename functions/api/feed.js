@@ -1,13 +1,27 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList } from '../_lib/parse.js';
+import { parseList, parseArticle } from '../_lib/parse.js';
 
 export async function onRequestGet(context) {
   try {
     return await cachedEndpoint(context, async () => {
       const { html } = await fetchCol('/feed');
-      const { hero, items } = parseList(html);
-      return jsonResponse({ hero: hero || items[0] || null, items, count: items.length, cached: false, source: 'https://col.org.il/feed' });
-    }, 60);
+      const parsed = parseList(html);
+      let items = (parsed.items || []).filter((item) => item && item.id != null);
+      const enrichCandidates = items.slice(0, 18);
+      const recovered = await Promise.all(enrichCandidates.map(async (item) => {
+        try {
+          const { html: articleHtml } = await fetchCol('/news/' + item.id);
+          const article = parseArticle(articleHtml, item.id);
+          return [String(item.id), { image: article.image || null, excerpt: article.excerpt || '', datePublished: article.datePublished || '', city: article.city || '' }];
+        } catch { return [String(item.id), {}]; }
+      }));
+      const enriched = new Map(recovered);
+      items = items.map((item) => {
+        const article = enriched.get(String(item.id)) || {};
+        return { ...item, image: item.image || article.image || null, excerpt: item.excerpt || article.excerpt || '', datePublished: item.datePublished || article.datePublished || '', city: item.city || article.city || '' };
+      });
+      return jsonResponse({ hero: parsed.hero || items[0] || null, items, count: items.length, cached: false, source: 'https://col.org.il/feed' });
+    }, 45);
   } catch (err) {
     console.error('COL /api/feed failed:', err);
     return errorResponse('לא הצלחנו לטעון את הפיד כרגע. נא לנסות שוב.');

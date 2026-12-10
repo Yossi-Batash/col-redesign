@@ -1,45 +1,42 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList } from '../_lib/parse.js';
+import { parseList, parseArticle } from '../_lib/parse.js';
 import { CATEGORIES } from '../_lib/categories.js';
-import { classifyArticles } from '../_lib/classify.js';
 
 export { CATEGORIES };
-const MAX_HOMEPAGE_PAGES = 2;
-const TARGET_RESULTS = 12;
-
-async function freshCategoryItems(context, id, page) {
-  const firstPage = (page - 1) * MAX_HOMEPAGE_PAGES + 1;
-  const all = [];
-  const seen = new Set();
-  // Sequential reads are intentional: never fan out subrequests.
-  for (let offset = 0; offset < MAX_HOMEPAGE_PAGES; offset += 1) {
-    const p = firstPage + offset;
-    const { html } = await fetchCol(p > 1 ? `/?page=${p}` : '/');
-    const parsed = parseList(html);
-    for (const item of parsed.items) {
-      if (!seen.has(item.id)) { seen.add(item.id); all.push(item); }
-    }
-  }
-  const classified = await classifyArticles(context, all);
-  if (!classified.size) return { items: [], aiStatus: classified.aiStatus, classified: false };
-  const matches = all.filter((item) => classified.get(item.id)?.category === Number(id))
-    .map((item) => ({ ...item, category: Number(id), kind: classified.get(item.id).kind }));
-  return { items: matches.slice(0, TARGET_RESULTS), aiStatus: classified.aiStatus, classified: classified.aiStatus === 'ok' || classified.aiStatus === 'partial' };
-}
+const FRESHNESS_WINDOW_MS = 45 * 24 * 60 * 60 * 1000;
 
 export async function onRequestGet(context) {
   try {
     return await cachedEndpoint(context, async () => {
       const url = new URL(context.request.url);
       const id = url.searchParams.get('id');
-      const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
+      const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
       if (!id || !CATEGORIES[id]) return errorResponse('מדור לא מוכר.', 400);
-      const fresh = await freshCategoryItems(context, id, page);
-      return jsonResponse({ id: Number(id), name: CATEGORIES[id], page,
-        hero: fresh.items[0] || null, items: fresh.items, count: fresh.items.length,
-        cached: false, classified: fresh.classified, aiStatus: fresh.aiStatus,
-        source: 'https://col.org.il' });
-    }, 60);
+      const path = '/feed?type=categories&id=' + encodeURIComponent(id) + (page > 1 ? '&page=' + page : '');
+      const { html } = await fetchCol(path);
+      const parsed = parseList(html);
+      const sourceItems = (parsed.items || []).filter((item) => item && item.id != null);
+      let lastUpdated = sourceItems[0]?.datePath || '';
+      let publishedAt = Date.parse(lastUpdated);
+      if (sourceItems[0]) {
+        try {
+          const { html: articleHtml } = await fetchCol('/news/' + sourceItems[0].id);
+          const article = parseArticle(articleHtml, sourceItems[0].id);
+          lastUpdated = article.datePublished || lastUpdated;
+          publishedAt = Date.parse(lastUpdated);
+        } catch { /* retain the source card's date path when available */ }
+      }
+      const stale = !Number.isFinite(publishedAt) || (Date.now() - publishedAt > FRESHNESS_WINDOW_MS);
+      const items = stale ? [] : sourceItems;
+      return jsonResponse({
+        id: Number(id), name: CATEGORIES[id], page,
+        hero: items[0] || null, items, count: items.length,
+        hasMore: !stale && items.length >= 12, stale,
+        lastUpdated: Number.isFinite(publishedAt) ? new Date(publishedAt).toISOString() : null,
+        cached: false, source: 'https://col.org.il' + path,
+        membershipSource: 'COL category feed; tags and series are not used for membership',
+      });
+    }, 30);
   } catch (err) {
     console.error('COL /api/category failed:', err);
     return errorResponse('לא הצלחנו לטעון את המדור כרגע. נא לנסות שוב.', err.status === 404 ? 404 : 502);
