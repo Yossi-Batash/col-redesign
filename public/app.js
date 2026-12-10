@@ -67,6 +67,16 @@ function toast(msg, icon) {
 }
 
 function clipText(value='',limit=170){const text=String(value).replace(/\s+/g,' ').trim();if(text.length<=limit)return text;const cut=text.slice(0,limit+1),boundary=cut.lastIndexOf(' ');return cut.slice(0,boundary>limit*.65?boundary:limit).trimEnd()+'...';}
+function newsTimestamp(item){
+  const published=Date.parse(item.datePublished||'');if(Number.isFinite(published))return published;
+  const label=String(item.dateText||'');
+  if(/עכשיו/.test(label))return Date.now();
+  if(/לפני שעה/.test(label))return Date.now()-3600000;
+  const match=label.match(/לפני\\s+(\\d+)\\s+(דקות|שעות|ימים)/);
+  if(match){const unit=match[2]==='דקות'?60000:match[2]==='שעות'?3600000:86400000;return Date.now()-Number(match[1])*unit;}
+  if(/אתמול/.test(label))return Date.now()-86400000;
+  return Number(item.id||0);
+}
 function cardHTML(it, i = 0) {
   const img = it.image ? '<img src="'+esc(it.image)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="shimmer" style="width:100%;height:100%"></div>';
   const tag = it.tag ? '<span class="tag-chip">'+esc(it.tag)+'</span>' : '';
@@ -134,7 +144,7 @@ async function renderHome() {
     let data=latestCache[1];
     if(!data){data=await api('/api/latest?page=1&fast=1');latestCache[1]=data;try{localStorage.setItem('col-home-cache',JSON.stringify(data));}catch{}}
     api('/api/latest?page=1').then(fresh=>{latestCache[1]=fresh;try{localStorage.setItem('col-home-cache',JSON.stringify(fresh));}catch{}}) .catch(()=>{});
-    const items=(data.items||[]).filter((it)=>it&&it.id!=null);
+    const items=(data.items||[]).filter((it)=>it&&it.id!=null).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
     if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
     const hero=items[0];
     const feedData=await api('/api/feed').catch(()=>({items:[]}));
