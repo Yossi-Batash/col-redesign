@@ -68,7 +68,8 @@ function parseHero(html) {
 export function parseList(html) {
   const items = [];
   const seen = new Set();
-  const hero = parseHero(html);
+  const parsedHero = parseHero(html);
+  const hero = parsedHero && !/מקודם|ממומן|פרסומת/.test(parsedHero.tag || '') ? parsedHero : null;
   if (hero) {
     items.push(hero);
     seen.add(hero.id);
@@ -100,7 +101,7 @@ export function parseList(html) {
       const idM = m[1].match(/\/news\/(\d+)/);
       if (!idM) continue;
       const item = parseCard(m[1], idM[1]);
-      if (item && !seen.has(item.id)) {
+      if (item && !/מקודם|ממומן|פרסומת/.test(item.tag || '') && !seen.has(item.id)) {
         items.push(item);
         seen.add(item.id);
       }
