@@ -1,6 +1,11 @@
 name = "col-redesign"
 pages_build_output_dir = "public"
 
+# nodejs_compat is required: wrangler's Pages Functions facade imports
+# node:stream, and the publish step rejects the bundle without this flag.
+compatibility_date = "2026-12-10"
+compatibility_flags = ["nodejs_compat"]
+
 # Cloudflare Pages project for the COL redesign clone.
 # Deploy: `npx wrangler pages deploy public` or connect the repo in the
 # Cloudflare dashboard (Pages → Create → Connect to Git), build command: none,
