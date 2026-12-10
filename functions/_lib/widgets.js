@@ -32,59 +32,69 @@ function linkFrom(block) {
 }
 
 export function parseSidebar(html) {
-  const wanted = ['הכי נצפים','סרטונים אחרונים','היום בהיסטוריה','היום לפני'];
+  const definitions = [
+    { label: 'הכי נצפים', markers: ['הכי נצפים'] },
+    { label: 'סרטונים אחרונים', markers: ['סרטונים אחרונים'] },
+    { label: 'היום בהיסטוריה', markers: ['היום בהיסטוריה', 'היום לפני'] },
+  ];
   const out = [];
-  const seen = new Set();
-  for (const sourceLabel of wanted) {
-    const label = sourceLabel === 'היום בהיסטוריה' ? 'היום לפני' : sourceLabel;
-    const index = html.lastIndexOf(sourceLabel);
+  for (const definition of definitions) {
+    let index = -1;
+    for (const marker of definition.markers) index = Math.max(index, html.lastIndexOf(marker));
     if (index < 0) continue;
-    const tail = html.slice(index, Math.min(html.length, index + 18000));
-    const nextHeading = tail.slice(label.length).search(/<h[12]\b/i);
-    const block = nextHeading > 0 ? tail.slice(0, label.length + nextHeading) : tail.slice(0, 5000);
-    const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-    let m, count = 0;
-    while ((m = re.exec(block)) && count < 6) {
-      const title = stripTags(m[2]).replace(/\s+/g,' ').trim();
-      const href = m[1].startsWith('/') ? ORIGIN + m[1] : m[1];
-      if (!title || title.length < 8 || !/^https:\/\/col\.org\.il\/(?:news|video|watch|section)\//.test(href)) continue;
-      const key = label + ':' + href;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ label: label + ': ' + title, url: href, image: imageFrom(divBlockAt(html, index + m.index)) });
-      count += 1;
+    const after = html.slice(index, Math.min(html.length, index + 28000));
+    const headingClose = after.indexOf('>');
+    const from = headingClose >= 0 ? index + headingClose + 1 : index + definition.markers[0].length;
+    let to = Math.min(html.length, from + 22000);
+    const nextHeading = html.slice(from).search(/<h[1-4]\b/i);
+    if (nextHeading > 0) to = Math.min(to, from + nextHeading);
+    const block = html.slice(from, to);
+    const re = /<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi;
+    const seen = new Set(); let match, count = 0;
+    while ((match = re.exec(block)) && count < 10) {
+      const href = match[2].startsWith('/') ? ORIGIN + match[2] : match[2];
+      const id = href.match(/\/(?:news|video|watch)\/(\d+)/)?.[1] || '';
+      const title = stripTags(match[3]).replace(/\s+/g, ' ').trim();
+      if (!id || title.length < 8 || seen.has(id)) continue;
+      seen.add(id);
+      const absoluteIndex = from + match.index;
+      const context = html.slice(Math.max(0, absoluteIndex - 1800), Math.min(html.length, absoluteIndex + match[0].length + 1800));
+      out.push({ label: definition.label + ': ' + title, url: href, image: imageFrom(context), id: Number(id) });
+      count++;
     }
   }
   return out;
 }
 
 export function parseShluchimStory(html) {
-  const first = html.indexOf('שלוחים סטורי');
-  const marker = first >= 0 ? html.indexOf('שלוחים סטורי', first + 1) : -1;
-  if (marker >= 0) {
-    const end = html.indexOf('ענבי הגפן', marker);
-    const imageStart = html.lastIndexOf('<img', marker);
-    const blockStart = imageStart >= 0 ? imageStart : marker;
-    const block = html.slice(blockStart, end > marker ? end : marker + 18000);
-    const flat = stripTags(block).replace(/\s+/g, ' ').trim();
-    const idMatch = block.match(/href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)/i);
-    const episodes = [...flat.matchAll(/(טומסק|נובוסיבירסק|אומסק)\s*·\s*פרק\s*(\d+)/g)].map((m) => m[1] + ' · פרק ' + m[2]);
-    const firstEpisode = flat.match(/(טומסק|נובוסיבירסק|אומסק)\s*·\s*פרק\s*(\d+)/);
-    const lastEpisode = [...flat.matchAll(/(?:טומסק|נובוסיבירסק|אומסק)\s*·\s*פרק\s*\d+/g)].pop();
-    const title = lastEpisode ? flat.slice(lastEpisode.index + lastEpisode[0].length).replace(/לכתבה.*$/,'').trim() : '';
-    if (idMatch) {
-      return [{
-        id: Number(idMatch[1]), city: firstEpisode ? firstEpisode[1] : '',
-        number: firstEpisode ? Number(firstEpisode[2]) : null,
-        title: title || ('שלוחים סטורי · ' + (firstEpisode ? firstEpisode[1] + ' · פרק ' + firstEpisode[2] : 'הפרק האחרון')),
-        image: imageFrom(block), url: ORIGIN + '/news/' + idMatch[1],
-        episodes: [...new Set(episodes)],
-      }];
+  const markers = [...html.matchAll(/שלוחים\s*סטורי/gi)].map(match => match.index);
+  let block = '';
+  for (const index of markers) {
+    const tail = html.slice(index, Math.min(html.length, index + 65000));
+    if (/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*\d+/i.test(tail)) { block = tail; break; }
+  }
+  const end = block.indexOf('ענבי הגפן');
+  if (end > 0) block = block.slice(0, end);
+  const candidates = [], seen = new Set();
+  const links = /<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = links.exec(block))) {
+    const id = Number(match[2]);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const context = block.slice(Math.max(0, match.index - 1800), Math.min(block.length, links.lastIndex + 1800));
+    const episode = context.match(/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*(\d+)/i);
+    const media = context.match(/<(?:video|source|iframe)\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
+    const mediaUrl = media ? (media[1].startsWith('//') ? 'https:' + media[1] : media[1].startsWith('/') ? ORIGIN + media[1] : media[1]) : '';
+    candidates.push({ id, city: episode?.[1] || '', number: episode ? Number(episode[2]) : null, title: stripTags(match[3]).replace(/\s+/g, ' ').trim(), image: imageFrom(context), video: mediaUrl, url: ORIGIN + '/news/' + id });
+  }
+  if (!candidates.length) {
+    const parsed = parseList(html).items || [];
+    for (const item of parsed) if (/שלוחים\s*סטורי/i.test([item.tag,item.title,item.excerpt].join(' ')) && !seen.has(Number(item.id))) {
+      seen.add(Number(item.id)); candidates.push({id:item.id,city:'',number:null,title:item.title,image:item.image||null,video:'',url:item.url||ORIGIN+'/news/'+item.id});
     }
   }
-  const parsed = parseList(html).items || [];
-  const item = parsed.find((entry) => /שלוחים סטורי/i.test([entry.tag, entry.title, entry.excerpt].join(' ')));
-  return item ? [{id:item.id, city:'', number:null, title:item.title, image:item.image || null, url:item.url || ORIGIN + '/news/' + item.id, episodes:[]}] : [];
+  return candidates.sort((a,b)=>(b.number||0)-(a.number||0));
 }
 
 export function parseUpcomingWeddings(html) {
