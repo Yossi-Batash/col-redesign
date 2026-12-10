@@ -1,6 +1,6 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseList } from '../_lib/parse.js';
-import { classifyArticles, rankItems, pickHero } from '../_lib/classify.js';
+import { classifyArticles, rankItems } from '../_lib/classify.js';
 
 export async function onRequestGet(context) {
   try {
@@ -13,7 +13,7 @@ export async function onRequestGet(context) {
       const hasClassification = classified.size > 0;
       const ranked = hasClassification ? rankItems(items, classified) : items;
       return jsonResponse({
-        page, hero: pickHero(ranked) || ranked[0] || null, items: ranked,
+        page, hero: ranked[0] || null, items: ranked,
         count: ranked.length, cached: false, classified: hasClassification,
         aiStatus: classified.aiStatus || 'unavailable', source: 'https://col.org.il',
       });
