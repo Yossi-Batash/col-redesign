@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList } from '../_lib/parse.js';
+import { parseList, parseNewsSitemap } from '../_lib/parse.js';
 import { parseSidebar, parseShluchimStory } from '../_lib/widgets.js';
 
 export async function onRequestGet(context) {
@@ -7,10 +7,12 @@ export async function onRequestGet(context) {
     return await cachedEndpoint(context, async () => {
       const url = new URL(context.request.url);
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
-      const { html } = await fetchCol(page > 1 ? '/?page=' + page : '/');
-      const parsed = parseList(html);
+      const [{html},sitemap]=await Promise.all([fetchCol(page>1?'/?page='+page:'/'),fetchCol('/news-sitemap.xml').catch(()=>({html:''}))]);
+      const parsed=parseList(html),dates=new Map(parseNewsSitemap(sitemap.html||'').filter(x=>x.id&&x.dateText).map(x=>[String(x.id),x.dateText]));
+      const items=parsed.items.map(item=>({...item,datePublished:item.datePublished||dates.get(String(item.id))||''}));
+      const hero=parsed.hero?{...parsed.hero,datePublished:parsed.hero.datePublished||dates.get(String(parsed.hero.id))||''}:null;
       return jsonResponse({
-        page, hero: parsed.hero || parsed.items[0] || null, items: parsed.items,
+        page, hero: hero || items[0] || null, items,
         count: parsed.items.length, cached: false,
         sidebar: parseSidebar(html), shluchimStory: parseShluchimStory(html),
         source: 'https://col.org.il',
