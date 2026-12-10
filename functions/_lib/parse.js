@@ -77,7 +77,7 @@ export function parseList(html) {
   let m;
   while ((m = re.exec(html)) !== null) {
     const item = parseCard(m[2], m[1]);
-    if (item && !seen.has(item.id)) {
+    if (item && !/מקודם|ממומן|פרסומת/.test(item.tag || '') && !seen.has(item.id)) {
       items.push(item);
       seen.add(item.id);
     }
@@ -87,7 +87,7 @@ export function parseList(html) {
     const feedRe = /<div class="feed_item[^"]*" data-type="news" data-id="(\d+)"[^>]*>([\s\S]*?)(?=<div class="feed_item|$)/g;
     while ((m = feedRe.exec(html)) !== null) {
       const item = parseCard(m[2], m[1]);
-      if (item && !seen.has(item.id)) {
+      if (item && !/מקודם|ממומן|פרסומת/.test(item.tag || '') && !seen.has(item.id)) {
         items.push(item);
         seen.add(item.id);
       }
