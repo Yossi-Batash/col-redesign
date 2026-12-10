@@ -588,3 +588,11 @@ html,body { max-width:100%; overflow-x:clip; }
 .article-audio,.article-video{display:block;width:100%;max-width:100%;margin:18px auto;border-radius:12px}
 
 .audio-embed{margin:16px 0}.audio-embed iframe{display:block;width:100%;height:152px;border:0;border-radius:12px}.podcast-card .video-wrap{margin:12px 0}
+
+/* Production audit: avoid cropped story covers and show a segmented progress indicator. */
+.story-feature>img{object-fit:contain;object-position:center;background:var(--surface-2)}
+.feed-slide-progress{height:5px;background:repeating-linear-gradient(to right,var(--line) 0 calc(20% - 3px),transparent calc(20% - 3px) 20%)}
+.feed-slide-progress i{width:100%;background:repeating-linear-gradient(to right,var(--red) 0 calc(20% - 3px),transparent calc(20% - 3px) 20%)}
+.feed-slide h3,.feed-slide p{overflow-wrap:normal;word-break:normal}
+.sidebar-event{min-height:64px;line-height:1.45;overflow-wrap:anywhere}
+.podcast-source-link{display:inline-block;margin:8px 0;font-weight:700;color:var(--red)}
