@@ -103,6 +103,11 @@ function cardHTML(it, i = 0) {
   return '<article class="news-card reveal"><div class="thumb">'+img+tag+'</div><div class="body"><h3><a href="/article/'+it.id+'">'+esc(clipText(it.title,125))+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(clipText(it.excerpt))+'</p>':'')+'<div class="meta"><span>'+IC.clock+' '+esc(when)+'</span><span class="dot"></span><span>col.org.il</span></div></div></article>';
 }
 
+function feedPageCardHTML(it){
+ const img=it.image?'<img src="'+esc(it.image)+'" alt="" loading="lazy">':'';
+ const date=it.datePublished?hebrewDate(it.datePublished):(displayHebrewDate(it.dateText)||'');
+ return '<article class="news-card reveal"><a class="thumb" href="/article/'+it.id+'">'+img+'</a><div class="body"><small class="feed-category">חדשות »</small><h3><a href="/article/'+it.id+'">'+esc(it.title||'')+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(it.excerpt)+'</p>':'')+'<div class="meta"><span>'+esc(date)+'</span></div></div></article>';
+}
 function skeletonHTML(n = 8) {
   return `<div class="grid">${Array.from({ length: n }, () => `
     <div class="skel"><div class="sk-img shimmer"></div>
@@ -159,7 +164,7 @@ async function renderHome() {
   setActiveNav('#/');
   app.innerHTML = skeletonHTML(6);
   try {
-    const feedPromise = Promise.all([api('/api/feed?page=1'),api('/api/feed?page=2').catch(()=>({items:[]}))]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,30)})).catch(()=>({items:[]}));
+    const feedPromise = Promise.all([api('/api/feed?page=1'),api('/api/feed?page=2').catch(()=>({items:[]})),api('/api/feed?page=3').catch(()=>({items:[]}))]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,30)})).catch(()=>({items:[]}));
     const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
     const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
     const storyPromise = api('/api/shluchim-story').catch(() => ({items:[]}));
@@ -181,7 +186,7 @@ async function renderHome() {
         const articleId = String(item.url || '').match(/\/news\/(\d+)/);
         const href = articleId ? '/article/' + articleId[1] : item.url;
         return '<a class="sidebar-media-link" href="' + esc(href) + '"' + (articleId ? '' : ' target="_blank" rel="noopener"') + '>' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy">' : '') + '<span>' + esc(item.label.replace(/^[^:]+:\s*/, '')) + '</span></a>';
-      }).join('') + (list.length ? '' : '<p class="source-note">אין כרגע פריטים זמינים במקור.</p>') + '</section>';
+      }).join('') + (list.length ? '' : '') + '</section>';
     const storyWidget = storyWidgetMarkup(storyItems);
     const mazalWidget = '<section class="sidebar-widget"><h3>מזל טוב</h3>' +
       (mazalItems.length ? mazalItems.map((item) => '<article class="sidebar-mazal">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy">' : '') + '<p>' + esc(clipText(item.text, 115)) + '</p></article>').join('') : '<p class="source-note">אין כרגע ברכות זמינות במקור.</p>') + '<a href="#/mazal-tov">לכל הברכות ←</a></section>';
@@ -261,7 +266,7 @@ async function renderHome() {
         const next = await api('/api/latest?page=' + (page + 1) + '&fast=1'); page += 1;
         const unique = (next.items || []).filter((item) => item && !known.has(String(item.id)));
         unique.forEach((item) => known.add(String(item.id)));
-        if (unique.length) $('#homeGrid').insertAdjacentHTML('beforeend', unique.map(cardHTML).join(''));
+        if (unique.length) $('#homeGrid').insertAdjacentHTML('beforeend', unique.map(feedPageCardHTML).join(''));
         if (!unique.length || !(next.items || []).length) button.remove();
       } catch (err) { toast(err.message); }
       if (button.isConnected) { button.disabled = false; button.textContent = 'טען עוד'; }
@@ -270,7 +275,7 @@ async function renderHome() {
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
 
-async function renderFeed(){setActiveNav('#/feed');app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';try{let page=1,loading=false,done=false;const first=await api('/api/feed?page=1'),items=(first.items||[]).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)),known=new Set(items.map(x=>String(x.id)));app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="grid feed-news-grid" id="feedNewsGrid">'+items.map(cardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';const loadMore=async()=>{if(loading||done)return;loading=true;page++;try{const next=await api('/api/feed?page='+page),unique=(next.items||[]).filter(x=>x&&x.id!=null&&!known.has(String(x.id)));unique.forEach(x=>known.add(String(x.id)));unique.sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));if(unique.length)$('#feedNewsGrid')?.insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));if(!unique.length||!next.hasMore){done=true;$('#feedMoreSentinel')?.remove();}observeReveals();}catch(err){toast(err.message);}finally{loading=false;}};const sentinel=$('#feedMoreSentinel');if(sentinel&&'IntersectionObserver'in window){const io=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting))loadMore();},{rootMargin:'700px'});io.observe(sentinel);}observeReveals();}catch(err){app.innerHTML=errorHTML(err.message);}}
+async function renderFeed(){setActiveNav('#/feed');app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';try{let page=1,loading=false,done=false;const first=await api('/api/feed?page=1'),items=(first.items||[]).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)),known=new Set(items.map(x=>String(x.id)));app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="grid feed-news-grid" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';const loadMore=async()=>{if(loading||done)return;loading=true;page++;try{const next=await api('/api/feed?page='+page),unique=(next.items||[]).filter(x=>x&&x.id!=null&&!known.has(String(x.id)));unique.forEach(x=>known.add(String(x.id)));unique.sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));if(unique.length)$('#feedNewsGrid')?.insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));if(!unique.length||!next.hasMore){done=true;$('#feedMoreSentinel')?.remove();}observeReveals();}catch(err){toast(err.message);}finally{loading=false;}};const sentinel=$('#feedMoreSentinel');if(sentinel&&'IntersectionObserver'in window){const io=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting))loadMore();},{rootMargin:'700px'});io.observe(sentinel);}observeReveals();}catch(err){app.innerHTML=errorHTML(err.message);}}
 
 /* ---------- category page ---------- */
 async function renderCategory(id) {
