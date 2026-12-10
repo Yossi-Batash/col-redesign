@@ -71,7 +71,8 @@ export function parseShluchimStory(html) {
   let block = '';
   for (const index of markers) {
     const tail = html.slice(index, Math.min(html.length, index + 65000));
-    if (/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*\d+/i.test(tail)) { block = tail; break; }
+    const nearby = html.slice(index, Math.min(html.length, index + 2400));
+    if (/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*\d+/i.test(nearby)) { block = tail; break; }
   }
   const end = block.indexOf('ענבי הגפן');
   if (end > 0) block = block.slice(0, end);
