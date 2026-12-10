@@ -114,7 +114,11 @@ export function parseMazlat(html) {
 }
 
 function plainSection(html) {
-  return stripTags(html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'')).slice(0,12000);
+  const clean=html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<!--[\s\S]*?-->/g,'');
+  const blocks=[...clean.matchAll(/<(?:p|li|blockquote)\b[^>]*>([\s\S]*?)<\/(?:p|li|blockquote)>/gi)].map(m=>stripTags(m[1])).filter(x=>x.length>12);
+  let text=(blocks.length?blocks.join('\n\n'):stripTags(clean.replace(/<br\s*\/?>/gi,'\n'))).trim();
+  if(text.length>12000){const cut=text.slice(0,12000);const end=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('! '),cut.lastIndexOf('? '),cut.lastIndexOf('׃'));text=end>9000?cut.slice(0,end+1):cut;}
+  return text;
 }
 
 export function parseEvents(html) {
@@ -152,7 +156,7 @@ export function parseEvents(html) {
     const date=dateLine.split('·')[0].trim();
     const hall=hallLine.split('·')[0].trim();
     const city=hallLine.split('·')[1]?.trim()||'';
-    return {id:i,title:text.slice(0,350),date,hall,couple,city,url:linkFrom(x.block)||ORIGIN+'/events',addUrl:ORIGIN+'/redEmail/index_wedding'};
+    return {id:i,title:text,date,hall,couple,city,url:linkFrom(x.block)||ORIGIN+'/events',addUrl:ORIGIN+'/redEmail/index_wedding'};
   }).filter((x)=>x&&x.title.length>5).slice(0,20);
   return { title:'יומן חב״ד', day:h1?stripTags(h1[1]):'', dateRibbon, sections, weddings };
 }
