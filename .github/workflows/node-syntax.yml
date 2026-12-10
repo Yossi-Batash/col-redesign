@@ -19,6 +19,7 @@ jobs:
           node-version: 22
       - name: Check changed JavaScript files
         run: |
+          echo "Running node --check for COL round 3"
           for file in \
             functions/_lib/fetch-col.js \
             functions/_lib/classify.js \
