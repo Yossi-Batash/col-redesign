@@ -1,48 +1,49 @@
-// Fetch col.org.il server-side with a short edge cache (5 min).
-// The browser never talks to col.org.il directly, so no CORS problems.
-
+// Fetch COL HTML without per-source or per-article cache operations.
 const ORIGIN = 'https://col.org.il';
-const UA = 'Mozilla/5.0 (compatible; COL-Redesign-Proxy/1.0; +https://col.org.il)';
+const UA = 'COL-Proxy/1.0';
 
-export async function fetchCol(path, context) {
+export async function fetchCol(path) {
   const url = ORIGIN + path;
-  const cache = caches.default;
-  const cacheKey = new Request(url, { method: 'GET' });
-  const cached = await cache.match(cacheKey);
-  if (cached) return { html: await cached.text(), cached: true };
-
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': UA,
-      'Accept-Language': 'he-IL,he;q=0.9',
-      Accept: 'text/html,application/xhtml+xml',
-    },
-  });
+  const res = await fetch(url, { headers: {
+    'User-Agent': UA,
+    'Accept-Language': 'he-IL,he;q=0.9',
+    Accept: 'text/html,application/xhtml+xml',
+  } });
   if (!res.ok) {
     const err = new Error(`col.org.il responded ${res.status} for ${path}`);
     err.status = res.status;
     throw err;
   }
-  const html = await res.text();
-  // Store a copy in the edge cache for 5 minutes.
-  context.waitUntil(
-    cache.put(
-      cacheKey,
-      new Response(html, { headers: { 'Cache-Control': 'public, max-age=300' } }),
-    ),
-  );
-  return { html, cached: false };
+  return { html: await res.text(), cached: false };
+}
+
+// Cache one complete successful endpoint response, never individual articles.
+export async function cachedEndpoint(context, build, ttl = 60) {
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const request = new Request(context.request.url, { method: 'GET' });
+  if (cache) {
+    try {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+    } catch (err) { console.error('COL endpoint cache read failed:', err); }
+  }
+  const response = await build();
+  if (response.ok && cache) {
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', `public, max-age=${ttl}, s-maxage=${ttl * 5}`);
+    const copy = new Response(response.clone().body, { status: response.status, headers });
+    try { context.waitUntil(cache.put(request, copy)); }
+    catch (err) { console.error('COL endpoint cache write failed:', err); }
+  }
+  return response;
 }
 
 export function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=60, s-maxage=300',
-      'Access-Control-Allow-Origin': '*',
-    },
-  });
+  return new Response(JSON.stringify(data), { status, headers: {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': status >= 400 ? 'no-store' : 'public, max-age=0, must-revalidate',
+    'Access-Control-Allow-Origin': '*',
+  } });
 }
 
 export function errorResponse(message, status = 502) {
