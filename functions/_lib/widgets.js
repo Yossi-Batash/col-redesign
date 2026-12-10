@@ -114,9 +114,9 @@ function plainSection(html) {
 }
 
 function memorialParagraphs(html) {
-  const clean=html.replace(/<script[\\s\\S]*?<\\/script>/gi,'').replace(/<style[\\s\\S]*?<\\/style>/gi,'');
-  const names=[...clean.matchAll(/<a\\b[^>]*>([\\s\\S]*?)<\\/a>/gi)].map(m=>stripTags(m[1])).filter(x=>/ע[״\"]ה|ע״ה|ע'ה/.test(x));
-  return [...new Set(names)].map(x=>x.trim()).join('\\n\\n') || plainSection(clean);
+  const clean=html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'');
+  const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1])).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
+  return [...new Set(names)].map(x=>x.trim()).join('\n\n') || plainSection(clean);
 }
 
 export function parseEvents(html) {
