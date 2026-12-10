@@ -29,41 +29,6 @@ function linkFrom(block) {
   return m[1].startsWith('/') ? ORIGIN + m[1] : m[1];
 }
 
-function bannerFromBlock(block, type) {
-  const image = imageFrom(block);
-  if (!image) return null;
-  const href = linkFrom(block);
-  const idMatch = (href + ' ' + block).match(/ads\/click\/(\d+)/i) || (href + ' ' + block).match(/ad(?:s)?[_-]?id[=: ]+(\d+)/i);
-  return { type, image, href: idMatch ? '/api/ads/click/' + idMatch[1] : href || image, adId: idMatch ? Number(idMatch[1]) : null };
-}
-
-function matchingDivs(html, token) {
-  const re = /<div\b[^>]*>/gi;
-  const out = [];
-  let m;
-  while ((m = re.exec(html))) {
-    if (m[0].includes(token)) {
-      const block = divBlockAt(html, m.index);
-      if (block) out.push(block);
-    }
-  }
-  return out;
-}
-
-export function parseBanners(html) {
-  const rootIndex = html.indexOf('bannerBlock');
-  const bannerHtml = rootIndex >= 0 ? divBlockAt(html, rootIndex) : html;
-  const between = matchingDivs(bannerHtml, 'banner_between_news_big').map((b) => bannerFromBlock(b, 'between')).find(Boolean) || null;
-  const global = matchingDivs(bannerHtml, 'banner_global_top').flatMap((b) => {
-    const items = [...b.matchAll(/<a\b[\s\S]*?<\/a>/gi)].map((m) => bannerFromBlock(m[0], 'global')).filter(Boolean);
-    return items.length ? items : [bannerFromBlock(b, 'global')].filter(Boolean);
-  }).slice(0, 4);
-  const ear = matchingDivs(bannerHtml, 'ear_banner').map((b) => bannerFromBlock(b, 'ear')).find(Boolean) || null;
-  const click = html.indexOf('/ads/click/11862') >= 0 ? html.indexOf('/ads/click/11862') : html.indexOf('11862');
-  const whatsapp = click >= 0 ? bannerFromBlock(divBlockAt(html, click), 'whatsapp') : null;
-  return { between, global, ear, whatsapp };
-}
-
 function cityFromText(text) {
   const known = ['קרית מלאכי','קריית מלאכי','כפר חב״ד','כפר חב"ד','ירושלים','צפת','לוד','רחובות','ראשון לציון','אלעד','ביתר','מגדל העמק','פתח תקוה','קריית גת','בית שמש','קראון הייטס','לונדון','פריז','מוסקבה','קייב','מלבורן','יוהנסבורג','מונטריאול','אנטוורפן','ניו יורק','מיאמי','לוס אנג׳לס','חיפה','באר שבע','תל אביב'];
   return known.find((city) => text.includes(city)) || '';
