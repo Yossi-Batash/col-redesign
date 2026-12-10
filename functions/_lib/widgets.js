@@ -30,19 +30,27 @@ function linkFrom(block) {
 }
 
 export function parseSidebar(html) {
-  const wanted = ['הכי נצפים','סרטונים','היום לפני','לוח אירועים'];
+  const wanted = ['הכי נצפים','סרטונים','היום לפני'];
   const out = [];
   const seen = new Set();
-  const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  let m;
-  while ((m = re.exec(html))) {
-    const label = stripTags(m[2]).replace(/\s+/g,' ').trim();
-    const match = wanted.find((name) => label.includes(name));
-    if (!match || seen.has(match)) continue;
-    const href = m[1].startsWith('/') ? ORIGIN + m[1] : m[1];
-    if (!/^https:\/\/col\.org\.il\//.test(href)) continue;
-    seen.add(match);
-    out.push({ label: match, url: href });
+  for (const label of wanted) {
+    const index = html.lastIndexOf(label);
+    if (index < 0) continue;
+    const tail = html.slice(index, Math.min(html.length, index + 18000));
+    const nextHeading = tail.slice(label.length).search(/<h[1-4]\b/i);
+    const block = nextHeading > 0 ? tail.slice(0, label.length + nextHeading) : tail.slice(0, 5000);
+    const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    let m, count = 0;
+    while ((m = re.exec(block)) && count < 4) {
+      const title = stripTags(m[2]).replace(/\s+/g,' ').trim();
+      const href = m[1].startsWith('/') ? ORIGIN + m[1] : m[1];
+      if (!title || title.length < 8 || !/^https:\/\/col\.org\.il\/(?:news|video|watch|section)\//.test(href)) continue;
+      const key = label + ':' + href;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ label: label + ': ' + title, url: href });
+      count += 1;
+    }
   }
   return out;
 }
