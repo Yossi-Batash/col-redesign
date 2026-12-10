@@ -8,6 +8,16 @@ const MAX_HOMEPAGE_PAGES = 2;
 const TARGET_RESULTS = 12;
 
 async function freshCategoryItems(context, id, page) {
+  // COL's native category route is authoritative for category identity.
+  try {
+    const sourcePath = \`/category/\${id}\${page > 1 ? \`?page=\${page}\` : ''}\`;
+    const { html } = await fetchCol(sourcePath);
+    const nativeItems = parseList(html).items;
+    if (nativeItems.length) {
+      const unique = nativeItems.filter((item, index, list) => list.findIndex((x) => x.id === item.id) === index);
+      return { items: unique.slice(0, TARGET_RESULTS).map((item) => ({ ...item, category: Number(id), kind: 'news' })), aiStatus: 'source', classified: false };
+    }
+  } catch (err) { console.warn('COL native category route unavailable; using fresh homepage fallback:', err); }
   const firstPage = (page - 1) * MAX_HOMEPAGE_PAGES + 1;
   const all = [];
   const seen = new Set();
