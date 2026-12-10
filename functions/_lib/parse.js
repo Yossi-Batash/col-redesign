@@ -191,7 +191,7 @@ export function parseArticle(html, id) {
   }
 
   const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
-  const tagM = html.match(/<div class="(?:newsBranding|image_branding)"[^>]*>([\\s\\S]*?)<\\/div>/);
+  const tagM = html.match(/<div class="(?:newsBranding|image_branding)"[^>]*>([\s\S]*?)<\/div>/);
   return {
     id: Number(id),
     title: meta.headline ? decodeEntities(meta.headline) : titleM ? stripTags(titleM[1]) : '',
