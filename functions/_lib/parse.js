@@ -289,9 +289,9 @@ export function parseArticle(html, id) {
   const excerptM = html.match(/<div class="articleText short">([\s\S]*?)<\/div>/);
   const imgM = html.match(/<div class="articleImage"><img[^>]*src="([^"]+)"[^>]*>/);
   const capM = html.match(/<div class="imageContent">([\s\S]*?)<\/div>/);
-  const videoM = html.match(/<div class="articleVideo[^"]*"[^>]*>[\s\S]*?<iframe[^>]*src=["'](https?:\/\/www\.youtube\.com\/embed\/[^"'?]+)[^"']*/i) || html.match(/<video[^>]*>\s*<source[^>]*src=["'](https?:\/\/[^"']+\.(?:mp4|webm)(?:\?[^"']*)?)["']/i);
-  const audioM = html.match(/<(?:audio|source)[^>]*src=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i);
-  const audioEmbedM = html.match(/<iframe[^>]*src=["'](https?:\/\/open\.spotify\.com\/embed\/[^"']+)["']/i);
+  const videoM = html.match(/<div class="articleVideo[^"]*"[^>]*>[\s\S]*?<iframe[^>]*src=["'](https?:\/\/[^"']+)["']/i) || html.match(/<video[^>]*>\s*<source[^>]*src=["'](https?:\/\/[^"']+\.(?:mp4|webm)(?:\?[^"']*)?)["']/i);
+  const audioM = html.match(/<(?:audio|source)[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i) || html.match(/<meta\b[^>]*(?:property|name)=["']og:audio(?::url)?["'][^>]*content=["'](https?:\/\/[^"']+)["']/i);
+  const audioEmbedM = html.match(/<iframe[^>]*src=["'](https?:\/\/open\.spotify\.com\/embed\/[^"']+)["']/i) || html.match(/<iframe[^>]*src=["'](https?:\/\/w\.soundcloud\.com\/player[^"']*)["']/i);
 
   const bodyParts = [];
   const bodyRe = /<div class="articleText">([\s\S]*?)<\/div>/g;
