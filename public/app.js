@@ -196,9 +196,7 @@ async function renderCategory(id) {
   setActiveNav(`#/category/${id}`);
   app.innerHTML = `<div class="page-head"><h1>${esc(name)}</h1><p>טוען כתבות…</p></div>` + skeletonHTML(8);
   try {
-    let data=null;try{const saved=localStorage.getItem(`col-category-${id}`);if(saved)data=JSON.parse(saved);}catch{}
-    if(!data){data=await api(`/api/category?id=${id}&fast=1`);try{localStorage.setItem(`col-category-${id}`,JSON.stringify(data));}catch{}}
-    api(`/api/category?id=${id}`).then(fresh=>{try{localStorage.setItem(`col-category-${id}`,JSON.stringify(fresh));}catch{}}).catch(()=>{});
+    const data=await api(`/api/category?id=${id}&fast=1`);
     app.innerHTML = `
       <div class="page-head"><h1>${esc(data.name)} <span class="count">${data.count} כתבות</span></h1>
       <p>מתוך col.org.il — <a href="${esc(data.source)}" target="_blank" rel="noopener" style="color:var(--red);font-weight:700">col.org.il ←</a></p></div>
@@ -214,7 +212,7 @@ async function renderCategory(id) {
           const next = await api(`/api/category?id=${id}&page=${page + 1}`);
           page += 1;
           const unique = next.items.filter((it) => !known.has(String(it.id))); unique.forEach((it) => known.add(String(it.id)));
-          if (unique.length) $('#catGrid').insertAdjacentHTML('beforeend', unique.map((it, i) => cardHTML(it, i)).join(''));
+          if (unique.length) $('#catGrid').insertAdjacentHTML('beforeend', unique.map((it, i) => cardHTML(it, i)).join(''));\n          const count=$('.page-head .count'); if(count)count.textContent=known.size+' כתבות';
           const count=$('.page-head .count'); if(count)count.textContent=(known.size)+' כתבות';
           observeReveals();
           if (!unique.length || !next.items.length) btn.remove();
