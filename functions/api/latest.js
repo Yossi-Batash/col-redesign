@@ -12,8 +12,9 @@ export async function onRequestGet(context) {
       const classified = await classifyArticles(context, items);
       const hasClassification = classified.size > 0;
       const ranked = hasClassification ? rankItems(items, classified) : items.map((item) => ({ ...item, category: null, kind: 'news' }));
+      const chronological = items.map((item) => ({ ...item, category: classified.get(item.id)?.category ?? null, kind: classified.get(item.id)?.kind ?? 'news' }));
       return jsonResponse({
-        page, hero: ranked[0] || null, items: ranked,
+        page, hero: ranked[0] || null, items: chronological,
         count: ranked.length, cached: false, classified: hasClassification,
         aiStatus: classified.aiStatus || 'unavailable', source: 'https://col.org.il',
       });
