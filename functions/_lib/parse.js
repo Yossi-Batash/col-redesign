@@ -132,6 +132,40 @@ export function parseFlashList(html) {
   return items;
 }
 
+// Search results use a different COL markup from ordinary category cards.
+export function parseSearchResults(html) {
+  const items = [];
+  const seen = new Set();
+  const links = /<a\\b([^>]*href=["'](?:https?:\\/\\/col\\.org\\.il)?\\/news\\/(\\d+)[^"']*["'][^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  let match;
+  while ((match = links.exec(html))) {
+    const id = Number(match[2]);
+    if (!id || seen.has(id)) continue;
+    const before = html.slice(Math.max(0, match.index - 5000), match.index);
+    const after = html.slice(links.lastIndex, Math.min(html.length, links.lastIndex + 3500));
+    const articleOpen = before.lastIndexOf('<article');
+    const divOpen = before.lastIndexOf('<div');
+    const start = Math.max(articleOpen, divOpen, 0);
+    const nextArticle = after.search(/<\\/(?:article|div)>/i);
+    const block = html.slice(start, links.lastIndex + (nextArticle > 0 ? nextArticle : 1800));
+    const titleAttr = match[1].match(/title=["']([^"']+)["']/i);
+    const title = (titleAttr ? stripTags(titleAttr[1]) : stripTags(match[3])).replace(/\\s+/g, ' ').trim();
+    if (title.length < 5 || title.length > 300 || /^(?:קרא עוד|לכתבה|המשך קריאה)$/i.test(title)) continue;
+    const image = block.match(/<(?:img|source)[^>]*(?:src|data-src|data-lazy-src)=["'](https?:)?(\\/\\/media\\.col\\.org\\.il[^"']+|[^"']*media\\.col\\.org\\.il[^"']*)["']/i);
+    const date = block.match(/<time[^>]*>([\\s\\S]*?)<\\/time>|class=["'][^"']*(?:date|time)[^"']*["'][^>]*>([\\s\\S]*?)<\\//i);
+    const excerpt = block.match(/<p[^>]*>([\\s\\S]*?)<\\/p>/i);
+    seen.add(id);
+    items.push({
+      id, title,
+      excerpt: excerpt ? stripTags(excerpt[1]).slice(0, 260) : '',
+      image: image ? (image[1] ? 'https:' : '') + image[2] : null,
+      tag: '', dateText: date ? stripTags(date[1] || date[2]) : '',
+      datePath: '', url: `${ORIGIN}/news/${id}`,
+    });
+  }
+  return items;
+}
+
 // ---------- Google News sitemap: https://col.org.il/news-sitemap.xml ----------
 // Structured XML: <loc>, <news:title>, <news:publication_date>, <image:loc>.
 // No excerpt, but it is the most reliable "latest headlines" source.
