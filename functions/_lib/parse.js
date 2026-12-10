@@ -121,10 +121,10 @@ export function parseFlashList(html) {
   while ((m = re.exec(top))) {
     const id = Number(m[1]), title = stripTags(m[2]).replace(/\s+/g,' ').trim();
     if (!id || title.length < 18 || title.length > 260 || seen.has(id)) continue;
-    const before = stripTags(top.slice(Math.max(0,m.index-220),m.index)).replace(/\s+/g,' ');
-    const dates = [...before.matchAll(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול/g)];
-    const date = dates[dates.length-1];
-    const city = before.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–]\s*(?:לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול)\s*$/);
+    const previousAnchor = top.lastIndexOf('</a>',m.index);
+    const label = stripTags(top.slice(previousAnchor >= 0 ? previousAnchor + 4 : Math.max(0,m.index-120),m.index)).replace(/\s+/g,' ').trim();
+    const date = label.match(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול/);
+    const city = label.match(/^([א-ת][א-ת״׳ -]{1,28})\s*[-–]\s*(?:לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול)/);
     seen.add(id);
     items.push({ id, title, excerpt:'', image:null, tag:'מבזק', dateText:date?date[0]:'', datePath:'', city:city?city[1].trim():'', url:ORIGIN + '/news/' + id });
     if(items.length>=40)break;
