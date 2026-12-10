@@ -87,22 +87,35 @@ export function parseShluchimStory(html) {
 }
 
 export function parseUpcomingWeddings(html) {
-  const start = html.indexOf('לוח אירועים');
+  const start = html.lastIndexOf('לוח אירועים');
   if (start < 0) return [];
-  const end = html.indexOf('הכי נצפים', start);
-  const block = html.slice(start, end > start ? end : start + 50000);
-  const flat = stripTags(block).replace(/\s+/g, ' ').trim();
-  const re = /([א-ת״׳']{1,12}\s+[א-ת״׳']{1,16})\s+חתונה\s+(היום|בעוד\s+\d+\s+ימים)\s+(חתונת.{5,350}?)(?=\s+(?:בית|אוהל|אולם|היכל|הפרדס)|\s+[א-ת״׳']{1,12}\s+[א-ת״׳']{1,16}\s+חתונה|$)\s+((?:בית|אוהל|אולם|היכל|הפרדס)[^.]{0,100}?)(?=\s+[א-ת״׳']{1,12}\s+[א-ת״׳']{1,16}\s+חתונה|$)/g;
-  const weddings = [], seen = new Set();
-  let m;
-  while ((m = re.exec(flat))) {
-    const date = m[2].trim(), couple = m[3].trim(), hall = m[4].trim();
-    const key = couple.replace(/\s+/g, ' ').replace(/[׳״']/g, '').trim();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    weddings.push({ id:key, title:couple, couple, date, hall, city:'', url:'', addUrl:null });
+  const next = html.indexOf('הכי נצפים', start);
+  const block = html.slice(start, next > start ? next : Math.min(html.length, start + 30000));
+  const candidates = candidateBlocks(block, ['חתונה'])
+    .filter((entry) => /(?:היום|בעוד\s+\d+\s+ימים)/.test(entry.text) && /חתונת|חתונה/.test(entry.text))
+    .sort((a, b) => a.block.length - b.block.length);
+  const weddings = new Map();
+  for (const candidate of candidates) {
+    const lines = candidate.block
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(?:p|div|li|span|strong|a|h[1-6])>/gi, '\n')
+      .split('\n')
+      .map((line) => stripTags(line).replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    const text = lines.join(' · ').replace(/\s+/g, ' ').trim();
+    const date = text.match(/היום|בעוד\s+\d+\s+ימים/)?.[0] || '';
+    const hall = text.match(/(?:בית|אולם|היכל|אוהל|הפרדס)\s+[^/|·,]{1,90}/)?.[0]?.trim() || '';
+    const titleMatch = text.match(/חתונת\s+(.+?)(?=\s*(?:\/|·|בית\s|אולם\s|היכל\s|אוהל\s|הפרדס\s|היום|בעוד\s+\d+\s+ימים|$))/);
+    const couple = titleMatch ? 'חתונת ' + titleMatch[1].trim() : '';
+    if (!date || !couple || !hall || couple.length < 10 || couple.length > 220) continue;
+    const normalize = (value) => String(value).normalize('NFKC').replace(/[׳״'’]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const key = normalize(couple) + '|' + normalize(hall);
+    const previous = weddings.get(key);
+    if (!previous || (!previous.date && date) || text.length > previous.sourceLength) {
+      weddings.set(key, { id:key, title:couple, couple, date, hall, city:'', url:'', addUrl:null, sourceLength:text.length });
+    }
   }
-  return weddings;
+  return [...weddings.values()].map(({sourceLength, ...wedding}) => wedding).slice(0, 12);
 }
 
 export function parseHomepageDiary(html) {
