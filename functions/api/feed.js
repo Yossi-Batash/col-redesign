@@ -7,16 +7,19 @@ export async function onRequestGet(context) {
       const { html } = await fetchCol('/feed');
       const parsed = parseList(html);
       let items = (parsed.items || []).filter((item) => item && item.id != null);
-      const missing = items.slice(0, 18).filter((item) => !item.image);
-      const recovered = await Promise.all(missing.map(async (item) => {
+      const enrichCandidates = items.slice(0, 18);
+      const recovered = await Promise.all(enrichCandidates.map(async (item) => {
         try {
           const { html: articleHtml } = await fetchCol('/news/' + item.id);
           const article = parseArticle(articleHtml, item.id);
-          return [String(item.id), article.image || null];
-        } catch { return [String(item.id), null]; }
+          return [String(item.id), { image: article.image || null, excerpt: article.excerpt || '', datePublished: article.datePublished || '' }];
+        } catch { return [String(item.id), {}]; }
       }));
-      const images = new Map(recovered);
-      items = items.map((item) => item.image ? item : {...item, image:images.get(String(item.id)) || null});
+      const enriched = new Map(recovered);
+      items = items.map((item) => {
+        const article = enriched.get(String(item.id)) || {};
+        return { ...item, image: item.image || article.image || null, excerpt: item.excerpt || article.excerpt || '', datePublished: item.datePublished || article.datePublished || '' };
+      });
       return jsonResponse({ hero: parsed.hero || items[0] || null, items, count: items.length, cached: false, source: 'https://col.org.il/feed' });
     }, 45);
   } catch (err) {
