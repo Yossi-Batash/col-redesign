@@ -139,7 +139,10 @@ async function loadMazalTicker(){
 async function renderHome() {
   setActiveNav('#/'); const mazal=$('#mazalTicker'); if(mazal)mazal.hidden=false; loadMazalTicker(); app.innerHTML=skeletonHTML(8);
   try {
-    const data=latestCache[1]||(latestCache[1]=await api('/api/latest?page=1'));
+    if(!latestCache[1]){try{const saved=localStorage.getItem('col-home-cache');if(saved)latestCache[1]=JSON.parse(saved);}catch{}}
+    let data=latestCache[1];
+    if(!data){data=await api('/api/latest?page=1');latestCache[1]=data;localStorage.setItem('col-home-cache',JSON.stringify(data));}
+    else {api('/api/latest?page=1').then(fresh=>{latestCache[1]=fresh;localStorage.setItem('col-home-cache',JSON.stringify(fresh));}).catch(()=>{});}
     const items=(data.items||[]).filter((it)=>it&&it.id!=null);
     if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
     const categories=CATEGORIES.map((c)=>`<a class="category-pill" href="#/category/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
@@ -192,7 +195,9 @@ async function renderCategory(id) {
   setActiveNav(`#/category/${id}`);
   app.innerHTML = `<div class="page-head"><h1>${esc(name)}</h1><p>טוען כתבות…</p></div>` + skeletonHTML(8);
   try {
-    const data = await api(`/api/category?id=${id}`);
+    let data=null;try{const saved=localStorage.getItem(`col-category-${id}`);if(saved)data=JSON.parse(saved);}catch{}
+    if(!data){data=await api(`/api/category?id=${id}`);localStorage.setItem(`col-category-${id}`,JSON.stringify(data));}
+    else {api(`/api/category?id=${id}`).then(fresh=>localStorage.setItem(`col-category-${id}`,JSON.stringify(fresh))).catch(()=>{});}
     app.innerHTML = `
       <div class="page-head"><h1>${esc(data.name)} <span class="count">${data.count} כתבות</span></h1>
       <p>מתוך col.org.il — <a href="${esc(data.source)}" target="_blank" rel="noopener" style="color:var(--red);font-weight:700">col.org.il ←</a></p></div>
@@ -212,7 +217,7 @@ async function renderCategory(id) {
           observeReveals();
           if (!unique.length || !next.items.length) btn.remove();
         } catch (err) { toast('לא הצלחנו לטעון עוד: ' + err.message); }
-        btn.disabled = false; btn.textContent = 'טענו עוד ↓';
+        if(btn.isConnected){btn.disabled = false; btn.textContent = 'טען עוד';}
       });
     }
   } catch (err) { app.innerHTML = errorHTML(err.message); }
@@ -228,10 +233,10 @@ async function renderArticle(id) {
     let related = (latestCache[1] ? latestCache[1].items : []).filter((i) => i.id !== a.id).slice(0, 4);
     app.innerHTML = `
     <article class="article-wrap">
-      ${a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.title)}" referrerpolicy="no-referrer">${a.caption ? `<figcaption>${esc(a.caption)}</figcaption>` : ''}</figure>` : ''}
+      ${a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.title)}" referrerpolicy="no-referrer"><figcaption>${a.caption?esc(a.caption)+' · ':''}התוכן והתמונה: col.org.il</figcaption></figure>` : ''}
       <header class="article-head">
-        ${a.tag ? `<span class="tag-chip">${esc(a.tag)}</span>` : ''}<h1>${esc(a.title)}</h1>
-        <div class="article-meta"><span>${IC.pen} ${esc(a.author)}</span>${a.datePublished ? `<span>${IC.clock} ${fmtDate(a.datePublished)} • ${relTime(a.datePublished)}</span>` : ''}</div>
+        ${a.tag ? `<span class="tag-chip">מדור: ${esc(a.tag)}</span>` : ''}<h1>${esc(a.title)}</h1>
+        <div class="article-meta"><span>${esc(a.author||'')}</span>${a.datePublished ? `<span>${IC.clock} ${fmtDate(a.datePublished)} • ${relTime(a.datePublished)}</span>` : ''}</div>
       </header>
       ${a.excerpt ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
       ${a.video ? `<div class="video-wrap"><iframe src="${esc(a.video)}" title="וידאו" allowfullscreen loading="lazy"></iframe></div>` : ''}
@@ -241,9 +246,10 @@ async function renderArticle(id) {
         <button class="share-btn icon-only" id="copyLink" aria-label="העתקת קישור" title="העתקת קישור">${IC.link}</button>
         <a class="share-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(a.title + ' — ' + a.url)}" aria-label="שיתוף בוואטסאפ" title="וואטסאפ">${IC.whatsapp}</a>
         <a class="share-btn" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(a.title)}&url=${encodeURIComponent(a.url)}" aria-label="שיתוף ב־X" title="X">${IC.x}</a>
-        <a class="btn ghost orig-link" target="_blank" rel="noopener" href="${esc(a.url)}">לכתבה ב־col.org.il ←</a>
+        
       </div>
-      <a class="btn ghost" href="#/">← חזרה לכל החדשות</a>
+      <p class="article-source-link"><a class="btn ghost orig-link" target="_blank" rel="noopener" href="${esc(a.url)}">לכתבה ב־col.org.il ←</a></p>
+      <a class="btn ghost" href="#/">→ חזרה לכל החדשות</a>
     </article>
     <div id="relatedWrap">${related.length ? `
       <div class="section-head"><h2>עוד חדשות</h2></div>
@@ -295,13 +301,6 @@ const ZMAN_CITIES = [
 {name:'מונטריאול',lat:45.502,lon:-73.567,tz:'America/Toronto'},{name:'אנטוורפן',lat:51.219,lon:4.402,tz:'Europe/Brussels'}
 ];
 const ZMAN_ROWS = [['עלות השחר','Alos16Point1Degrees'],['טלית ותפילין','Misheyakir11Point5Degrees'],['הנץ החמה','Sunrise'],['סוף זמן קריאת שמע (מג״א)','SofZmanShmaMGA72Minutes'],['סוף זמן קריאת שמע (גר״א)','SofZmanShmaGRA'],['סוף זמן תפילה (מג״א)','SofZmanTfilaMGA72Minutes'],['סוף זמן תפילה (גר״א)','SofZmanTfilaGRA'],['חצות היום','Chatzos'],['מנחה גדולה','MinchaGedola'],['מנחה קטנה','MinchaKetana'],['פלג המנחה','PlagHamincha'],['שקיעת החמה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];
-function renderHomepageWidgets(data){
- const global=$('#globalAds'),ear=$('#earAd'),mazal=$('#mazalTicker');
- if(global)global.innerHTML=(data.banners?.global||[]).map(x=>adHTML(x,'global-ad')).join('');
- if(ear)ear.innerHTML=adHTML(data.banners?.ear,'ear-ad-image');
- const items=data.mazalTov||[];
- if(mazal&&items.length){const links=items.slice(0,12).map(x=>'<a href="#/mazal-tov">'+esc(x.text)+'</a>').join('');$('#mazalTickerTrack').innerHTML=links+links;mazal.hidden=false;}else if(mazal)mazal.hidden=true;
-}
 function cityByName(name){return ZMAN_CITIES.find(c=>c.name===name)||ZMAN_CITIES[0];}
 function dateInZone(zone,offset){const p=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const g=k=>p.find(x=>x.type===k)?.value;const d=new Date(g('year')+'-'+g('month')+'-'+g('day')+'T12:00:00');d.setDate(d.getDate()+offset);return d;}
 function zmanTime(value,zone){if(!value||value==='N/A')return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('he-IL',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);}
@@ -356,8 +355,8 @@ async function renderDiary(){
 }
 
 function route() {
-  if(location.hash && location.hash!=='#/' && location.hash!=='') {const ticker=$('#mazalTicker');if(ticker)ticker.hidden=true;}
   const direct=location.pathname.match(/^\/(?:article|news)\/(\d+)\/?$/);
+  const isHome=!direct&&(!location.hash||location.hash==='#/');const mazalTicker=$('#mazalTicker');if(mazalTicker)mazalTicker.hidden=!isHome;
   if(direct){history.replaceState(null,'',`/#/article/${direct[1]}`);return renderArticle(direct[1]);}
   const hash = location.hash || '#/';
   const [, path, param] = hash.match(/^#\/([^/]*)\/?(.*)$/) || [];
