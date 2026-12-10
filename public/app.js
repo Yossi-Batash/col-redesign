@@ -30,36 +30,27 @@ let sitemapCache = null;
 async function api(path) {
   const res = await fetch(path);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `שגיאה ${res.status}`);
+  if (!res.ok) throw new Error(data.error || 'הבקשה נכשלה. נא לנסות שוב בעוד רגע.');
   return data;
 }
 
 /* ---------- Hebrew date / relative time ---------- */
-function hebrewToday() {
-  try {
-    return new Intl.DateTimeFormat('he-IL-u-ca-hebrew', {
-      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-    }).format(new Date());
-  } catch { return ''; }
+function hebrewNumber(value) {
+  let n=Number(value); if(!Number.isFinite(n)||n<=0)return '';
+  const values=[[400,'ת'],[300,'ש'],[200,'ר'],[100,'ק'],[90,'צ'],[80,'פ'],[70,'ע'],[60,'ס'],[50,'נ'],[40,'מ'],[30,'ל'],[20,'כ'],[10,'י'],[9,'ט'],[8,'ח'],[7,'ז'],[6,'ו'],[5,'ה'],[4,'ד'],[3,'ג'],[2,'ב'],[1,'א']];
+  let out=''; while(n>=1000){out+='ה׳';n-=1000;} if(n===15){out+='טו';n=0;}else if(n===16){out+='טז';n=0;}
+  for(const [v,ch] of values)while(n>=v){out+=ch;n-=v;}
+  return out.length===1?out+'׳':out.slice(0,-1)+'״'+out.slice(-1);
 }
-function relTime(iso) {
-  const d = new Date(iso);
-  if (isNaN(d)) return '';
-  const mins = Math.max(0, Math.round((Date.now() - d) / 60000));
-  if (mins < 1) return 'עכשיו';
-  if (mins < 60) return `לפני ${mins} דק׳`;
-  const h = Math.floor(mins / 60);
-  if (h < 24) return `לפני ${h} שעות`;
-  const days = Math.floor(h / 24);
-  if (days === 1) return 'אתמול';
-  if (days < 7) return `לפני ${days} ימים`;
-  return d.toLocaleDateString('he-IL');
+function hebrewDate(iso) {
+ const d=iso?new Date(iso):new Date(); if(isNaN(d))return '';
+ const parts=new Intl.DateTimeFormat('he-IL-u-ca-hebrew-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).formatToParts(d);
+ const get=(t)=>parts.find((p)=>p.type===t)?.value||'';
+ return [get('weekday'),hebrewNumber(get('day')),'ב'+get('month'),hebrewNumber(get('year'))].filter(Boolean).join(', ');
 }
-function fmtDate(iso) {
-  const d = new Date(iso);
-  return isNaN(d) ? '' : d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
+function hebrewToday(){return hebrewDate(new Date().toISOString());}
+function relTime(iso){const d=new Date(iso);if(isNaN(d))return '';const mins=Math.max(0,Math.round((Date.now()-d)/60000));if(mins<1)return 'עכשיו';if(mins<60)return `לפני ${mins} דקות`;const h=Math.floor(mins/60);if(h<24)return `לפני ${h} שעות`;const days=Math.floor(h/24);if(days===1)return 'אתמול';if(days<7)return `לפני ${days} ימים`;return hebrewDate(iso);}
+function fmtDate(iso){return hebrewDate(iso);}
 /* ---------- shared bits ---------- */
 function toast(msg, icon) {
   const t = $('#toast');
@@ -136,68 +127,36 @@ async function loadTicker() {
 
 /* ---------- home ---------- */
 async function renderHome() {
-  setActiveNav('#/');
-  app.innerHTML = skeletonHTML(8);
+  setActiveNav('#/'); app.innerHTML=skeletonHTML(8);
   try {
-    const data = latestCache[1] || (latestCache[1] = await api('/api/latest?page=1'));
-    const hero = data.hero || data.items[0];
-    if (!hero) {
-      app.innerHTML = `<div class="state"><span class="big">${IC.alert}</span><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>`;
-      return;
-    }
-    const rest = data.items.filter((i) => i.id !== hero.id);
-    app.innerHTML = `
-    <section class="hero">
-      <a class="hero-card" href="#/article/${hero.id}">
-        ${hero.image ? `<img class="hero-img" src="${esc(hero.image)}" alt="" referrerpolicy="no-referrer">` : ''}
-        <div class="hero-overlay">
-          ${hero.tag ? `<span class="hero-tag">${IC.sparkle} ${esc(hero.tag)}</span>` : ''}
-          <h2 class="hero-title">${esc(hero.title)}</h2>
-          ${hero.excerpt ? `<p class="hero-excerpt">${esc(hero.excerpt)}</p>` : ''}
-          <div class="hero-meta"><span>${IC.clock} ${esc(hero.dateText || '')}</span><span>מקור: col.org.il</span></div>
-          <span class="hero-cta">לכתבה המלאה ←</span>
-        </div>
-      </a>
-    </section>
-
-    <div class="section-head"><h2>החדשות האחרונות</h2><a class="more" href="#/feed">לכל הפיד ←</a></div>
-    <div class="grid" id="homeGrid">${rest.map(cardHTML).join('')}</div>
-    <div class="load-more-wrap"><button class="btn" id="loadMore">טענו עוד חדשות ↓</button></div>
-
-    <div class="section-head"><h2>מהפיד של COL</h2><span class="section-sub">תמונות ורגעים מהשטח</span></div>
-    <div class="rail" id="feedRail"><div class="spin"></div></div>
+    const data=latestCache[1]||(latestCache[1]=await api('/api/latest?page=1'));
+    const items=(data.items||[]).filter((it)=>it&&it.id!=null);
+    if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
+    const categories=CATEGORIES.map((c)=>`<a class="category-pill" href="#/category/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
+    const slides=items.slice(0,9);
+    app.innerHTML=`
+      <section class="home-carousel" aria-label="כתבות נבחרות">
+        <div class="carousel-toolbar"><div class="carousel-progress" id="carouselProgress">${slides.map((_,i)=>`<span class="carousel-progress-item"><i></i></span>`).join('')}</div>
+          <div class="carousel-controls"><button type="button" class="carousel-arrow" id="carouselPrev" aria-label="הקודם">›</button><button type="button" class="carousel-arrow" id="carouselNext" aria-label="הבא">‹</button></div></div>
+        <div class="carousel-viewport" id="carouselViewport"><div class="carousel-track" id="carouselTrack">${slides.map((it,i)=>`<a class="carousel-card" href="#/article/${it.id}" data-slide="${i}">${it.image?`<img src="${esc(it.image)}" alt="" loading="${i===0?'eager':'lazy'}" referrerpolicy="no-referrer">`:'<div class="carousel-placeholder"></div>'}<span class="carousel-shade"></span><span class="carousel-content">${it.tag?`<span class="hero-tag">${esc(it.tag)}</span>`:''}<strong>${esc(it.title)}</strong><small>${esc(it.datePublished?relTime(it.datePublished):(it.dateText||''))}</small></span></a>`).join('')}</div></div>
+        <div class="carousel-dots" id="carouselDots">${slides.map((_,i)=>`<button type="button" aria-label="כתבה ${i+1}" data-dot="${i}" class="${i===0?'active':''}"></button>`).join('')}</div>
+      </section>
+      <section class="home-categories"><div class="section-head"><h2>מדורים</h2></div><div class="category-pills">${categories}</div></section>
+      <div class="section-head"><h2>החדשות האחרונות</h2><a class="more" href="#/feed">לכל הפיד ←</a></div>
+      <div class="grid" id="homeGrid">${items.map(cardHTML).join('')}</div>
+      <div class="load-more-wrap"><button class="btn" id="loadMore">טענו עוד חדשות ↓</button></div>
     `;
+    const viewport=$('#carouselViewport'),track=$('#carouselTrack'),dots=[...document.querySelectorAll('[data-dot]')];let active=0,paused=false,timer=null;
+    const visible=()=>window.matchMedia('(max-width:560px)').matches?1:(window.matchMedia('(max-width:900px)').matches?2:3);
+    const sync=()=>{const count=visible();track.style.transform=`translateX(${active*(100/count)}%)`;dots.forEach((d,i)=>d.classList.toggle('active',i===active));document.querySelectorAll('.carousel-progress-item').forEach((p,i)=>p.classList.toggle('active',i===active));};
+    const move=(delta)=>{active=(active+delta+slides.length)%slides.length;sync();};
+    $('#carouselPrev').addEventListener('click',()=>move(-1));$('#carouselNext').addEventListener('click',()=>move(1));dots.forEach((d)=>d.addEventListener('click',()=>{active=Number(d.dataset.dot);sync();}));
+    const stop=()=>{paused=true;clearInterval(timer);};const start=()=>{paused=false;clearInterval(timer);timer=setInterval(()=>{if(!paused)move(1);},9000);};
+    viewport.addEventListener('mouseenter',stop);viewport.addEventListener('mouseleave',start);viewport.addEventListener('focusin',stop);viewport.addEventListener('focusout',start);viewport.addEventListener('touchstart',stop,{passive:true});viewport.addEventListener('touchend',start,{passive:true});window.addEventListener('resize',sync,{passive:true});sync();start();
+    const known=new Set(items.map((it)=>String(it.id)));let page=1;
+    $('#loadMore').addEventListener('click',async(e)=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const nextPage=page+1;const next=latestCache[nextPage]||(latestCache[nextPage]=await api(`/api/latest?page=${nextPage}`));page=nextPage;const unique=(next.items||[]).filter((it)=>it&&it.id!=null&&!known.has(String(it.id)));unique.forEach((it)=>known.add(String(it.id)));if(unique.length){$('#homeGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));observeReveals();}if(!unique.length||!next.items?.length)btn.remove();}catch(err){toast('לא הצלחנו לטעון עוד: '+err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טענו עוד חדשות ↓';}});
     observeReveals();
-
-    let page = 1;
-    $('#loadMore').addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true; btn.textContent = 'טוען…';
-      try {
-        const next = latestCache[page + 1] || (latestCache[page + 1] = await api(`/api/latest?page=${page + 1}`));
-        page += 1;
-        const grid = $('#homeGrid');
-        const html = next.items.map((it, i) => cardHTML(it, i)).join('');
-        grid.insertAdjacentHTML('beforeend', html);
-        observeReveals();
-        if (!next.items.length) btn.remove();
-      } catch (err) { toast('לא הצלחנו לטעון עוד: ' + err.message); }
-      btn.disabled = false; btn.textContent = 'טענו עוד חדשות ↓';
-    });
-
-    // Feed rail (lazy, non-blocking)
-    try {
-      const feed = await api('/api/feed');
-      const rail = $('#feedRail');
-      if (rail) {
-        rail.innerHTML = feed.items.slice(0, 12).map((it, i) => cardHTML(it, i)).join('') ||
-          '<p class="state">אין פריטים כרגע</p>';
-        observeReveals();
-      }
-    } catch { const r = $('#feedRail'); if (r) r.innerHTML = '<p class="state">הפיד לא נטען כרגע</p>'; }
-  } catch (err) {
-    app.innerHTML = errorHTML(err.message);
-  }
+  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
 
 /* ---------- feed page ---------- */
@@ -230,13 +189,14 @@ async function renderCategory(id) {
     observeReveals();
     const more = $('#catMore');
     if (more) {
-      let page = 1;
+      let page = 1; const known = new Set(data.items.map((it) => String(it.id)));
       more.addEventListener('click', async (e) => {
         const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'טוען…';
         try {
           const next = await api(`/api/category?id=${id}&page=${page + 1}`);
           page += 1;
-          $('#catGrid').insertAdjacentHTML('beforeend', next.items.map((it, i) => cardHTML(it, i)).join(''));
+          const unique = next.items.filter((it) => !known.has(String(it.id))); unique.forEach((it) => known.add(String(it.id)));
+          if (unique.length) $('#catGrid').insertAdjacentHTML('beforeend', unique.map((it, i) => cardHTML(it, i)).join(''));
           observeReveals();
           if (!next.items.length) btn.remove();
         } catch (err) { toast('לא הצלחנו לטעון עוד: ' + err.message); }
@@ -256,23 +216,19 @@ async function renderArticle(id) {
     let related = (latestCache[1] ? latestCache[1].items : []).filter((i) => i.id !== a.id).slice(0, 4);
     app.innerHTML = `
     <article class="article-wrap">
-      <header class="article-head">
-        <h1>${esc(a.title)}</h1>
-        <div class="article-meta">
-          <span>${IC.pen} ${esc(a.author)}</span>
-          ${a.datePublished ? `<span>${IC.clock} ${fmtDate(a.datePublished)} • ${relTime(a.datePublished)}</span>` : ''}
-          <span>מקור: <a href="${esc(a.url)}" target="_blank" rel="noopener" style="color:var(--red);font-weight:700">col.org.il ${IC.external}</a></span>
-        </div>
-      </header>
       ${a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.title)}" referrerpolicy="no-referrer">${a.caption ? `<figcaption>${esc(a.caption)}</figcaption>` : ''}</figure>` : ''}
+      <header class="article-head">
+        ${a.tag ? `<span class="tag-chip">${esc(a.tag)}</span>` : ''}<h1>${esc(a.title)}</h1>
+        <div class="article-meta"><span>${IC.pen} ${esc(a.author)}</span>${a.datePublished ? `<span>${IC.clock} ${fmtDate(a.datePublished)} • ${relTime(a.datePublished)}</span>` : ''}</div>
+      </header>
       ${a.excerpt ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
       ${a.video ? `<div class="video-wrap"><iframe src="${esc(a.video)}" title="וידאו" allowfullscreen loading="lazy"></iframe></div>` : ''}
-      <div class="article-body">${a.bodyHtml || '<p>לכתבה זו אין טקסט מלא — ניתן לקרוא אותה ב־col.org.il.</p>'}</div>
+      <div class="article-body">${a.bodyHtml || ''}</div>
       <div class="article-actions">
         <span class="lbl">שיתוף:</span>
-        <button class="share-btn" id="copyLink">${IC.link} העתקת קישור</button>
-        <a class="share-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(a.title + ' — ' + a.url)}">וואטסאפ</a>
-        <a class="share-btn" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(a.title)}&url=${encodeURIComponent(a.url)}">איקס / טוויטר</a>
+        <button class="share-btn icon-only" id="copyLink" aria-label="העתקת קישור" title="העתקת קישור">${IC.link}</button>
+        <a class="share-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(a.title + ' — ' + a.url)}" aria-label="שיתוף בוואטסאפ" title="וואטסאפ">${IC.link}</a>
+        <a class="share-btn" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(a.title)}&url=${encodeURIComponent(a.url)}" aria-label="שיתוף ב־X" title="X">${IC.external}</a>
         <a class="btn ghost orig-link" target="_blank" rel="noopener" href="${esc(a.url)}">לכתבה ב־col.org.il ←</a>
       </div>
       <a class="btn ghost" href="#/">← חזרה לכל החדשות</a>
@@ -309,7 +265,7 @@ async function renderSearch(q) {
     const data = latestCache[1] || (latestCache[1] = await api('/api/latest?page=1'));
     const data2 = await api('/api/latest?page=2').catch(() => ({ items: [] }));
     const all = [...data.items, ...data2.items];
-    const hits = all.filter((i) => ((i.title || '') + ' ' + (i.excerpt || '')).includes(q));
+    const query=q.toLocaleLowerCase('he'); const titleHits=all.filter((i)=>(i.title||'').toLocaleLowerCase('he').includes(query)); const bodyHits=all.filter((i)=>!(i.title||'').toLocaleLowerCase('he').includes(query)&&((i.excerpt||'').toLocaleLowerCase('he').includes(query))); const hits=[...titleHits,...bodyHits];
     app.innerHTML = `
       <div class="page-head"><h1>תוצאות חיפוש: “${esc(q)}” <span class="count">${hits.length} נמצאו</span></h1>
       <p>חיפוש ב־${all.length} הכתבות האחרונות.</p></div>
