@@ -46,8 +46,8 @@ export function parseSidebar(html) {
     const headingClose = after.indexOf('>');
     const from = headingClose >= 0 ? index + headingClose + 1 : index + definition.markers[0].length;
     let to = Math.min(html.length, from + 22000);
-    const nextHeading = html.slice(from).search(/<h[1-4]\b/i);
-    if (nextHeading > 0) to = Math.min(to, from + nextHeading);
+    const nextMarkers=['הכי נצפים','סרטונים אחרונים','היום בהיסטוריה','היום לפני','יומן חב״ד','זכרון להולכים','ענבי הגפן','שמחות אנ״ש'];
+    for(const marker of nextMarkers){const at=html.indexOf(marker,from);if(at>from)to=Math.min(to,at);}
     const block = html.slice(from, to);
     const re = /<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi;
     const seen = new Set(); let match, count = 0;
@@ -59,7 +59,7 @@ export function parseSidebar(html) {
       seen.add(id);
       const absoluteIndex = from + match.index;
       const context = html.slice(Math.max(0, absoluteIndex - 1800), Math.min(html.length, absoluteIndex + match[0].length + 1800));
-      out.push({ label: definition.label + ': ' + title, url: href, image: imageFrom(context), id: Number(id) });
+      out.push({ label: definition.label + ': ' + title, url: href, image: imageFrom(divBlockAt(html, absoluteIndex)) || imageFrom(context), id: Number(id) });
       count++;
     }
   }
