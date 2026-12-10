@@ -261,10 +261,11 @@ async function renderHome() {
       if(eventSection)eventSection.innerHTML='<h3>לוח אירועים</h3>'+(weddings.length?weddings.map((item)=>'<article class="sidebar-event"><strong>'+esc(item.date||'')+'</strong><span>'+esc(item.couple||item.title)+'</span><small>'+esc(item.hall||'')+'</small></article>').join(''):'<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>')+'<a href="#/diary">ללוח המלא ←</a>';
       if(diarySection)diarySection.innerHTML='<h3>יומן חב״ד</h3>'+(diary.length?diary.map((item)=>'<article class="sidebar-diary"><strong>'+esc(item.title)+'</strong><p>'+esc(clipText(item.text,140))+'</p></article>').join(''):'<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>')+'<a href="#/diary">לפתיחת היומן ←</a>';
     });
-    if (gridItems.length < 12) {
-      api('/api/latest?page=2').then((pageTwo)=>{
-        const known=new Set([...items,...(feed.items||[])].map((item)=>String(item.id)));
-        const extra=(pageTwo.items||[]).filter((item)=>item&&item.id!=null&&!known.has(String(item.id))&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item));
+    if (gridItems.length < 20) {
+      Promise.all([api('/api/latest?page=2'),api('/api/latest?page=3')]).then((pages)=>{
+        const known=new Set(items.map((item)=>String(item.id)));
+        const extra=pages.flatMap((page)=>page.items||[]).filter((item)=>item&&item.id!=null&&!known.has(String(item.id))&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item));
+        extra.forEach((item)=>known.add(String(item.id)));
         if(extra.length)$('#homeGrid')?.insertAdjacentHTML('beforeend',extra.map(cardHTML).join(''));
         observeReveals();
       }).catch(()=>{});
