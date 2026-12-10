@@ -62,7 +62,9 @@ export function parseShluchimStory(html) {
   const marker = first >= 0 ? html.indexOf('שלוחים סטורי', first + 1) : -1;
   if (marker >= 0) {
     const end = html.indexOf('ענבי הגפן', marker);
-    const block = html.slice(marker, end > marker ? end : marker + 18000);
+    const imageStart = html.lastIndexOf('<img', marker);
+    const blockStart = imageStart >= 0 ? imageStart : marker;
+    const block = html.slice(blockStart, end > marker ? end : marker + 18000);
     const flat = stripTags(block).replace(/\s+/g, ' ').trim();
     const idMatch = block.match(/href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)/i);
     const episodes = [...flat.matchAll(/(טומסק|נובוסיבירסק|אומסק)\s*·\s*פרק\s*(\d+)/g)].map((m) => m[1] + ' · פרק ' + m[2]);
