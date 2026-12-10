@@ -156,6 +156,8 @@ async function renderHome() {
       <div class="grid" id="homeGrid">${items.map((it,i)=>cardHTML(it,i)).join('')}</div>
       <div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div>
     `;
+    const homeContent=app.innerHTML;
+    app.innerHTML=`<div class="home-layout"><div class="home-main">${homeContent}</div><aside class="home-sidebar" aria-label="קישורים ותכנים נוספים"><h2>עוד ב־COL</h2><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/mazal-tov">מזל טוב</a><a href="#/zmanim">זמני היום</a><a href="#/diary">לוח אירועים ויומן חב״ד</a><a href="https://col.org.il/events" target="_blank" rel="noopener">לוח אירועים במקור</a><a href="https://col.org.il" target="_blank" rel="noopener">הכי נצפים</a><a href="https://col.org.il" target="_blank" rel="noopener">סרטונים</a><a href="https://col.org.il" target="_blank" rel="noopener">היום לפני</a></aside></div>`;
     const viewport=$('#carouselViewport'),track=$('#carouselTrack'),dots=[...document.querySelectorAll('[data-dot]')];let active=0,paused=false,timer=null;
     const visible=()=>window.matchMedia('(max-width:560px)').matches?1:(window.matchMedia('(max-width:900px)').matches?2:3);
     const sync=()=>{const count=visible(),max=Math.max(0,slides.length-count);active=Math.min(active,max);const width=track.firstElementChild?.getBoundingClientRect().width||0;track.style.transform=`translateX(${active*width}px)`;dots.forEach((d,i)=>{d.hidden=false;d.classList.toggle('active',i===active);});document.querySelectorAll('.carousel-progress-item').forEach((p,i)=>{p.hidden=false;p.classList.toggle('active',i===active);});};
@@ -194,7 +196,7 @@ async function renderCategory(id) {
     app.innerHTML = `
       <div class="page-head"><h1>${esc(data.name)} <span class="count">${data.count} כתבות</span></h1>
       <p>מתוך col.org.il — <a href="${esc(data.source)}" target="_blank" rel="noopener" style="color:var(--red);font-weight:700">col.org.il ←</a></p></div>
-      <div class="grid" id="catGrid">${data.items.map(cardHTML).join('')}</div>
+      <div class="grid category-grid" id="catGrid">${data.items.map(cardHTML).join('')}</div>
       ${data.items.length >= 12 ? `<div class="load-more-wrap"><button class="btn" id="catMore">טען עוד</button></div>` : (!data.items.length ? '<div class="state">אין כתבות במדור זה כרגע.</div>' : '')}`;
     observeReveals();
     const more = $('#catMore');
