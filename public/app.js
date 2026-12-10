@@ -222,7 +222,6 @@ async function renderArticle(id) {
       ${a.excerpt ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
       ${a.video ? `<div class="video-wrap"><iframe src="${esc(a.video)}" title="וידאו" allowfullscreen loading="lazy"></iframe></div>` : ''}
       <div class="article-body">${a.bodyHtml || ''}</div>
-      ${adHTML(a.banners?.whatsapp, "article-whatsapp-ad")}
       <div class="article-actions">
         <span class="lbl">שיתוף:</span>
         <button class="share-btn icon-only" id="copyLink" aria-label="העתקת קישור" title="העתקת קישור">${IC.link}</button>
@@ -282,7 +281,6 @@ const ZMAN_CITIES = [
 {name:'מונטריאול',lat:45.502,lon:-73.567,tz:'America/Toronto'},{name:'אנטוורפן',lat:51.219,lon:4.402,tz:'Europe/Brussels'}
 ];
 const ZMAN_ROWS = [['עלות השחר','Alos16Point1Degrees'],['טלית ותפילין','Misheyakir11Point5Degrees'],['הנץ החמה','Sunrise'],['סוף זמן קריאת שמע (מג״א)','SofZmanShmaMGA72Minutes'],['סוף זמן קריאת שמע (גר״א)','SofZmanShmaGRA'],['סוף זמן תפילה (מג״א)','SofZmanTfilaMGA72Minutes'],['סוף זמן תפילה (גר״א)','SofZmanTfilaGRA'],['חצות היום','Chatzos'],['מנחה גדולה','MinchaGedola'],['מנחה קטנה','MinchaKetana'],['פלג המנחה','PlagHamincha'],['הדלקת נרות','CandleLighting'],['שקיעת החמה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];
-function adHTML(ad,cls){if(!ad||!ad.image)return '';const href=ad.href||ad.image;return '<a class="col-ad '+(cls||'')+'" href="'+esc(href)+'" '+(href.startsWith('http')?'target="_blank" rel="noopener"':'')+'><img src="'+esc(ad.image)+'" alt="פרסומת" loading="lazy"></a>';}
 function renderHomepageWidgets(data){
  const global=$('#globalAds'),ear=$('#earAd'),mazal=$('#mazalTicker');
  if(global)global.innerHTML=(data.banners?.global||[]).map(x=>adHTML(x,'global-ad')).join('');
