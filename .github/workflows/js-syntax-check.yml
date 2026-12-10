@@ -1,0 +1,22 @@
+name: JavaScript syntax check
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  node-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check changed JavaScript files
+        run: |
+          node --check functions/_lib/fetch-col.js
+          node --check functions/_lib/classify.js
+          node --check functions/_lib/parse.js
+          node --check functions/api/latest.js
+          node --check functions/api/category.js
+          node --check functions/api/article.js
+          node --check public/app.js
