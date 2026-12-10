@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseEvents, parseUpcomingWeddings } from '../_lib/widgets.js';
+import { parseEvents, parseUpcomingWeddings, parseHomepageDiary } from '../_lib/widgets.js';
 
 export async function onRequestGet(context) {
   try {
