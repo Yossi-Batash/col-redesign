@@ -608,3 +608,16 @@ html,body { max-width:100%; overflow-x:clip; }
 .home-main{align-self:start;min-width:0}
 .home-main>.grid{align-content:start}
 @media(max-width:1000px){.home-layout{align-items:stretch}}
+
+
+/* Production audit: one-column mazal cards on phones, with readable source imagery. */
+@media(max-width:700px){
+  .mazal-grid{grid-template-columns:1fr!important}
+  .mazal-card{align-items:flex-start;gap:16px;padding:16px}
+  .mazal-card img{width:132px;height:132px;max-width:38vw;object-fit:contain;background:var(--surface-2)}
+}
+.mazal-card strong{font-weight:900;color:var(--ink)}
+/* Avoid a painted empty main-column area below the last news card. */
+.home-layout,.home-main{background:transparent}
+.home-main{min-height:0;padding-bottom:0}
+.home-main>.grid{align-content:start;min-height:0}
