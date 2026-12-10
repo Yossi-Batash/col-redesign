@@ -109,6 +109,17 @@ export function parseList(html) {
   return { hero: hero || null, items };
 }
 
+// Flash-only parser: never treat regular news cards as feed updates.
+export function parseFlashList(html) {
+  const patterns = [
+    /<div\b(?=[^>]*class=["'][^"']*(?:feed_item|flash_item)[^"']*["'])(?=[^>]*(?:data-type=["'](?:flash|bulletin|breaking|ticker)["']|class=["'][^"']*flash_item))[^>]*data-id=["'](\d+)["'][^>]*>([\s\S]*?)(?=<div\b[^>]*(?:feed_item|flash_item)|$)/gi,
+    /<article\b(?=[^>]*class=["'][^"']*(?:flash|bulletin|breaking)[^"']*["'])[^>]*data-id=["'](\d+)["'][^>]*>([\s\S]*?)<\/article>/gi,
+  ];
+  const items=[],seen=new Set();
+  for(const re of patterns){let m;while((m=re.exec(html))){const item=parseCard(m[2],m[1]);if(item&&!seen.has(item.id)){seen.add(item.id);items.push(item);}}}
+  return items;
+}
+
 // ---------- Google News sitemap: https://col.org.il/news-sitemap.xml ----------
 // Structured XML: <loc>, <news:title>, <news:publication_date>, <image:loc>.
 // No excerpt, but it is the most reliable "latest headlines" source.
