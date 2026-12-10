@@ -7,7 +7,7 @@ export { CATEGORIES };
 const MAX_HOMEPAGE_PAGES = 2;
 const TARGET_RESULTS = 12;
 
-async function freshCategoryItems(context, id, page) {
+async function freshCategoryItems(context, id, page, fast = false) {
   // COL's native category route is authoritative for category identity.
   try {
     const sourcePath = \`/category/\${id}\${page > 1 ? \`?page=\${page}\` : ''}\`;
@@ -30,6 +30,7 @@ async function freshCategoryItems(context, id, page) {
       if (!seen.has(item.id)) { seen.add(item.id); all.push(item); }
     }
   }
+  if (fast) return { items: all.slice(0, TARGET_RESULTS).map((item) => ({ ...item, category: null, kind: 'news' })), aiStatus: 'skipped', classified: false };
   const classified = await classifyArticles(context, all);
   if (!classified.size) return { items: all.slice(0, TARGET_RESULTS).map((item) => ({ ...item, category: null, kind: 'news' })), aiStatus: classified.aiStatus, classified: false };
   const matches = all.filter((item) => classified.get(item.id)?.category === Number(id))
@@ -44,8 +45,9 @@ export async function onRequestGet(context) {
       const url = new URL(context.request.url);
       const id = url.searchParams.get('id');
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
+      const fast = url.searchParams.get('fast') === '1';
       if (!id || !CATEGORIES[id]) return errorResponse('מדור לא מוכר.', 400);
-      const fresh = await freshCategoryItems(context, id, page);
+      const fresh = await freshCategoryItems(context, id, page, fast);
       return jsonResponse({ id: Number(id), name: CATEGORIES[id], page,
         hero: fresh.items[0] || null, items: fresh.items, count: fresh.items.length,
         cached: false, classified: fresh.classified, aiStatus: fresh.aiStatus,
