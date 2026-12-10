@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COL מחדש — חדשות חב״ד בעיצוב חדש</title>
+<meta name="description" content="חדשות חב״ד בארץ ובעולם — התוכן מאתר col.org.il, בעיצוב מודרני וחדשני. אתר לא רשמי.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a31621'/%3E%3Cpath d='M32 10c4 10-8 14-6 24 1 6 5 9 5 9s-2-7 2-11c3 4 7 8 7 14a8 8 0 1 1-16 0c0-10 4-26 8-36z' fill='%23ffd166'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+
+<header class="site-header" id="siteHeader">
+  <div class="header-inner">
+    <a class="brand" href="#/" aria-label="דף הבית">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="34" height="34"><rect width="64" height="64" rx="14" fill="url(#g)"/><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c81e2b"/><stop offset="1" stop-color="#7d0d16"/></linearGradient></defs><path d="M32 10c4 10-8 14-6 24 1 6 5 9 5 9s-2-7 2-11c3 4 7 8 7 14a8 8 0 1 1-16 0c0-10 4-26 8-36z" fill="#ffd166"/></svg>
+      </span>
+      <span class="brand-text">
+        <strong>COL מחדש</strong>
+        <small>חדשות חב״ד • עיצוב חדשני</small>
+      </span>
+    </a>
+
+    <nav class="main-nav" id="mainNav" aria-label="מדורים ראשיים"></nav>
+
+    <div class="header-actions">
+      <form class="search" id="searchForm" role="search">
+        <input type="search" id="searchInput" placeholder="חיפוש בחדשות…" aria-label="חיפוש בחדשות">
+        <button type="submit" aria-label="חיפוש">⌕</button>
+      </form>
+      <button class="icon-btn" id="themeToggle" aria-label="מעבר בין מצב בהיר לכהה" title="מצב כהה / בהיר">◐</button>
+    </div>
+  </div>
+  <div class="cat-strip" id="catStrip" aria-label="כל המדורים"></div>
+</header>
+
+<div class="ticker" id="ticker" aria-label="כותרות אחרונות">
+  <span class="ticker-label">מבזקים</span>
+  <div class="ticker-viewport"><div class="ticker-track" id="tickerTrack"></div></div>
+</div>
+
+<main id="app" class="container" aria-live="polite"></main>
+
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <strong class="footer-brand">COL מחדש</strong>
+      <p>עיצוב מחדש, מודרני ומונפש, של אתר החדשות החב״די.</p>
+      <p class="credit">כל התוכן, הכותרות והתמונות מגיעים חיים מאתר
+        <a href="https://col.org.il" target="_blank" rel="noopener">col.org.il — חב״ד און ליין</a>
+        ומוצגים כאן באדיבותם. אתר זה אינו האתר הרשמי ואינו קשור למערכת COL.</p>
+    </div>
+    <nav aria-label="מדורים בתחתית">
+      <strong>מדורים</strong>
+      <div id="footerCats" class="footer-links"></div>
+    </nav>
+    <div>
+      <strong>על האתר</strong>
+      <p>החדשות נטענות בזמן אמת מהאתר המקורי דרך שרת־פרוקסי (Cloudflare Pages Functions) ומתעדכנות כל כמה דקות.</p>
+      <p><a href="https://col.org.il" target="_blank" rel="noopener">לאתר המקורי ←</a></p>
+    </div>
+  </div>
+  <div class="footer-bottom container">
+    <span id="hebrewDate"></span>
+    <span>התוכן: col.org.il © כל הזכויות שמורות למקור</span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+<button class="to-top" id="toTop" aria-label="חזרה למעלה">↑</button>
+
+<script src="/app.js"></script>
+</body>
+</html>
