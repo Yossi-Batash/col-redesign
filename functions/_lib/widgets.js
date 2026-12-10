@@ -55,6 +55,43 @@ export function parseSidebar(html) {
   return out;
 }
 
+export function parseShluchimStory(html) {
+  const marker = html.indexOf('שלוחים סטורי');
+  if (marker < 0) return [];
+  const end = html.indexOf('ענבי הגפן', marker);
+  const block = html.slice(marker, end > marker ? end : marker + 24000);
+  const episodes = [];
+  const seen = new Set();
+  const re = /([א-ת][א-ת״׳ -]{1,30})\s*[·•-]\s*פרק\s*(\d+)/g;
+  let m;
+  while ((m = re.exec(stripTags(block)))) {
+    const city = m[1].trim(), number = Number(m[2]), key = city + ':' + number;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    episodes.push({ id: key, city, number, title: city + ' · פרק ' + number, tag:'שלוחים סטורי' });
+  }
+  return episodes;
+}
+
+export function parseUpcomingWeddings(html) {
+  const start = html.indexOf('לוח אירועים');
+  if (start < 0) return [];
+  const end = html.indexOf('הכי נצפים', start);
+  const block = html.slice(start, end > start ? end : start + 50000);
+  const seen = new Set();
+  return candidateBlocks(block).map((candidate) => {
+    const text = candidate.text.replace(/\s+/g,' ').trim();
+    if (!/חתונת/.test(text) || !/(?:היום|בעוד\s+\d+\s+ימים)/.test(text)) return null;
+    const date = (text.match(/([א-ת״׳]{1,12}\s+[א-ת״׳]{1,16})(?=\s+חתונה)/) || [])[1] || '';
+    const couple = (text.match(/חתונת[^.]{8,180}/) || [])[0] || text;
+    const hall = (text.match(/(?:בית זלטא|אוהל האירועים[^.]{0,55}|אולם אירועים[^.]{0,55}|בית רבקה[^.]{0,55}|הפרדס|אוהל כפר חבד[^.]{0,40})/) || [])[0] || '';
+    const key = (date + '|' + couple).replace(/\s+/g,' ').slice(0,180);
+    if (seen.has(key)) return null;
+    seen.add(key);
+    return { id:key, title:couple, couple, date, hall, city:'', url:'', addUrl:null };
+  }).filter(Boolean);
+}
+
 function cityFromText(text) {
   const known = ['קרית מלאכי','קריית מלאכי','כפר חב״ד','כפר חב"ד','ירושלים','צפת','לוד','רחובות','ראשון לציון','אלעד','ביתר','מגדל העמק','פתח תקוה','קריית גת','בית שמש','קראון הייטס','לונדון','פריז','מוסקבה','קייב','מלבורן','יוהנסבורג','מונטריאול','אנטוורפן','ניו יורק','מיאמי','לוס אנג׳לס','חיפה','באר שבע','תל אביב'];
   if (text.includes('קרית מלאכי') || text.includes('קריית מלאכי')) return 'קרית מלאכי';
