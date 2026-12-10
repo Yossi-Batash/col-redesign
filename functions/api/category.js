@@ -21,16 +21,10 @@ async function freshCategoryItems(context, id, page) {
     }
   }
   const classified = await classifyArticles(context, all);
-  if (!classified.size) return { items: null, aiStatus: classified.aiStatus };
+  if (!classified.size) return { items: [], aiStatus: classified.aiStatus, classified: false };
   const matches = all.filter((item) => classified.get(item.id)?.category === Number(id))
     .map((item) => ({ ...item, category: Number(id), kind: classified.get(item.id).kind }));
-  return { items: matches.slice(0, TARGET_RESULTS), aiStatus: classified.aiStatus };
-}
-
-async function sourceFeedItems(id, page) {
-  const path = page > 1 ? `/category/${id}?page=${page}` : `/category/${id}`;
-  const { html } = await fetchCol(path);
-  return parseList(html);
+  return { items: matches.slice(0, TARGET_RESULTS), aiStatus: classified.aiStatus, classified: classified.aiStatus === 'ok' || classified.aiStatus === 'partial' };
 }
 
 export async function onRequestGet(context) {
@@ -41,13 +35,10 @@ export async function onRequestGet(context) {
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
       if (!id || !CATEGORIES[id]) return errorResponse('מדור לא מוכר.', 400);
       const fresh = await freshCategoryItems(context, id, page);
-      if (fresh.items) return jsonResponse({ id: Number(id), name: CATEGORIES[id], page,
+      return jsonResponse({ id: Number(id), name: CATEGORIES[id], page,
         hero: fresh.items[0] || null, items: fresh.items, count: fresh.items.length,
-        cached: false, classified: true, aiStatus: fresh.aiStatus, source: 'https://col.org.il' });
-      const { hero, items } = await sourceFeedItems(id, page);
-      return jsonResponse({ id: Number(id), name: CATEGORIES[id], page, hero: hero || items[0] || null,
-        items, count: items.length, cached: false, classified: false,
-        aiStatus: fresh.aiStatus, source: `https://col.org.il/category/${id}` });
+        cached: false, classified: fresh.classified, aiStatus: fresh.aiStatus,
+        source: 'https://col.org.il' });
     }, 60);
   } catch (err) {
     console.error('COL /api/category failed:', err);
