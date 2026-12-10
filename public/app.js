@@ -355,7 +355,7 @@ async function renderMazalTov(){
 async function renderShluchimStory(){
  setActiveNav('#/shluchim-story');app.innerHTML='<div class="state">טוען שלוחים סטורי…</div>';
  try{
-  const data=await api('/api/feed'),items=(data.items||[]).filter(x=>(x.tag||'').trim().startsWith('שלוחים סטורי')),groups=new Map();
+  const data=await api('/api/latest?page=1&fast=1'),items=(data.items||[]).filter(x=>(x.tag||'').trim().startsWith('שלוחים סטורי')),groups=new Map();
   items.forEach(x=>{const text=(x.excerpt||x.title||'').trim(),city=(text.match(/^([^,–-]{2,35})\s*[-–]/)||[])[1]||'שלוחים ברחבי העולם';if(!groups.has(city))groups.set(city,[]);groups.get(city).push(x);});
   app.innerHTML='<section class="page-head"><h1>שלוחים סטורי</h1><p>סיפורי שליחות מהקהילות ברחבי העולם.</p></section>'+(groups.size?[...groups].map(([city,list])=>'<section class="story-group"><div class="section-head"><h2>'+esc(city)+'</h2></div><div class="grid">'+list.map(cardHTML).join('')+'</div></section>').join(''):'<div class="state">אין כרגע סיפורי שלוחים בפיד.</div>');
   observeReveals();
