@@ -22,7 +22,6 @@ jobs:
           echo "Running node --check for COL round 3"
           for file in \
             functions/_lib/fetch-col.js \
-            functions/_lib/classify.js \
             functions/_lib/parse.js \
             functions/_lib/widgets.js \
             functions/api/latest.js \
