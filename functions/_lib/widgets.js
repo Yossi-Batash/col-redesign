@@ -1,4 +1,4 @@
-import { decodeEntities, stripTags } from './parse.js';
+import { stripTags } from './parse.js';
 
 const ORIGIN = 'https://col.org.il';
 
@@ -134,7 +134,14 @@ export function parseEvents(html) {
     .map((a)=>({url:a[1].startsWith('/')?ORIGIN+a[1]:a[1],label:stripTags(a[2])}))
     .filter((x)=>/^[א-ת״׳]+/.test(x.label)&&x.label.length<30).slice(0,16);
   const weddingCandidates=candidateBlocks(html,['חתונה','חתונת','האולם','אולם']);
-  const weddings=weddingCandidates.map((x,i)=>({id:i,title:x.text.slice(0,350),url:linkFrom(x.block)||ORIGIN+'/events'}))
-    .filter((x)=>/חתונ/.test(x.title)).slice(0,20);
+  const weddingSeen=new Set();
+  const weddings=weddingCandidates.map((x,i)=>{
+    const text=x.text.replace(/\\s+/g,' ').trim();
+    const key=text.slice(0,120);if(weddingSeen.has(key))return null;weddingSeen.add(key);
+    const date=(text.match(/(?:יום\\s+)?[א-ת״׳]+,?\\s+\\d{1,2}\\s+[א-ת״׳]+(?:\\s+תשפ[״׳]?[א-ת״׳]+)?/)||text.match(/\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}/)||[])[0]||'';
+    const hall=(text.match(/(?:באולם|אולם)\\s+([^,.|]{2,65})/)||[])[1]||'';
+    const couple=(text.match(/(?:חתונת|חתונה של|שמחת נישואי)\\s+(.+?)(?=\\s+(?:באולם|אולם|ביום|בתאריך)|$)/)||[])[1]||'';
+    return {id:i,title:text.slice(0,350),date,hall,couple,url:linkFrom(x.block)||ORIGIN+'/events'};
+  }).filter((x)=>x&&/חתונ/.test(x.title)).slice(0,20);
   return { title:h1?stripTags(h1[1]):'יומן חב״ד', dateRibbon, sections, weddings };
 }
