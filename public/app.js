@@ -32,7 +32,7 @@ let sitemapCache = null;
 async function api(path) {
   const res = await fetch(path);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'הבקשה נכשלה. נא לנסות שוב בעוד רגע.');
+  if (!res.ok) { const message=data.error||''; throw new Error(/[א-ת]/.test(message)?message:'לא הצלחנו לטעון את המידע כרגע. נא לנסות שוב בעוד רגע.'); }
   return data;
 }
 
