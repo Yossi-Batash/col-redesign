@@ -136,7 +136,7 @@ export function parseMazlat(html) {
     if (/<(?:style|script|nav|header|footer)\b/i.test(candidate.block) || /@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text)) continue;
     const text = candidate.text.replace(/\s+/g, ' ').trim();
     if (text.length < 30 || text.length > 700) continue;
-    const normalized = text.replace(/לפני\s+\d+\s+(?:דקות|שעות|ימים)/g,'').slice(0, 140);
+    const normalized = text.replace(/^(?:לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)\s*/,'').slice(0, 180);
     if (seen.has(normalized)) continue;
     seen.add(normalized);
     const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
