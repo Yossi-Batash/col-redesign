@@ -62,7 +62,8 @@ function parseCard(block, id) {
   const image = sourceImage(block);
   const categoryInfo = categoryFromMarkup(block);
   const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
-  const linkM = block.match(/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/i);
+  const linkCandidates = [...block.matchAll(/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+  const linkM = linkCandidates.find((match) => /title=["']/i.test(match[1])) || linkCandidates.find((match) => stripTags(match[3]).trim().length > 5) || null;
   const titleAttr = linkM && linkM[1].match(/title=["']([^"']+)["']/i);
   const titleM = linkM ? [linkM[0], titleAttr ? decodeEntities(titleAttr[1]) : stripTags(linkM[3]), linkM[2]] : null;
   const excerptM = block.match(/<p[^>]*class=["'][^"']*(?:articleText|feedText|excerpt|description)[^"']*["'][^>]*>([\s\S]*?)<\/p>/i) || block.match(/<p class="articleText">([\s\S]*?)<a class="readmore"/);

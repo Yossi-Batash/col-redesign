@@ -1,7 +1,7 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseList, parseArticle } from '../_lib/parse.js';
 
-const SERIES = /הכל על השולחן|לבנימין אמר|פודקאסט/i;
+const SERIES = /הכל על השולחן|לבנימין אמר|פודקאסט|רדיו COL|ליל שישי עם הרצל/i;
 
 export async function onRequestGet(context) {
   try {
