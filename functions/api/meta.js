@@ -10,7 +10,7 @@ export const SECTIONS = [
 
 export async function onRequestGet(context) {
   return cachedEndpoint(context, async () => jsonResponse({
-    categories: Object.entries(CATEGORIES).map(([id, name]) => ({ id: Number(id), name })),
+    categories: Object.entries(CATEGORIES).filter(([id]) => !['172', '173'].includes(id)).map(([id, name]) => ({ id: Number(id), name })),
     sections: SECTIONS, source: 'https://col.org.il',
   }), 300);
 }
