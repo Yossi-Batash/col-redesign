@@ -12,13 +12,13 @@ export async function onRequestGet(context) {
         try {
           const { html: articleHtml } = await fetchCol('/news/' + item.id);
           const article = parseArticle(articleHtml, item.id);
-          return [String(item.id), { image: article.image || null, excerpt: article.excerpt || '', datePublished: article.datePublished || '' }];
+          return [String(item.id), { image: article.image || null, excerpt: article.excerpt || '', datePublished: article.datePublished || '', city: article.city || '' }];
         } catch { return [String(item.id), {}]; }
       }));
       const enriched = new Map(recovered);
       items = items.map((item) => {
         const article = enriched.get(String(item.id)) || {};
-        return { ...item, image: item.image || article.image || null, excerpt: item.excerpt || article.excerpt || '', datePublished: item.datePublished || article.datePublished || '' };
+        return { ...item, image: item.image || article.image || null, excerpt: item.excerpt || article.excerpt || '', datePublished: item.datePublished || article.datePublished || '', city: item.city || article.city || '' };
       });
       return jsonResponse({ hero: parsed.hero || items[0] || null, items, count: items.length, cached: false, source: 'https://col.org.il/feed' });
     }, 45);
