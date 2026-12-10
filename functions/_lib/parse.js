@@ -7,27 +7,26 @@ import { CATEGORIES } from './categories.js';
 
 function categoryFromMarkup(markup = '') {
   const source = String(markup);
-  const idMatch = source.match(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\\d+)/i)
-    || source.match(/(?:\\/category\\/|[?&]id=)(\\d+)(?:[&#"'\\s]|$)/i);
+  const idMatch = source.match(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\d+)/i)
+    || source.match(/(?:\/category\/|[?&]id=)(\d+)(?:[&#"'\s]|$)/i);
   if (idMatch && CATEGORIES[idMatch[1]]) {
     return { categoryId: Number(idMatch[1]), category: CATEGORIES[idMatch[1]] };
   }
   const candidates = [];
-  const metaRe = /<meta\\b[^>]*(?:property|name)=["'](?:article:section|og:section|category|news_keywords)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
+  const metaRe = /<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category|news_keywords)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
   let m;
   while ((m = metaRe.exec(source))) candidates.push(stripTags(m[1]));
-  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:a|span|div|p)>/gi;
+  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"]*["'][^>]*>([\s\S]*?)<\/(?:a|span|div|p)>/gi;
   while ((m = labelRe.exec(source))) candidates.push(stripTags(m[1]));
   for (const candidate of candidates) {
-    const normalized = candidate.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\\s+/g, ' ').trim();
+    const normalized = candidate.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
     for (const [id, name] of Object.entries(CATEGORIES)) {
-      const expected = name.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\\s+/g, ' ').trim();
+      const expected = name.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
       if (normalized === expected) return { categoryId: Number(id), category: name };
     }
   }
   return { categoryId: null, category: null };
 }
-
 
 export function decodeEntities(s = '') {
   return s
@@ -52,7 +51,8 @@ export function stripTags(s = '') {
 
 function parseCard(block, id) {
   const img = block.match(/<img[^>]*src="(https:\/\/media\.col\.org\.il[^"]+)"/);
-  const tagM = block.match(/<div class="(?:newsBranding|image_branding)"[^>]*>([\s\S]*?)<\/div>/);
+  const categoryInfo = categoryFromMarkup(block);
+  const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:div|span|a)>/i);
   const titleM = block.match(/<h3[^>]*><a[^>]*title="([^"]+)"[^>]*href="\/news\/(\d+)"/);
   const excerptM = block.match(/<p class="articleText">([\s\S]*?)<a class="readmore"/);
   const dateM = block.match(/<a class="bottomtip" rel="date" href="\/date\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
@@ -75,7 +75,8 @@ function parseHero(html) {
   if (!m) return null;
   const block = m[2];
   const img = block.match(/<img[^>]*src="(https:\/\/media\.col\.org\.il[^"]+)"/);
-  const tagM = block.match(/<div class="image_branding"[^>]*>([\s\S]*?)<\/div>/);
+  const categoryInfo = categoryFromMarkup(block);
+  const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:div|span|a)>/i);
   const titleM = block.match(/<h2>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/);
   const excerptM = block.match(/<div class="short">\s*<span>([\s\S]*?)<\/span>/);
   if (!titleM) return null;
