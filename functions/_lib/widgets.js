@@ -79,7 +79,7 @@ export function parseUpcomingWeddings(html) {
   const end = html.indexOf('הכי נצפים', start);
   const block = html.slice(start, end > start ? end : start + 50000);
   const seen = new Set();
-  return candidateBlocks(block).map((candidate) => {
+  return candidateBlocks(block, ['חתונה','חתונת']).map((candidate) => {
     const text = candidate.text.replace(/\s+/g,' ').trim();
     if (!/חתונת/.test(text) || !/(?:היום|בעוד\s+\d+\s+ימים)/.test(text)) return null;
     const date = (text.match(/([א-ת״׳]{1,12}\s+[א-ת״׳]{1,16})(?=\s+חתונה)/) || [])[1] || '';
