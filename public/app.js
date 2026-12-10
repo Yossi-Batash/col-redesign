@@ -46,7 +46,7 @@ function hebrewDate(iso) {
  const d=iso?new Date(iso):new Date(); if(isNaN(d))return '';
  const parts=new Intl.DateTimeFormat('he-IL-u-ca-hebrew-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).formatToParts(d);
  const get=(t)=>parts.find((p)=>p.type===t)?.value||'';
- return [get('weekday'),hebrewNumber(get('day')),'ב'+get('month'),hebrewNumber(get('year'))].filter(Boolean).join(', ');
+ return `${get('weekday')}, ${hebrewNumber(get('day'))} ב${get('month')} ${hebrewNumber(get('year'))}`;
 }
 function hebrewToday(){return hebrewDate(new Date().toISOString());}
 function relTime(iso){const d=new Date(iso);if(isNaN(d))return '';const mins=Math.max(0,Math.round((Date.now()-d)/60000));if(mins<1)return 'עכשיו';if(mins<60)return `לפני ${mins} דקות`;const h=Math.floor(mins/60);if(h<24)return `לפני ${h} שעות`;const days=Math.floor(h/24);if(days===1)return 'אתמול';if(days<7)return `לפני ${days} ימים`;return hebrewDate(iso);}
