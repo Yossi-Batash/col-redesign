@@ -8,7 +8,7 @@ const MAX_HOME_PAGES = 2;
 const TARGET_RESULTS = 12;
 
 function normalizeSourceLabel(value = '') {
-  return String(value).normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\\s+/g, ' ').trim();
+  return String(value).normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
 }
 
 function categoryIdFromSourceLabel(label) {
