@@ -443,5 +443,4 @@ async function initChrome() {
 }
 
 window.addEventListener('hashchange', route);
-initChrome();
-route();
+initChrome().then(route);
