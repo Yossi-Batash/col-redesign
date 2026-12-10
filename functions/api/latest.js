@@ -1,5 +1,6 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseList } from '../_lib/parse.js';
+import { enrichSourceCategories } from '../_lib/enrich.js';
 import { parseSidebar, parseShluchimStory } from '../_lib/widgets.js';
 
 export async function onRequestGet(context) {
@@ -8,7 +9,7 @@ export async function onRequestGet(context) {
       const url = new URL(context.request.url);
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
       const { html } = await fetchCol(page > 1 ? `/?page=${page}` : '/');
-      const { items } = parseList(html);
+      const parsed = parseList(html);\n      const items = await enrichSourceCategories(parsed.items);
       // Keep COL's own order and labels. No inferred category or model ranking.
       return jsonResponse({
         page, hero: items[0] || null, items,
