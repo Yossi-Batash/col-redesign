@@ -466,3 +466,18 @@ html,body { max-width:100%; overflow-x:clip; }
 .story-episode span { color:var(--muted); font-size:.88rem; }
 @media (max-width:700px) { .story-episodes { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:390px) { .story-episodes { grid-template-columns:1fr; } }
+
+/* Compact single-row footer on desktop, stacked only on narrow screens. */
+.site-footer { padding-block:14px 8px; }
+.footer-grid { display:flex; align-items:center; justify-content:space-between; gap:18px; padding-block:8px; }
+.footer-grid>div { display:flex; align-items:center; gap:10px; min-width:0; }
+.footer-grid>div:first-child { flex:0 1 36%; }
+.footer-grid>div:last-child { flex:0 1 34%; }
+.footer-grid p { margin:0; font-size:.78rem; line-height:1.4; }
+.footer-grid .legal-note { display:none; }
+.footer-grid nav { display:flex; align-items:center; gap:10px; white-space:nowrap; }
+.footer-grid nav>strong { margin:0; }
+.footer-links { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.footer-bottom { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-block:8px 0; font-size:.78rem; }
+@media (max-width:900px) { .footer-grid { display:grid; grid-template-columns:1fr; gap:10px; } .footer-grid>div,.footer-grid>div:first-child,.footer-grid>div:last-child { flex:initial; flex-wrap:wrap; } .footer-grid .legal-note { display:block; } .footer-grid nav { align-items:flex-start; flex-wrap:wrap; } }
+@media (max-width:480px) { .footer-bottom { flex-direction:column; align-items:center; text-align:center; } .footer-logo { width:150px; height:auto; } }
