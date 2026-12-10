@@ -136,24 +136,30 @@ async function renderHome() {
     api('/api/latest?page=1').then(fresh=>{latestCache[1]=fresh;try{localStorage.setItem('col-home-cache',JSON.stringify(fresh));}catch{}}) .catch(()=>{});
     const items=(data.items||[]).filter((it)=>it&&it.id!=null);
     if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
-    const homeItems=[...CATEGORIES.map(c=>({...c,route:'category'})),...SECTIONS.slice(0,6).map(c=>({...c,route:'section'}))];
+    const hero=items[0];
+    const feedData=await api('/api/feed').catch(()=>({items:[]}));
+    const feedItems=(feedData.items||[]).filter(x=>x&&x.id!=null).slice(0,12);
+    const feedCards=feedItems.map(cardHTML).join('');
+    const categorySidebar=CATEGORIES.map(c=>`<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('');
+
     const categories=homeItems.map((c)=>`<a class="category-pill" href="#/${c.route}/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
     const sourceSidebar=(data.sidebar||[]).map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join('');
     const slides=items.slice(0,9);
-    app.innerHTML=`
+    app.innerHTML=\`
+      <section class="home-hero" aria-label="הכתבה האחרונה">\${hero.image?\`<a class="home-hero-image" href="/article/\${hero.id}"><img src="\${esc(hero.image)}" alt="" fetchpriority="high"></a>\`:''}<div class="home-hero-copy"><h1><a href="/article/\${hero.id}">\${esc(hero.title)}</a></h1>\${hero.excerpt?\`<p>\${esc(clipText(hero.excerpt,220))}</p>\`:''}</div></section>
+      <section class="home-feed" aria-label="הפיד"><div class="section-head"><h2>הפיד</h2></div><div class="grid feed-grid">\${feedCards||'<p class="source-note">אין כרגע פריטי חדשות מהירות.</p>'}</div></section>
       <section class="home-carousel" aria-label="כתבות נבחרות">
         <div class="carousel-toolbar"><div class="carousel-progress" id="carouselProgress">${slides.map((_,i)=>`<span class="carousel-progress-item"><i></i></span>`).join('')}</div>
           <div class="carousel-controls"><button type="button" class="carousel-arrow" id="carouselPrev" aria-label="הקודם">›</button><button type="button" class="carousel-arrow" id="carouselNext" aria-label="הבא">‹</button></div></div>
-        <div class="carousel-viewport" id="carouselViewport"><div class="carousel-track" id="carouselTrack">${slides.map((it,i)=>`<a class="carousel-card" href="#/article/${it.id}" data-slide="${i}">${it.image?`<img src="${esc(it.image)}" alt="" loading="eager" referrerpolicy="no-referrer">`:'<div class="carousel-placeholder"></div>'}<span class="carousel-shade"></span><span class="carousel-content">${it.tag?`<span class="hero-tag">${esc(it.tag)}</span>`:''}<strong>${esc(it.title)}</strong><small>${esc(it.datePublished?relTime(it.datePublished):(it.dateText||''))}</small></span></a>`).join('')}</div></div>
+        <div class="carousel-viewport" id="carouselViewport"><div class="carousel-track" id="carouselTrack">${slides.map((it,i)=>`<a class="carousel-card" href="/article/${it.id}" data-slide="${i}">${it.image?`<img src="${esc(it.image)}" alt="" loading="eager" referrerpolicy="no-referrer">`:'<div class="carousel-placeholder"></div>'}<span class="carousel-shade"></span><span class="carousel-content">${it.tag?`<span class="hero-tag">${esc(it.tag)}</span>`:''}<strong>${esc(it.title)}</strong><small>${esc(it.datePublished?relTime(it.datePublished):(it.dateText||''))}</small></span></a>`).join('')}</div></div>
         <div class="carousel-dots" id="carouselDots">${slides.map((_,i)=>`<button type="button" aria-label="כתבה ${i+1}" data-dot="${i}" class="${i===0?'active':''}"></button>`).join('')}</div>
       </section>
-      <section class="home-categories"><div class="section-head"><h2>מדורים</h2></div><div class="category-pills">${categories}</div></section>
-      <div class="section-head"><h2>החדשות האחרונות</h2><a class="more" href="#/feed">לכל הפיד ←</a></div>
+      <div class="section-head"><h2>כל החדשות</h2></div>
       <div class="grid" id="homeGrid">${items.map((it,i)=>cardHTML(it,i)).join('')}</div>
       <div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div>
     `;
     const homeContent=app.innerHTML;
-    app.innerHTML=`<div class="home-layout"><div class="home-main">${homeContent}</div><aside class="home-sidebar" aria-label="קישורים ותכנים נוספים"><h2>עוד ב־COL</h2><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/mazal-tov">מזל טוב</a><a href="#/zmanim">זמני היום</a><a href="#/diary">לוח אירועים ויומן חב״ד</a><a href="https://col.org.il/events" target="_blank" rel="noopener">לוח אירועים במקור</a>${sourceSidebar}</aside></div>`;
+    app.innerHTML=`<div class="home-layout"><div class="home-main">${homeContent}</div><aside class="home-sidebar" aria-label="מדורים ותוכן נוסף"><section class="sidebar-widget"><h2>13 המדורים</h2>${categorySidebar}</section><section class="sidebar-widget story-widget"><h3>שלוחים סטורי</h3><strong>הפרק הנוכחי — טומסק</strong><a href="#/shluchim-story">טומסק ופרקים קודמים ←</a></section><section class="sidebar-widget"><h3>מזל טוב</h3><a href="#/mazal-tov">לכל השמחות ←</a></section><section class="sidebar-widget"><h3>זמני היום</h3><a href="#/zmanim">זמני היום לפי עיר ←</a></section><section class="sidebar-widget"><h3>לוח אירועים</h3><a href="#/diary">אירועים וחתונות קרובות ←</a></section>${sourceSidebar}<section class="sidebar-widget"><h3>היום בהיסטוריה</h3><a href="#/diary">יומן חב״ד ←</a></section></aside></div>`;
     const viewport=$('#carouselViewport'),track=$('#carouselTrack'),dots=[...document.querySelectorAll('[data-dot]')];let active=0,paused=false,timer=null;
     const visible=()=>window.matchMedia('(max-width:560px)').matches?1:(window.matchMedia('(max-width:900px)').matches?2:3);
     const sync=()=>{const count=visible(),max=Math.max(0,slides.length-count);active=Math.min(active,max);const width=track.firstElementChild?.getBoundingClientRect().width||0;track.style.transform=`translateX(${active*width}px)`;dots.forEach((d,i)=>{d.hidden=false;d.classList.toggle('active',i===active);});document.querySelectorAll('.carousel-progress-item').forEach((p,i)=>{p.hidden=false;p.classList.toggle('active',i===active);});};
@@ -170,12 +176,12 @@ async function renderHome() {
 /* ---------- feed page ---------- */
 async function renderFeed() {
   setActiveNav('#/feed');
-  app.innerHTML = `<div class="page-head"><h1>מבזקים</h1><p>עדכונים קצרים משורת המבזקים.</p></div>` + skeletonHTML(8);
+  app.innerHTML = `<div class="page-head"><h1>הפיד</h1><p>חדשות מהירות עם תמונות.</p></div>` + skeletonHTML(8);
   try {
     const data = await api('/api/feed');
     app.innerHTML = `
-      <div class="page-head"><h1>מבזקים <span class="count">${data.count} פריטים</span></h1>
-      <p>עדכונים קצרים משורת המבזקים.</p></div>
+      <div class="page-head"><h1>הפיד <span class="count">${data.count} פריטים</span></h1>
+      <p>חדשות מהירות עם תמונות.</p></div>
       <div class="grid">${data.items.map(cardHTML).join('')}</div>`;
     observeReveals();
   } catch (err) { app.innerHTML = errorHTML(err.message); }
