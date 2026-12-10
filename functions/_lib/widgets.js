@@ -135,15 +135,22 @@ export function parseEvents(html) {
   const dateRibbon=[...html.matchAll(/<a\b[^>]*href="([^"]*(?:events|date)[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)]
     .map((a)=>({url:a[1].startsWith('/')?ORIGIN+a[1]:a[1],label:stripTags(a[2])}))
     .filter((x)=>/^[א-ת״׳]+/.test(x.label)&&x.label.length<30).slice(0,16);
-  const weddingCandidates=candidateBlocks(html,['חתונה','חתונת','האולם','אולם']);
+  const weddingHeading=headings.find((x)=>/חתונות היום|חתונות/.test(x.title));
+  const weddingNext=weddingHeading&&headings.slice(headings.indexOf(weddingHeading)+1).find((x)=>x.level<=weddingHeading.level);
+  const weddingHtml=weddingHeading?html.slice(weddingHeading.end,weddingNext?weddingNext.start:Math.min(html.length,weddingHeading.end+8000)):html;
+  const weddingCandidates=candidateBlocks(weddingHtml,['·','&']);
   const weddingSeen=new Set();
   const weddings=weddingCandidates.map((x,i)=>{
-    const text=x.text.replace(/\s+/g,' ').trim();
-    const key=text.slice(0,120);if(weddingSeen.has(key))return null;weddingSeen.add(key);
-    const date=(text.match(/(?:יום\s+)?[א-ת״׳]+,?\s+\d{1,2}\s+[א-ת״׳]+(?:\s+תשפ[״׳]?[א-ת״׳]+)?/)||text.match(/\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/)||[])[0]||'';
-    const hall=(text.match(/(?:באולם|אולם)\s+([^,.|]{2,65})/)||[])[1]||'';
-    const couple=(text.match(/(?:חתונת|חתונה של|שמחת נישואי)\s+(.+?)(?=\s+(?:באולם|אולם|ביום|בתאריך)|$)/)||[])[1]||'';
-    return {id:i,title:text.slice(0,350),date,hall,couple,url:linkFrom(x.block)||ORIGIN+'/events'};
-  }).filter((x)=>x&&/חתונ/.test(x.title)).slice(0,20);
+    const lines=x.block.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|div|li|h[1-6])>/gi,'\n').split('\n').map((line)=>stripTags(line)).filter(Boolean);
+    const text=lines.join(' · ').replace(/\s+/g,' ').trim();
+    const key=text.slice(0,100);if(!text||weddingSeen.has(key))return null;weddingSeen.add(key);
+    const dateLine=lines.find((line)=>/(כסלו|טבת|שבט|אדר|ניסן|אייר|סיון|תמוז|אב|אלול|תשרי|חשוון|מרחשוון)/.test(line))||'';
+    const hallLine=lines.find((line)=>line.includes('·')&&line!==dateLine)||'';
+    const couple=lines.find((line)=>line.includes('&')||/חתונת|שמחת נישואי/.test(line))||lines[0]||'';
+    const date=dateLine.split('·')[0].trim();
+    const hall=hallLine.split('·')[0].trim();
+    const city=hallLine.split('·')[1]?.trim()||'';
+    return {id:i,title:text.slice(0,350),date,hall,couple,city,url:linkFrom(x.block)||ORIGIN+'/events'};
+  }).filter((x)=>x&&x.title.length>5).slice(0,20);
   return { title:h1?stripTags(h1[1]):'יומן חב״ד', dateRibbon, sections, weddings };
 }
