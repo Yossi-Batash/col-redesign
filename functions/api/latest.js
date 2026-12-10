@@ -1,33 +1,25 @@
-import { fetchCol, jsonResponse, errorResponse } from '../_lib/fetch-col.js';
+import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseList } from '../_lib/parse.js';
 import { classifyArticles, rankItems, pickHero } from '../_lib/classify.js';
 
-// GET /api/latest?page=1 — homepage news (hero + latest grid)
-//
-// Ordering: serious news first. Items are AI-classified (title + excerpt)
-// into a kind (news / event / opinion / kids / radio / lesson) and ranked so
-// hard news leads, lessons and soft content sink to the bottom. The hero is
-// always a hard-news item — never a shiur. If classification is unavailable
-// (no AI binding, AI error) the original source order is kept, so the page
-// never breaks.
 export async function onRequestGet(context) {
   try {
-    const url = new URL(context.request.url);
-    const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
-    const path = page > 1 ? `/?page=${page}` : '/';
-    const { html, cached } = await fetchCol(path, context);
-    const { hero: sourceHero, items } = parseList(html);
-    let ranked = items;
-    let hero = sourceHero;
-    try {
+    return await cachedEndpoint(context, async () => {
+      const url = new URL(context.request.url);
+      const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
+      const { html } = await fetchCol(page > 1 ? `/?page=${page}` : '/');
+      const { items } = parseList(html);
       const classified = await classifyArticles(context, items);
-      if (classified.size) {
-        ranked = rankItems(items, classified);
-        hero = pickHero(ranked) || sourceHero;
-      }
-    } catch { /* keep the original order */ }
-    return jsonResponse({ page, hero, items: ranked, count: ranked.length, cached, source: 'https://col.org.il' });
+      const hasClassification = classified.size > 0;
+      const ranked = hasClassification ? rankItems(items, classified) : items;
+      return jsonResponse({
+        page, hero: pickHero(ranked) || ranked[0] || null, items: ranked,
+        count: ranked.length, cached: false, classified: hasClassification,
+        aiStatus: classified.aiStatus || 'unavailable', source: 'https://col.org.il',
+      });
+    }, 60);
   } catch (err) {
-    return errorResponse(err.message || 'failed to load homepage');
+    console.error('COL /api/latest failed:', err);
+    return errorResponse('לא הצלחנו לטעון את החדשות כרגע. נא לנסות שוב.', err.status === 404 ? 404 : 502);
   }
 }
