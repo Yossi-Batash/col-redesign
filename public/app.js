@@ -175,7 +175,7 @@ async function renderHome() {
       <div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div>
     `;
     const homeContent=app.innerHTML;
-    app.innerHTML=`<div class="home-layout"><div class="home-main">${homeContent}</div><aside class="home-sidebar" aria-label="מדורים ותוכן נוסף"><section class="sidebar-widget"><h2>13 המדורים</h2>${categorySidebar}</section><section class="sidebar-widget story-widget"><h3>שלוחים סטורי</h3>${storyWidget}</section><section class="sidebar-widget"><h3>מזל טוב</h3><a href="#/mazal-tov">לכל השמחות ←</a></section><section class="sidebar-widget"><h3>זמני היום</h3><a href="#/zmanim">זמני היום לפי עיר ←</a></section><section class="sidebar-widget"><h3>לוח אירועים</h3><a href="#/diary">אירועים וחתונות קרובות ←</a></section>${mostViewed}${latestVideos}${todayHistory}</aside></div>`;
+    app.innerHTML=`<div class="home-layout"><div class="home-main">${homeContent}</div><aside class="home-sidebar" aria-label="מדורים ותוכן נוסף"><section class="sidebar-widget"><h2>13 המדורים</h2>${categorySidebar}</section><section class="sidebar-widget story-widget"><h3>שלוחים סטורי</h3>${storyWidget}</section><section class="sidebar-widget"><h3>מזל טוב</h3><a href="#/mazal-tov">לכל השמחות ←</a></section><section class="sidebar-widget"><h3>זמני היום</h3><a href="#/zmanim">זמני היום לפי עיר ←</a></section><section class="sidebar-widget"><h3>לוח אירועים</h3><a href="#/diary">אירועים וחתונות קרובות ←</a></section><section class="sidebar-widget"><h3>יומן חב״ד</h3><a href="#/diary">לוח ימי חב״ד וזכרונות ←</a></section>${mostViewed}${latestVideos}${todayHistory}</aside></div>`;
     const viewport=$('#carouselViewport'),track=$('#carouselTrack'),dots=[...document.querySelectorAll('[data-dot]')];let active=0,paused=false,timer=null;
     const visible=()=>window.matchMedia('(max-width:560px)').matches?1:(window.matchMedia('(max-width:900px)').matches?2:3);
     const sync=()=>{const count=visible(),max=Math.max(0,slides.length-count);active=Math.min(active,max);const width=track.firstElementChild?.getBoundingClientRect().width||0;track.style.transform=`translateX(${active*width}px)`;dots.forEach((d,i)=>{d.hidden=false;d.classList.toggle('active',i===active);});document.querySelectorAll('.carousel-progress-item').forEach((p,i)=>{p.hidden=false;p.classList.toggle('active',i===active);});};
@@ -228,7 +228,6 @@ async function renderCategory(id) {
           const unique = next.items.filter((it) => !known.has(String(it.id))); unique.forEach((it) => known.add(String(it.id)));
           if (unique.length) $('#catGrid').insertAdjacentHTML('beforeend', unique.map((it, i) => cardHTML(it, i)).join(''));
           const count=$('.page-head .count'); if(count)count.textContent=known.size+' כתבות';
-          const count=$('.page-head .count'); if(count)count.textContent=(known.size)+' כתבות';
           observeReveals();
           if (!unique.length || !next.items.length) btn.remove();
         } catch (err) { toast('לא הצלחנו לטעון עוד: ' + err.message); }
