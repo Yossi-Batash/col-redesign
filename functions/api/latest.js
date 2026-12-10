@@ -1,5 +1,6 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseList } from '../_lib/parse.js';
+import { parseSidebar } from '../_lib/widgets.js';
 import { classifyArticles, rankItems } from '../_lib/classify.js';
 
 export async function onRequestGet(context) {
@@ -16,7 +17,7 @@ export async function onRequestGet(context) {
       const chronological = items.map((item) => ({ ...item, category: classified.get(item.id)?.category ?? null, kind: classified.get(item.id)?.kind ?? 'news' }));
       return jsonResponse({
         page, hero: ranked[0] || null, items: chronological,
-        count: ranked.length, cached: false, classified: hasClassification,
+        count: ranked.length, cached: false, classified: hasClassification, sidebar: parseSidebar(html),
         aiStatus: classified.aiStatus || 'unavailable', source: 'https://col.org.il',
       });
     }, 60);
