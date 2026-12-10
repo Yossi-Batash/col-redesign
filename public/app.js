@@ -141,8 +141,8 @@ async function renderHome() {
   try {
     if(!latestCache[1]){try{const saved=localStorage.getItem('col-home-cache');if(saved)latestCache[1]=JSON.parse(saved);}catch{}}
     let data=latestCache[1];
-    if(!data){data=await api('/api/latest?page=1');latestCache[1]=data;try{localStorage.setItem('col-home-cache',JSON.stringify(data));}catch{}}
-    else {api('/api/latest?page=1').then(fresh=>{latestCache[1]=fresh;try{localStorage.setItem('col-home-cache',JSON.stringify(fresh));}catch{}}).catch(()=>{});}
+    if(!data){data=await api('/api/latest?page=1&fast=1');latestCache[1]=data;try{localStorage.setItem('col-home-cache',JSON.stringify(data));}catch{}}
+    api('/api/latest?page=1').then(fresh=>{latestCache[1]=fresh;try{localStorage.setItem('col-home-cache',JSON.stringify(fresh));}catch{}}).catch(()=>{});}
     const items=(data.items||[]).filter((it)=>it&&it.id!=null);
     if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
     const categories=CATEGORIES.map((c)=>`<a class="category-pill" href="#/category/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
@@ -196,8 +196,8 @@ async function renderCategory(id) {
   app.innerHTML = `<div class="page-head"><h1>${esc(name)}</h1><p>טוען כתבות…</p></div>` + skeletonHTML(8);
   try {
     let data=null;try{const saved=localStorage.getItem(`col-category-${id}`);if(saved)data=JSON.parse(saved);}catch{}
-    if(!data){data=await api(`/api/category?id=${id}`);try{localStorage.setItem(`col-category-${id}`,JSON.stringify(data));}catch{}}
-    else {api(`/api/category?id=${id}`).then(fresh=>{try{localStorage.setItem(`col-category-${id}`,JSON.stringify(fresh));}catch{}}).catch(()=>{});}
+    if(!data){data=await api(`/api/category?id=${id}&fast=1`);try{localStorage.setItem(`col-category-${id}`,JSON.stringify(data));}catch{}}
+    api(`/api/category?id=${id}`).then(fresh=>{try{localStorage.setItem(`col-category-${id}`,JSON.stringify(fresh));}catch{}}).catch(()=>{});
     app.innerHTML = `
       <div class="page-head"><h1>${esc(data.name)} <span class="count">${data.count} כתבות</span></h1>
       <p>מתוך col.org.il — <a href="${esc(data.source)}" target="_blank" rel="noopener" style="color:var(--red);font-weight:700">col.org.il ←</a></p></div>
