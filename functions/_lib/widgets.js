@@ -113,6 +113,12 @@ function plainSection(html) {
   return text;
 }
 
+function memorialParagraphs(html) {
+  const clean=html.replace(/<script[\\s\\S]*?<\\/script>/gi,'').replace(/<style[\\s\\S]*?<\\/style>/gi,'');
+  const names=[...clean.matchAll(/<a\\b[^>]*>([\\s\\S]*?)<\\/a>/gi)].map(m=>stripTags(m[1])).filter(x=>/ע[״\"]ה|ע״ה|ע'ה/.test(x));
+  return [...new Set(names)].map(x=>x.trim()).join('\\n\\n') || plainSection(clean);
+}
+
 export function parseEvents(html) {
   const headingRe = /<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
   const headings = [];
@@ -127,7 +133,7 @@ export function parseEvents(html) {
     const title=h.title;
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
     if (sections.some((x)=>x.title===title)) continue;
-    sections.push({ key,title,text:plainSection(body) });
+    sections.push({ key,title,text:key==='memorial'?memorialParagraphs(body):plainSection(body) });
   }
   const h1=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   const dateRibbon=[...html.matchAll(/<a\b[^>]*href="([^"]*(?:events|date)[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)]
