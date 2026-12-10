@@ -148,7 +148,7 @@ async function renderHome() {
     api('/api/latest?page=1').then(fresh=>{latestCache[1]=fresh;try{localStorage.setItem('col-home-cache',JSON.stringify(fresh));}catch{}}) .catch(()=>{});
     const items=(data.items||[]).filter((it)=>it&&it.id!=null);
     if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
-    const homeItems=[...CATEGORIES.map(c=>({...c,route:'category'})),...SECTIONS.slice(0,4).map(c=>({...c,route:'section'}))];
+    const homeItems=[...CATEGORIES.map(c=>({...c,route:'category'})),...SECTIONS.slice(0,6).map(c=>({...c,route:'section'}))];
     const categories=homeItems.map((c)=>`<a class="category-pill" href="#/${c.route}/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
     const sourceSidebar=(data.sidebar||[]).map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join('');
     const slides=items.slice(0,9);
