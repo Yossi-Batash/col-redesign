@@ -109,14 +109,23 @@ export function parseList(html) {
   return { hero: hero || null, items };
 }
 
-// Flash-only parser: never treat regular news cards as feed updates.
+// Parse only the short breaking-news strip that precedes the homepage hero.
 export function parseFlashList(html) {
-  const patterns = [
-    /<div\b(?=[^>]*class=["'][^"']*(?:feed_item|flash_item)[^"']*["'])(?=[^>]*(?:data-type=["'](?:flash|bulletin|breaking|ticker)["']|class=["'][^"']*flash_item))[^>]*data-id=["'](\d+)["'][^>]*>([\s\S]*?)(?=<div\b[^>]*(?:feed_item|flash_item)|$)/gi,
-    /<article\b(?=[^>]*class=["'][^"']*(?:flash|bulletin|breaking)[^"']*["'])[^>]*data-id=["'](\d+)["'][^>]*>([\s\S]*?)<\/article>/gi,
-  ];
-  const items=[],seen=new Set();
-  for(const re of patterns){let m;while((m=re.exec(html))){const item=parseCard(m[2],m[1]);if(item&&!seen.has(item.id)){seen.add(item.id);items.push(item);}}}
+  const heroAt = html.search(/<div\b[^>]*class=["'][^"']*\bitem\s+wgr/i);
+  const top = heroAt > 0 ? html.slice(0, heroAt) : html.slice(0, Math.min(html.length, 90000));
+  const items = [], seen = new Set();
+  const re = /<a\b[^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(top))) {
+    const id = Number(m[1]), title = stripTags(m[2]).replace(/\s+/g,' ').trim();
+    if (!id || title.length < 18 || title.length > 260 || seen.has(id)) continue;
+    const context = top.slice(Math.max(0,m.index-500), Math.min(top.length,re.lastIndex+500));
+    const date = context.match(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול/);
+    const city = context.match(/(?:^|>)([א-ת][א-ת״׳ -]{1,28})\s*[-–]\s*לפני/);
+    seen.add(id);
+    items.push({ id, title, excerpt:'', image:null, tag:'מבזק', dateText:date?date[0]:'', datePath:'', city:city?city[1].trim():'', url:ORIGIN + '/news/' + id });
+    if(items.length>=40)break;
+  }
   return items;
 }
 
