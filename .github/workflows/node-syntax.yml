@@ -34,6 +34,7 @@ jobs:
             functions/api/mazlat.js \
             functions/api/events.js \
             functions/api/search/news.js \
+            functions/api/search.js \
             functions/api/section.js \
             public/app.js; do
             node --check --input-type=module < "$file"
