@@ -50,8 +50,12 @@ function hebrewDate(iso) {
  const source=iso?new Date(iso):new Date(); if(Number.isNaN(source.getTime()))return '';
  const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(source);
  const get=(t)=>p.find((x)=>x.type===t)?.value||'';
- const localNoon=new Date(`${get('year')}-${get('month')}-${get('day')}T12:00:00+02:00`);
- try {const parts=new Intl.DateTimeFormat('he-IL-u-ca-hebrew-nu-latn',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long',year:'numeric'}).formatToParts(localNoon);const val=(t)=>parts.find((x)=>x.type===t)?.value||'';return `${val('weekday')}, ${hebrewNumber(val('day'))} ב${val('month')} ${hebrewNumber(val('year'))}`;} catch {return new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(localNoon);}
+ const localNoon=new Date(get('year')+'-'+get('month')+'-'+get('day')+'T12:00:00+02:00');
+ try {
+  const parts=new Intl.DateTimeFormat('he-IL-u-ca-hebrew-nu-latn',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long',year:'numeric'}).formatToParts(localNoon);
+  const val=(t)=>parts.find((x)=>x.type===t)?.value||'';
+  return val('weekday')+', '+hebrewNumber(val('day'))+' ב'+val('month')+' '+hebrewNumber(val('year'));
+ } catch { return ''; }
 }
 function hebrewToday(){return hebrewDate(new Date());}
 function relTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';const mins=Math.max(0,Math.round((Date.now()-d)/60000));if(mins<1)return 'עכשיו';if(mins===1)return 'לפני דקה';if(mins<60)return `לפני ${mins} דקות`;const h=Math.floor(mins/60);if(h===1)return 'לפני שעה';if(h<24)return `לפני ${h} שעות`;const days=Math.floor(h/24);if(days===1)return 'אתמול';if(days<7)return `לפני ${days} ימים`;return hebrewDate(iso);}
@@ -146,7 +150,7 @@ function feedCarouselMarkup(items) {
   const slides = (items || []).filter((item) => item && item.id != null).slice(0, 18);
   if (!slides.length) return '<section class="home-feed"><div class="section-head"><h2>הפיד</h2></div><div class="state">אין כרגע פריטים בפיד המקור.</div></section>';
   const dots = Math.max(1, slides.length);
-  return '<section class="home-feed" aria-label="פיד COL"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><div class="feed-carousel-viewport"><div class="feed-carousel-track" id="feedCarouselTrack">' +
+  return '<section class="home-feed" aria-label="פיד COL"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><div class="carousel-toolbar"><div class="carousel-controls"><button type="button" class="carousel-arrow" data-feed-prev aria-label="הכרטיסים הקודמים">›</button><button type="button" class="carousel-arrow" data-feed-next aria-label="הכרטיסים הבאים">‹</button></div><span class="feed-hint">אפשר להחליק כדי לראות עוד</span></div><div class="feed-carousel-viewport"><div class="feed-carousel-track" id="feedCarouselTrack">' +
     slides.map((item, index) => {
       const city = item.city ? '<span>⌖ ' + esc(item.city) + '</span>' : '';
       const time = item.datePublished ? relTime(item.datePublished) : (/לפני|אתמול|עכשיו/.test(item.dateText || '') ? item.dateText : 'זמן הפרסום לא צוין');
@@ -159,25 +163,47 @@ function feedCarouselMarkup(items) {
 function wireFeedCarousel() {
   const track = $('#feedCarouselTrack'), dots = [...document.querySelectorAll('[data-feed-dot]')];
   if (!track || !dots.length) return;
+  const viewport=track.parentElement;
   let active = 0;
-  const visible = () => window.matchMedia('(max-width:430px)').matches ? 1 : (window.matchMedia('(max-width:700px)').matches ? 2 : 3);
+  const mobile = () => window.matchMedia('(max-width:700px)').matches;
+  const visible = () => 3;
   let max = Math.max(0, dots.length - visible());
   const sync = () => {
     max = Math.max(0, dots.length - visible());
     active = Math.min(active, max);
-    const width = track.parentElement.getBoundingClientRect().width;
+    const width = viewport.getBoundingClientRect().width;
     const style = getComputedStyle(track);
     const gap = parseFloat(style.columnGap || style.gap || 0) || 0;
     const cardWidth = track.firstElementChild ? track.firstElementChild.getBoundingClientRect().width : width / 3;
-    track.style.transform = 'translateX(' + (active * (cardWidth + gap)) + 'px)';
+    if(!mobile())track.style.transform = 'translateX(' + (active * (cardWidth + gap)) + 'px)';
+    else track.style.removeProperty('transform');
     dots.forEach((dot, index) => { dot.hidden = index > max; dot.classList.toggle('active', index === active); });
     track.querySelectorAll('.feed-slide-progress i').forEach((bar, index) => { bar.style.width = index >= active && index < active + visible() ? '100%' : '18%'; });
   };
+  const move=(step)=>{active=Math.max(0,Math.min(max,active+step));sync();};
+  $('[data-feed-prev]')?.addEventListener('click',()=>move(-3));
+  $('[data-feed-next]')?.addEventListener('click',()=>move(3));
   dots.forEach((dot) => dot.addEventListener('click', () => { active = Math.min(max, Number(dot.dataset.feedDot)); sync(); }));
+  let startX=0,startY=0;
+  viewport.addEventListener('touchstart',(event)=>{const touch=event.touches[0];startX=touch.clientX;startY=touch.clientY;},{passive:true});
+  viewport.addEventListener('touchend',(event)=>{
+    if(mobile())return;
+    const touch=event.changedTouches[0],dx=touch.clientX-startX,dy=touch.clientY-startY;
+    if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))move(dx<0?3:-3);
+  },{passive:true});
+  let pointerX=0;
+  viewport.addEventListener('pointerdown',(event)=>{if(mobile()||event.pointerType==='touch')return;pointerX=event.clientX;});
+  viewport.addEventListener('pointerup',(event)=>{if(mobile()||event.pointerType==='touch'||!pointerX)return;const dx=event.clientX-pointerX;pointerX=0;if(Math.abs(dx)>55)move(dx<0?3:-3);});
+  viewport.addEventListener('scroll',()=>{
+    if(!mobile())return;
+    const first=track.firstElementChild;if(!first)return;
+    const cardHeight=first.getBoundingClientRect().height;
+    active=Math.max(0,Math.min(max,Math.round(viewport.scrollTop/Math.max(1,cardHeight))));
+    dots.forEach((dot,index)=>dot.classList.toggle('active',index===active));
+  },{passive:true});
   window.addEventListener('resize', sync, {passive:true});
   sync();
 }
-
 async function renderHome() {
   setActiveNav('#/');
   app.innerHTML = skeletonHTML(6);
