@@ -315,7 +315,7 @@ async function renderZmanim(){
    const times=data.Zmanim||data.BasicZmanim||{};
    result.innerHTML=ZMAN_ROWS.map(r=>'<div class="zman-card"><span>'+r[0]+'</span><strong>'+zmanTime(times[r[1]],city.tz)+'</strong></div>').join('');
    const day=new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:city.tz}).format(date);
-   if(day==='Friday'||day==='Saturday')result.insertAdjacentHTML('beforeend','<div class="shabbat-times"><strong>זמני שבת</strong><span>הדלקת נרות: '+zmanTime(times.CandleLighting,city.tz)+'</span><span>צאת שבת: '+zmanTime(times.TzaisGeonim8Point5Degrees||times.Tzais,city.tz)+'</span></div>');
+   if(day==='Friday')result.insertAdjacentHTML('beforeend','<div class="shabbat-times"><strong>זמני שבת</strong><span>הדלקת נרות: '+zmanTime(times.CandleLighting,city.tz)+'</span><span>כניסת שבת: '+zmanTime(times.Sunset,city.tz)+'</span></div>');else if(day==='Saturday')result.insertAdjacentHTML('beforeend','<div class="shabbat-times"><strong>צאת השבת</strong><span>הבדלה: '+zmanTime(times.TzaisGeonim8Point5Degrees||times.Tzais,city.tz)+'</span></div>');
   }catch(err){console.error('KosherZmanim failed:',err);result.innerHTML='<div class="state">לא הצלחנו לחשב את הזמנים למיקום הזה.</div>';}
  };
  $('#zmanCity').addEventListener('change',e=>{city=cityByName(e.target.value);calculate();});
@@ -378,9 +378,9 @@ async function initChrome() {
     const meta = await api('/api/meta');
     CATEGORIES = meta.categories;
     const main = CATEGORIES.slice(0, 5);
-    nav.innerHTML = `<a href="#/">ראשי</a>` + main.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/feed">הפיד</a><a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
-    strip.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('');
-    footerCats.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('');
+    nav.innerHTML = `<a href="#/">ראשי</a>` + main.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/feed">הפיד</a>`;
+    strip.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
+    footerCats.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
     setActiveNav(location.hash || '#/');
   } catch { /* nav stays empty; pages still work via API */ }
 
