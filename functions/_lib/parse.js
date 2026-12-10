@@ -65,7 +65,7 @@ function parseCard(block, id) {
   const linkM = block.match(/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/i);
   const titleAttr = linkM && linkM[1].match(/title=["']([^"']+)["']/i);
   const titleM = linkM ? [linkM[0], titleAttr ? decodeEntities(titleAttr[1]) : stripTags(linkM[3]), linkM[2]] : null;
-  const excerptM = block.match(/<p class="articleText">([\s\S]*?)<a class="readmore"/);
+  const excerptM = block.match(/<p[^>]*class=["'][^"']*(?:articleText|feedText|excerpt|description)[^"']*["'][^>]*>([\s\S]*?)<\/p>/i) || block.match(/<p class="articleText">([\s\S]*?)<a class="readmore"/);
   const dateM = block.match(/<a class="bottomtip" rel="date" href="\/date\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
   const timeM = !dateM && block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:time|relative|ago)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const cityM = block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:city|location)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
@@ -229,14 +229,14 @@ export function parseNewsSitemap(xml) {
     const loc = block.match(/<loc>([^<]+)<\/loc>/);
     const title = block.match(/<news:title>([\s\S]*?)<\/news:title>/);
     const date = block.match(/<news:publication_date>([^<]+)<\/news:publication_date>/);
-    const image = sourceImage(block);
+    const img = block.match(/<image:loc>([^<]+)<\/image:loc>/);
     if (!loc || !title) continue;
     const idM = loc[1].match(/\/news\/(\d+)/);
     items.push({
       id: idM ? Number(idM[1]) : null,
       title: decodeEntities(title[1]),
       excerpt: '',
-      image,
+      image: img ? img[1] : null,
       tag: '',
       dateText: date ? date[1] : '',
       datePath: '',
@@ -267,7 +267,8 @@ function sanitizeBody(html) {
     if (t === 'img') {
       const src = attrs.match(/(?:data-src|data-lazy-src|src)="(https?:\/\/media\.col\.org\.il[^"]+|\/[^"]+)"/i);
       const alt = attrs.match(/alt="([^"]*)"/);
-      const imageUrl = src ? (src[1].startsWith('/') ? ORIGIN + src[1] : src[1]) : '';\n      return imageUrl ? `<img src="${imageUrl}" alt="${decodeEntities(alt ? alt[1] : '')}" loading="lazy">` : '';
+      const imageUrl = src ? (src[1].startsWith('/') ? ORIGIN + src[1] : src[1]) : '';
+      return imageUrl ? `<img src="${imageUrl}" alt="${decodeEntities(alt ? alt[1] : '')}" loading="lazy">` : '';
     }
     if (t === 'br') return '<br>';
     return `<${t}>`;
