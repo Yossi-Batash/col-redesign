@@ -72,7 +72,7 @@ function newsTimestamp(item){
   const label=String(item.dateText||'');
   if(/עכשיו/.test(label))return Date.now();
   if(/לפני שעה/.test(label))return Date.now()-3600000;
-  const match=label.match(/לפני\\s+(\\d+)\\s+(דקות|שעות|ימים)/);
+  const match=label.match(/לפני\s+(\d+)\s+(דקות|שעות|ימים)/);
   if(match){const unit=match[2]==='דקות'?60000:match[2]==='שעות'?3600000:86400000;return Date.now()-Number(match[1])*unit;}
   if(/אתמול/.test(label))return Date.now()-86400000;
   return Number(item.id||0);
