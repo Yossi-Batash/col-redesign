@@ -1,5 +1,4 @@
-// The 13 known COL categories (ids from col.org.il). Shared by the category
-// endpoint, the nav (meta) and the AI classifier.
+// The 13 original COL category labels and IDs, taken from the source site.
 
 export const CATEGORIES = {
   2: 'חב״ד בישראל',
