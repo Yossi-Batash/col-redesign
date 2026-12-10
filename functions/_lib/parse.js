@@ -3,6 +3,32 @@
 
 const ORIGIN = 'https://col.org.il';
 
+import { CATEGORIES } from './categories.js';
+
+function categoryFromMarkup(markup = '') {
+  const source = String(markup);
+  const idMatch = source.match(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\\d+)/i)
+    || source.match(/(?:\\/category\\/|[?&]id=)(\\d+)(?:[&#"'\\s]|$)/i);
+  if (idMatch && CATEGORIES[idMatch[1]]) {
+    return { categoryId: Number(idMatch[1]), category: CATEGORIES[idMatch[1]] };
+  }
+  const candidates = [];
+  const metaRe = /<meta\\b[^>]*(?:property|name)=["'](?:article:section|og:section|category|news_keywords)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
+  let m;
+  while ((m = metaRe.exec(source))) candidates.push(stripTags(m[1]));
+  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:a|span|div|p)>/gi;
+  while ((m = labelRe.exec(source))) candidates.push(stripTags(m[1]));
+  for (const candidate of candidates) {
+    const normalized = candidate.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\\s+/g, ' ').trim();
+    for (const [id, name] of Object.entries(CATEGORIES)) {
+      const expected = name.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\\s+/g, ' ').trim();
+      if (normalized === expected) return { categoryId: Number(id), category: name };
+    }
+  }
+  return { categoryId: null, category: null };
+}
+
+
 export function decodeEntities(s = '') {
   return s
     .replace(/<!-- -->/g, '')
@@ -37,7 +63,7 @@ function parseCard(block, id) {
     title: decodeEntities(titleM[1]),
     excerpt: excerptM ? stripTags(excerptM[1]).replace(/\|\s*(לכתבה|לקריאה|צפו|להאזנה|לצפייה|לסיפור המלא).*$/, '').trim() : '',
     image: img ? img[1] : null,
-    tag: tagM ? stripTags(tagM[1]) : '',
+    tag: tagM ? stripTags(tagM[1]) : (categoryInfo.category || ''),\n    category: categoryInfo.category,\n    categoryId: categoryInfo.categoryId,\n    kind: 'news',
     dateText: dateM ? stripTags(dateM[2]) : timeM ? decodeEntities(timeM[1]) : '',
     datePath: dateM ? dateM[1] : '',
     url: `${ORIGIN}/news/${id || titleM[2]}`,
@@ -58,7 +84,7 @@ function parseHero(html) {
     title: stripTags(titleM[1]),
     excerpt: excerptM ? stripTags(excerptM[1]) : '',
     image: img ? img[1] : null,
-    tag: tagM ? stripTags(tagM[1]) : '',
+    tag: tagM ? stripTags(tagM[1]) : (categoryInfo.category || ''),\n    category: categoryInfo.category,\n    categoryId: categoryInfo.categoryId,\n    kind: 'news',
     dateText: (m[3] || '').trim(),
     datePath: '',
     url: `${ORIGIN}/news/${m[1]}`,
@@ -257,7 +283,7 @@ export function parseArticle(html, id) {
     excerpt: meta.description ? decodeEntities(meta.description) : excerptM ? stripTags(excerptM[1]) : '',
     image: meta.image && meta.image[0] ? meta.image[0] : imgM ? imgM[1] : null,
     caption: capM ? stripTags(capM[1]) : '',
-    tag: tagM ? stripTags(tagM[1]) : '',
+    tag: tagM ? stripTags(tagM[1]) : (categoryInfo.category || ''),\n    category: categoryInfo.category,\n    categoryId: categoryInfo.categoryId,\n    kind: 'news',
     author: meta.author && meta.author.name ? meta.author.name : '',
     datePublished: meta.datePublished || '',
     dateModified: meta.dateModified || '',
