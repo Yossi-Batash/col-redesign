@@ -334,8 +334,9 @@ async function renderZmanim(){
    const data=window.KosherZmanim.getZmanimJson({date,timeZoneId:city.tz,locationName:city.name,latitude:city.lat,longitude:city.lon,elevation:0,complexZmanim:true});
    const times=data.Zmanim||data.BasicZmanim||{};
    result.innerHTML=ZMAN_ROWS.map(r=>'<div class="zman-card"><span>'+r[0]+'</span><strong>'+zmanTime(times[r[1]],city.tz)+'</strong></div>').join('');
+    const sunrise=new Date(times.Sunrise),sunset=new Date(times.Sunset);if(!Number.isNaN(sunrise.getTime())&&!Number.isNaN(sunset.getTime())){const shaah=Math.round((sunset-sunrise)/12/60000);result.insertAdjacentHTML('beforeend','<div class="zman-card"><span>שעה זמנית</span><strong>'+shaah+' דקות</strong></div>');}
    const day=new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:city.tz}).format(date);
-   if(day==='Friday')result.insertAdjacentHTML('beforeend','<div class="shabbat-times"><strong>זמני שבת</strong><span>הדלקת נרות: '+zmanTime(times.CandleLighting,city.tz)+'</span><span>כניסת שבת: '+zmanTime(times.Sunset,city.tz)+'</span></div>');else if(day==='Saturday')result.insertAdjacentHTML('beforeend','<div class="shabbat-times"><strong>צאת השבת</strong><span>הבדלה: '+zmanTime(times.TzaisGeonim8Point5Degrees||times.Tzais,city.tz)+'</span></div>');
+   if(day==='Friday')result.insertAdjacentHTML('beforeend','<div class="shabbat-times"><strong>זמני שבת</strong><span>הדלקת נרות: '+zmanTime(times.CandleLighting,city.tz)+'</span><span>כניסת שבת: '+zmanTime(times.Sunset,city.tz)+'</span></div>');else if(day==='Saturday')result.insertAdjacentHTML('beforeend','<div class="shabbat-times"><strong>צאת השבת</strong><span>הבדלה: '+zmanTime(times.TzaisGeonim8Point5Degrees||times.Tzais,city.tz)+'</span><span>רבינו תם: '+zmanTime(times.Tzais72Minutes||times.Tzais72||times.Tzais,city.tz)+'</span></div>');
   }catch(err){console.error('KosherZmanim failed:',err);result.innerHTML='<div class="state">לא הצלחנו לחשב את הזמנים למיקום הזה.</div>';}
  };
  $('#zmanCity').addEventListener('change',e=>{city=cityByName(e.target.value);calculate();});
