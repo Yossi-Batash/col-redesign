@@ -177,7 +177,7 @@ async function renderHome() {
 /* ---------- feed page ---------- */
 async function renderFeed() {
   setActiveNav('#/feed');
-  app.innerHTML = `<div class="page-head"><h1>הפיד של COL</h1><p>כל העדכונים האחרונים, בזמן אמת.</p></div>` + skeletonHTML(8);
+  app.innerHTML = `<div class="page-head"><h1>מבזקים</h1><p>עדכונים קצרים משורת המבזקים.</p></div>` + skeletonHTML(8);
   try {
     const data = await api('/api/feed');
     app.innerHTML = `
@@ -329,7 +329,7 @@ async function renderMazalTov(){
  setActiveNav('#/mazal-tov');app.innerHTML='<div class="state">טוען שמחות…</div>';
  try{
   const data=await api('/api/mazlat'),items=(data.items||[]).filter(x=>x.text&&x.text.length>24&&!x.text.includes('@media')&&!x.text.includes('ראשי רדיו')),cities=[...new Set(items.map(x=>x.city).filter(Boolean))].sort();
-  app.innerHTML='<section class="page-head"><h1>מזל טוב <span class="count" id="mazalCount">${items.length} ברכות</span></h1><p>שמחות אנ״ש ועדכונים מהקהילות.</p></section><div class="widget-toolbar"><label>סינון לפי עיר<select id="mazalCity"><option value="">כל הערים</option>'+cities.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><div class="widget-tabs"><button class="active" data-type="all">הכל</button><button data-type="shidduch">בקשרי שידוכין</button><button data-type="born">נולדו</button></div></div><div class="mazal-grid" id="mazalGrid"></div><div class="load-more-wrap"><button class="btn" id="mazalMore" hidden>טען עוד</button></div><div class="state" id="mazalEmpty" hidden>לא נמצאו שמחות בסינון שבחרתם.</div><p class="source-note">המידע מוצג עם קישור למקור באתר COL.</p>';
+  app.innerHTML='<section class="page-head"><h1>מזל טוב <span class="count" id="mazalCount">'+items.length+' ברכות</span></h1><p>שמחות אנ״ש ועדכונים מהקהילות.</p></section><div class="widget-toolbar"><label>סינון לפי עיר<select id="mazalCity"><option value="">כל הערים</option>'+cities.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><div class="widget-tabs"><button class="active" data-type="all">הכל</button><button data-type="shidduch">בקשרי שידוכין</button><button data-type="born">נולדו</button></div></div><div class="mazal-grid" id="mazalGrid"></div><div class="load-more-wrap"><button class="btn" id="mazalMore" hidden>טען עוד</button></div><div class="state" id="mazalEmpty" hidden>לא נמצאו שמחות בסינון שבחרתם.</div><p class="source-note">המידע מוצג עם קישור למקור באתר COL.</p>';
   let type='all',limit=20;const draw=()=>{const city=$('#mazalCity').value,visible=items.filter(x=>(type==='all'||x.type===type)&&(!city||x.city===city));$('#mazalGrid').innerHTML=visible.slice(0,limit).map(x=>'<article class="mazal-card">'+(x.image?'<img src="'+esc(x.image)+'" alt="" loading="lazy">':'')+'<div>'+(x.city?'<span class="mazal-city">'+esc(x.city)+'</span>':'')+'<p>'+esc(x.text)+'</p>'+(x.dateText&&!x.text.includes(x.dateText)?'<small>'+esc(x.dateText)+'</small>':'')+'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">למקור ב-COL ←</a></div></article>').join('');$('#mazalEmpty').hidden=visible.length>0;$('#mazalCount').textContent=visible.length+' ברכות';$('#mazalMore').hidden=visible.length<=limit;};
   $('#mazalCity').addEventListener('change',()=>{limit=20;draw();});document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{type=b.dataset.type;limit=20;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));draw();}));$('#mazalMore').addEventListener('click',()=>{limit+=20;draw();});draw();
  }catch(err){app.innerHTML=errorHTML(err.message);}
