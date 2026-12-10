@@ -226,7 +226,8 @@ async function renderCategory(id) {
           const next = await api(`/api/category?id=${id}&page=${page + 1}`);
           page += 1;
           const unique = next.items.filter((it) => !known.has(String(it.id))); unique.forEach((it) => known.add(String(it.id)));
-          if (unique.length) $('#catGrid').insertAdjacentHTML('beforeend', unique.map((it, i) => cardHTML(it, i)).join(''));\n          const count=$('.page-head .count'); if(count)count.textContent=known.size+' כתבות';
+          if (unique.length) $('#catGrid').insertAdjacentHTML('beforeend', unique.map((it, i) => cardHTML(it, i)).join(''));
+          const count=$('.page-head .count'); if(count)count.textContent=known.size+' כתבות';
           const count=$('.page-head .count'); if(count)count.textContent=(known.size)+' כתבות';
           observeReveals();
           if (!unique.length || !next.items.length) btn.remove();
