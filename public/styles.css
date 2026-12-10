@@ -367,3 +367,54 @@ html,body { max-width:100%; overflow-x:clip; }
 @media (max-width:560px) { .carousel-card { flex-basis:100%; aspect-ratio:1.15/1; } }
 
 @media (min-width:901px) and (max-width:1050px) { .main-nav { display:none; } .search input { width:90px; } }
+
+
+/* Original COL feature widgets */
+.global-ads { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+.col-ad { display:block; overflow:hidden; border-radius:12px; text-align:center; }
+.col-ad img { display:block; max-width:100%; height:auto; margin:0 auto; }
+.global-ad img { max-height:150px; object-fit:contain; }
+.between-ad { grid-column:1/-1; width:100%; }
+.between-ad img { width:100%; max-height:200px; object-fit:contain; }
+.ear-ad { position:fixed; top:180px; inset-inline-start:12px; width:160px; height:600px; z-index:20; }
+.ear-ad img { width:160px; height:600px; object-fit:contain; }
+.mazal-ticker { margin-top:2px; background:linear-gradient(90deg,#176b4a,#23966b); }
+.mazal-ticker[hidden] { display:none; }
+.mazal-ticker .ticker-label { background:rgba(0,0,0,.2); }
+.zmanim-panel { margin:24px auto; padding:clamp(16px,3vw,28px); background:var(--surface); border:1px solid var(--line); border-radius:22px; max-width:980px; }
+.zmanim-controls,.widget-toolbar { display:flex; align-items:end; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+.zmanim-controls label,.widget-toolbar label { display:grid; gap:7px; color:var(--muted); font-weight:700; }
+.zmanim-controls select,.widget-toolbar select { min-width:210px; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink); font:inherit; }
+.zmanim-tabs,.widget-tabs,.diary-tabs { display:flex; flex-wrap:wrap; gap:7px; margin:20px 0; }
+.zmanim-tabs button,.widget-tabs button,.diary-tabs button { border:1px solid var(--line); border-radius:999px; background:var(--surface-2); color:var(--ink); padding:8px 15px; font:inherit; font-weight:700; }
+.zmanim-tabs button.active,.widget-tabs button.active,.diary-tabs button.active { background:var(--red); color:white; border-color:var(--red); }
+.zmanim-date { margin:12px 0 18px; color:var(--muted); font-weight:700; }
+.zmanim-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.zman-card { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 15px; border:1px solid var(--line); border-radius:13px; background:var(--surface-2); }
+.zman-card span { color:var(--muted); }
+.zman-card strong { font-size:1.12rem; font-variant-numeric:tabular-nums; }
+.shabbat-times { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:12px 24px; padding:16px; background:var(--surface-2); border:1px solid var(--line); border-radius:14px; }
+.zmanim-disclaimer,.source-note { color:var(--muted); font-size:.82rem; line-height:1.7; margin-top:18px; }
+.mazal-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:20px; }
+.mazal-card { display:flex; gap:14px; padding:14px; background:var(--surface); border:1px solid var(--line); border-radius:16px; min-width:0; }
+.mazal-card img { width:104px; height:104px; object-fit:cover; border-radius:12px; flex:none; }
+.mazal-card p { margin:7px 0; line-height:1.65; }
+.mazal-card small,.mazal-city { color:var(--muted); font-size:.82rem; }
+.mazal-card a { display:block; color:var(--red); font-weight:700; margin-top:8px; }
+.diary-layout { display:grid; grid-template-columns:minmax(220px,280px) minmax(0,1fr); gap:24px; align-items:start; }
+.diary-sidebar { position:sticky; top:20px; padding:18px; background:var(--surface); border:1px solid var(--line); border-radius:18px; }
+.diary-sidebar h3 { margin:8px 0 12px; }
+.diary-ribbon { display:flex; flex-wrap:wrap; gap:7px; }
+.diary-ribbon a { padding:6px 9px; border-radius:9px; background:var(--surface-2); font-size:.82rem; }
+.wedding-mini { padding:8px 0; border-bottom:1px solid var(--line); font-size:.85rem; }
+.diary-section,.wedding-card { padding:18px; margin:14px 0; background:var(--surface); border:1px solid var(--line); border-radius:16px; line-height:1.8; }
+.diary-section h2,.weddings h2 { margin-top:0; }
+.diary-section[hidden] { display:none; }
+.wedding-card p { margin-top:0; }
+.wedding-card div { display:flex; flex-wrap:wrap; gap:10px; }
+.wedding-card a { color:var(--red); font-weight:700; }
+.article-whatsapp-ad { display:block; margin:24px auto; max-width:700px; }
+.article-whatsapp-ad img { max-height:160px; object-fit:contain; }
+@media (max-width:1558px) { .ear-ad { display:none; } }
+@media (max-width:900px) { .diary-layout { grid-template-columns:1fr; } .diary-sidebar { position:static; } }
+@media (max-width:600px) { .zmanim-grid,.mazal-grid { grid-template-columns:1fr; } .mazal-card img { width:82px; height:82px; } .zman-card { padding:11px; } }
