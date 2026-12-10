@@ -427,3 +427,32 @@ html,body { max-width:100%; overflow-x:clip; }
 .diary-ribbon a.today { background:var(--red); color:#fff; font-weight:900; outline:2px solid var(--gold); }
 .article-source-link { margin:18px 0; text-align:right; }
 .article-head,.article-body { text-align:right; }
+
+.diary-date-ribbon { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 20px; padding:14px 16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+.diary-date-ribbon a,.diary-date-ribbon strong { display:inline-flex; align-items:center; padding:7px 11px; border-radius:999px; background:var(--surface-2); color:var(--ink); font-weight:650; white-space:nowrap; }
+.diary-date-ribbon .today { background:var(--red); color:white; font-weight:900; box-shadow:0 0 0 2px var(--gold); }
+.diary-date-ribbon a.today { background:var(--red); color:white; }
+.diary-tabs button,.widget-tabs button { white-space:nowrap; }
+@media (max-width:600px) {
+ .diary-date-ribbon { gap:6px; padding:10px; overflow-x:auto; flex-wrap:nowrap; }
+ .diary-date-ribbon a,.diary-date-ribbon strong { font-size:.84rem; padding:7px 9px; }
+ .diary-layout { grid-template-columns:1fr; }
+ .diary-sidebar { order:2; }
+ .diary-main { min-width:0; }
+ .diary-tabs,.widget-tabs { overflow-x:auto; flex-wrap:nowrap; }
+ .wedding-card { padding:12px; }
+ .zmanim-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .mazal-grid { grid-template-columns:1fr; }
+ .article-actions { flex-wrap:wrap; }
+ .article-meta { flex-wrap:wrap; }
+ .home-categories .category-pills { display:flex; flex-wrap:wrap; }
+}
+@media (max-width:390px) {
+ .container { padding-inline:10px; }
+ .page-head h1 { font-size:1.65rem; }
+ .zmanim-grid { grid-template-columns:1fr; }
+ .carousel-controls { gap:4px; }
+ .carousel-arrow { width:36px; height:36px; }
+ .article-wrap h1 { font-size:1.7rem; line-height:1.3; }
+ .news-card .body { padding:12px; }
+}
