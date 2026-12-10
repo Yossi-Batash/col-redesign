@@ -4,7 +4,7 @@ import { parseFlashList } from '../_lib/parse.js';
 export async function onRequestGet(context) {
   try {
     return await cachedEndpoint(context, async () => {
-      const { html } = await fetchCol('/feed');
+      const { html } = await fetchCol('/');
       const items = parseFlashList(html);
       return jsonResponse({ hero: items[0] || null, items, count: items.length, cached: false, source: 'https://col.org.il/feed' });
     }, 60);
