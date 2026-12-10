@@ -299,13 +299,22 @@ export function parseArticle(html, id) {
   const mediaBlock = mediaAt >= 0 ? html.slice(mediaAt, Math.min(html.length, mediaAt + 18000)) : html;
   const mediaEnd = mediaBlock.search(/הוסף תגובה|תגובות/i);
   const mediaSection = mediaEnd > 0 ? mediaBlock.slice(0, mediaEnd) : mediaBlock;
-  const videoM = mediaSection.match(/<(?:iframe|video)[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
-    || mediaSection.match(/<source[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+\.(?:mp4|webm)(?:\?[^"']*)?)["']/i)
-    || mediaSection.match(/<a\b[^>]*href=["'](https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/(?:embed\/|watch\?v=)[^"']+)["']/i);
-  const audioM = mediaSection.match(/<(?:audio|source)[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i)
-    || mediaSection.match(/<a\b[^>]*href=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i)
-    || html.match(/<meta\b[^>]*(?:property|name)=["']og:audio(?::url)?["'][^>]*content=["'](https?:\/\/[^"']+)["']/i);
-  const audioEmbedM = mediaSection.match(/<(?:iframe|a)\b[^>]*(?:src|href)=["'](https?:\/\/(?:open\.spotify\.com|w\.soundcloud\.com)\/[^"']+)["']/i);
+  const allMediaHtml = html;
+  const videoM = allMediaHtml.match(/<(?:iframe|video)\b[^>]*(?:src|data-src)=["'](https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/(?:embed\/|watch\?v=)[^"']+)["']/i)
+    || mediaSection.match(/<(?:iframe|video)[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
+    || allMediaHtml.match(/<source[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+\.(?:mp4|webm)(?:\?[^"']*)?)["']/i);
+  const directAudioM = allMediaHtml.match(/<audio\b[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
+    || allMediaHtml.match(/<audio\b[^>]*>[\s\S]{0,1800}?<source\b[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
+    || allMediaHtml.match(/<source\b[^>]*type=["']audio\/[^"']+["'][^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i);
+  const audioLinkM = mediaSection.match(/<a\b[^>]*href=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i);
+  const audioM = directAudioM || audioLinkM || html.match(/<meta\b[^>]*(?:property|name)=["']og:audio(?::url)?["'][^>]*content=["'](https?:\/\/[^"']+)["']/i);
+  const spotifyStart = html.indexOf('מעדיפים להאזין') >= 0 ? html.indexOf('מעדיפים להאזין') : html.indexOf('להאזנה');
+  const spotifyScope = spotifyStart >= 0 ? html.slice(spotifyStart, Math.min(html.length, spotifyStart + 9000)) : mediaSection;
+  const audioEmbedFrameM = spotifyScope.match(/<iframe\b[^>]*src=["'](https?:\/\/(?:open\.spotify\.com|w\.soundcloud\.com)\/[^"']+)["']/i)
+    || mediaSection.match(/<iframe\b[^>]*src=["'](https?:\/\/(?:open\.spotify\.com|w\.soundcloud\.com)\/[^"']+)["']/i);
+  const audioEmbedM = audioEmbedFrameM
+    || spotifyScope.match(/<a\b[^>]*href=["'](https:\/\/open\.spotify\.com\/(?:episode|track)\/[^"']+)["']/i)
+    || mediaSection.match(/<a\b[^>]*href=["'](https:\/\/open\.spotify\.com\/(?:episode|track)\/[^"']+)["']/i);
   const normalizeEmbed = (raw) => {
     if (!raw) return null;
     const value = decodeEntities(raw).replace(/&amp;/g, '&');
@@ -326,6 +335,9 @@ export function parseArticle(html, id) {
     if (clean) bodyParts.push(clean);
   }
 
+  const firstParagraph = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+    .map((match) => stripTags(match[1]))
+    .find((value) => value.length > 55 && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || '';
   const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
   const categoryInfo = categoryFromMarkup(meta.articleSection || html.match(/<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category)["'][^>]*content=["']([^"']+)["']/i)?.[1] || '');
   const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
@@ -334,7 +346,7 @@ export function parseArticle(html, id) {
   return {
     id: Number(id),
     title: meta.headline ? decodeEntities(meta.headline) : titleM ? stripTags(titleM[1]) : '',
-    excerpt: meta.description ? decodeEntities(meta.description) : excerptM ? stripTags(excerptM[1]) : (bodyParts[0] ? stripTags(bodyParts[0]) : ''),
+    excerpt: meta.description ? decodeEntities(meta.description) : excerptM ? stripTags(excerptM[1]) : (bodyParts[0] ? stripTags(bodyParts[0]) : firstParagraph),
     image: Array.isArray(meta.image) ? meta.image[0] : (typeof meta.image === 'string' ? meta.image : (meta.image && meta.image.url ? meta.image.url : (imgM ? imgM[1] : null))),
     caption: capM ? stripTags(capM[1]) : '',
     tag: tagM ? stripTags(tagM[1]) : (resolvedCategory.category || ''),
@@ -346,7 +358,7 @@ export function parseArticle(html, id) {
     dateModified: meta.dateModified || '',
     city: cityFromArticleText([meta.contentLocation, meta.address && meta.address.addressLocality, html.match(/(?:addressLocality|og:locality|place:location:locality)["']?\s*[:=]\s*["']([^"']+)/i)?.[1], meta.headline, meta.description, bodyParts.join(' ')].filter(Boolean).join(' ')),
     bodyHtml: bodyParts.join('\n'),
-    video: resolvedVideo && !/^-TSKoXYrOWo$/.test((resolvedVideo.match(/embed\/([^?]+)/) || [])[1] || '') ? resolvedVideo : null,
+    video: resolvedVideo,
     audio: audioM ? audioM[1] : null,
     audioEmbed: resolvedAudioEmbed,
     url: `${ORIGIN}/news/${id}`,
