@@ -308,8 +308,11 @@ export function parseArticle(html, id) {
   const audioM = directAudioM || audioLinkM || html.match(/<meta\b[^>]*(?:property|name)=["']og:audio(?::url)?["'][^>]*content=["'](https?:\/\/[^"']+)["']/i);
   const spotifyStart = html.indexOf('מעדיפים להאזין') >= 0 ? html.indexOf('מעדיפים להאזין') : html.indexOf('להאזנה');
   const spotifyScope = spotifyStart >= 0 ? html.slice(spotifyStart, Math.min(html.length, spotifyStart + 9000)) : mediaSection;
-  const audioEmbedM = spotifyScope.match(/<(?:iframe|a)\b[^>]*(?:src|href)=["'](https?:\/\/(?:open\.spotify\.com|w\.soundcloud\.com)\/[^"']+)["']/i)
-    || mediaSection.match(/<(?:iframe|a)\b[^>]*(?:src|href)=["'](https?:\/\/(?:open\.spotify\.com|w\.soundcloud\.com)\/[^"']+)["']/i);
+  const audioEmbedFrameM = spotifyScope.match(/<iframe\b[^>]*src=["'](https?:\/\/(?:open\.spotify\.com|w\.soundcloud\.com)\/[^"']+)["']/i)
+    || mediaSection.match(/<iframe\b[^>]*src=["'](https?:\/\/(?:open\.spotify\.com|w\.soundcloud\.com)\/[^"']+)["']/i);
+  const audioEmbedM = audioEmbedFrameM
+    || spotifyScope.match(/<a\b[^>]*href=["'](https:\/\/open\.spotify\.com\/(?:episode|track)\/[^"']+)["']/i)
+    || mediaSection.match(/<a\b[^>]*href=["'](https:\/\/open\.spotify\.com\/(?:episode|track)\/[^"']+)["']/i);
   const normalizeEmbed = (raw) => {
     if (!raw) return null;
     const value = decodeEntities(raw).replace(/&amp;/g, '&');
