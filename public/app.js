@@ -230,12 +230,12 @@ async function renderCategory(id) {
 
 async function renderSection(id) {
   const section=SECTIONS.find(x=>x.id===Number(id)),name=section?section.name:'מדור';
-  setActiveNav(\`#/section/\${id}\`);
-  app.innerHTML=\`<div class="page-head"><h1>\${esc(name)}</h1><p>טוען כתבות…</p></div>\`+skeletonHTML(8);
+  setActiveNav(`#/section/${id}`);
+  app.innerHTML=`<div class="page-head"><h1>${esc(name)}</h1><p>טוען כתבות…</p></div>`+skeletonHTML(8);
   try{
-    const data=await api(\`/api/section?id=\${id}&page=1\`);
-    app.innerHTML=\`<div class="page-head"><h1>\${esc(data.name)} <span class="count">\${data.count} כתבות</span></h1><p>מתוך col.org.il — <a href="\${esc(data.source)}" target="_blank" rel="noopener">col.org.il ←</a></p></div><div class="grid category-grid" id="sectionGrid">\${data.items.map(cardHTML).join('')}</div>\${data.hasMore?'<div class="load-more-wrap"><button class="btn" id="sectionMore">טען עוד</button></div>':''}\`;
-    observeReveals();const more=$('#sectionMore');if(more){let page=1;const known=new Set(data.items.map(x=>String(x.id)));more.addEventListener('click',async e=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const next=await api(\`/api/section?id=\${id}&page=\${page+1}\`);page++;const unique=(next.items||[]).filter(x=>!known.has(String(x.id)));unique.forEach(x=>known.add(String(x.id)));if(unique.length)$('#sectionGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));if(!unique.length||!next.hasMore)btn.remove();}catch(err){toast(err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טען עוד';}});}
+    const data=await api(`/api/section?id=${id}&page=1`);
+    app.innerHTML=`<div class="page-head"><h1>${esc(data.name)} <span class="count">${data.count} כתבות</span></h1><p>מתוך col.org.il — <a href="${esc(data.source)}" target="_blank" rel="noopener">col.org.il ←</a></p></div><div class="grid category-grid" id="sectionGrid">${data.items.map(cardHTML).join('')}</div>${data.hasMore?'<div class="load-more-wrap"><button class="btn" id="sectionMore">טען עוד</button></div>':''}`;
+    observeReveals();const more=$('#sectionMore');if(more){let page=1;const known=new Set(data.items.map(x=>String(x.id)));more.addEventListener('click',async e=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const next=await api(`/api/section?id=${id}&page=${page+1}`);page++;const unique=(next.items||[]).filter(x=>!known.has(String(x.id)));unique.forEach(x=>known.add(String(x.id)));if(unique.length)$('#sectionGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));if(!unique.length||!next.hasMore)btn.remove();}catch(err){toast(err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טען עוד';}});}
   }catch(err){app.innerHTML=errorHTML(err.message);}
 }
 
