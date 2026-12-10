@@ -6,10 +6,6 @@ pages_build_output_dir = "public"
 compatibility_date = "2026-12-10"
 compatibility_flags = ["nodejs_compat"]
 
-# Workers AI binding — used by functions/_lib/classify.js for one structured
-# classification request per endpoint using the active Llama 3.3 fast model.
-[ai]
-binding = "AI"
 
 # Cloudflare Pages project for COL (חב״ד און ליין).
 # Deploy: `npx wrangler pages deploy public` or connect the repo in the
