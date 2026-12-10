@@ -146,6 +146,7 @@ async function renderHome() {
     const items=(data.items||[]).filter((it)=>it&&it.id!=null);
     if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
     const categories=CATEGORIES.map((c)=>`<a class="category-pill" href="#/category/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
+    const sourceSidebar=(data.sidebar||[]).map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join('');
     const slides=items.slice(0,9);
     app.innerHTML=`
       <section class="home-carousel" aria-label="כתבות נבחרות">
@@ -160,7 +161,7 @@ async function renderHome() {
       <div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div>
     `;
     const homeContent=app.innerHTML;
-    app.innerHTML=`<div class="home-layout"><div class="home-main">${homeContent}</div><aside class="home-sidebar" aria-label="קישורים ותכנים נוספים"><h2>עוד ב־COL</h2><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/mazal-tov">מזל טוב</a><a href="#/zmanim">זמני היום</a><a href="#/diary">לוח אירועים ויומן חב״ד</a><a href="https://col.org.il/events" target="_blank" rel="noopener">לוח אירועים במקור</a><a href="https://col.org.il" target="_blank" rel="noopener">הכי נצפים</a><a href="https://col.org.il" target="_blank" rel="noopener">סרטונים</a><a href="https://col.org.il" target="_blank" rel="noopener">היום לפני</a></aside></div>`;
+    app.innerHTML=`<div class="home-layout"><div class="home-main">${homeContent}</div><aside class="home-sidebar" aria-label="קישורים ותכנים נוספים"><h2>עוד ב־COL</h2><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/mazal-tov">מזל טוב</a><a href="#/zmanim">זמני היום</a><a href="#/diary">לוח אירועים ויומן חב״ד</a><a href="https://col.org.il/events" target="_blank" rel="noopener">לוח אירועים במקור</a>${sourceSidebar}</aside></div>`;
     const viewport=$('#carouselViewport'),track=$('#carouselTrack'),dots=[...document.querySelectorAll('[data-dot]')];let active=0,paused=false,timer=null;
     const visible=()=>window.matchMedia('(max-width:560px)').matches?1:(window.matchMedia('(max-width:900px)').matches?2:3);
     const sync=()=>{const count=visible(),max=Math.max(0,slides.length-count);active=Math.min(active,max);const width=track.firstElementChild?.getBoundingClientRect().width||0;track.style.transform=`translateX(${active*width}px)`;dots.forEach((d,i)=>{d.hidden=false;d.classList.toggle('active',i===active);});document.querySelectorAll('.carousel-progress-item').forEach((p,i)=>{p.hidden=false;p.classList.toggle('active',i===active);});};
