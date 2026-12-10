@@ -48,11 +48,11 @@ function hebrewDate(iso) {
  const source=iso?new Date(iso):new Date(); if(Number.isNaN(source.getTime()))return '';
  const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(source);
  const get=(t)=>p.find((x)=>x.type===t)?.value||'';
- const localNoon=new Date(\`\${get('year')}-\${get('month')}-\${get('day')}T12:00:00+02:00\`);
- try {const parts=new Intl.DateTimeFormat('he-IL-u-ca-hebrew-nu-latn',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long',year:'numeric'}).formatToParts(localNoon);const val=(t)=>parts.find((x)=>x.type===t)?.value||'';return \`\${val('weekday')}, \${hebrewNumber(val('day'))} ב\${val('month')} \${hebrewNumber(val('year'))}\`;} catch {return new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(localNoon);}
+ const localNoon=new Date(`${get('year')}-${get('month')}-${get('day')}T12:00:00+02:00`);
+ try {const parts=new Intl.DateTimeFormat('he-IL-u-ca-hebrew-nu-latn',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long',year:'numeric'}).formatToParts(localNoon);const val=(t)=>parts.find((x)=>x.type===t)?.value||'';return `${val('weekday')}, ${hebrewNumber(val('day'))} ב${val('month')} ${hebrewNumber(val('year'))}`;} catch {return new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(localNoon);}
 }
 function hebrewToday(){return hebrewDate(new Date());}
-function relTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';const mins=Math.max(0,Math.round((Date.now()-d)/60000));if(mins<1)return 'עכשיו';if(mins===1)return 'לפני דקה';if(mins<60)return \`לפני \${mins} דקות\`;const h=Math.floor(mins/60);if(h===1)return 'לפני שעה';if(h<24)return \`לפני \${h} שעות\`;const days=Math.floor(h/24);if(days===1)return 'אתמול';if(days<7)return \`לפני \${days} ימים\`;return hebrewDate(iso);}
+function relTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';const mins=Math.max(0,Math.round((Date.now()-d)/60000));if(mins<1)return 'עכשיו';if(mins===1)return 'לפני דקה';if(mins<60)return `לפני ${mins} דקות`;const h=Math.floor(mins/60);if(h===1)return 'לפני שעה';if(h<24)return `לפני ${h} שעות`;const days=Math.floor(h/24);if(days===1)return 'אתמול';if(days<7)return `לפני ${days} ימים`;return hebrewDate(iso);}
 function fmtDate(iso){return hebrewDate(iso);}
 /* ---------- shared bits ---------- */
 function toast(msg, icon) {
@@ -119,7 +119,7 @@ async function loadTicker() {
   try {
     const data=await api('/api/feed'),items=(data.items||[]).slice(0,24);
     if(!items.length){$('#ticker').style.display='none';return;}
-    tickerTrack.innerHTML=items.map(it=>\`<a href="#/article/\${it.id}">\${esc(it.title)}</a>\`).join('');
+    tickerTrack.innerHTML=items.map(it=>`<a href="#/article/${it.id}">${esc(it.title)}</a>`).join('');
   } catch { $('#ticker').style.display='none'; }
 }
 
@@ -130,7 +130,7 @@ async function loadMazalTicker(){
   const data=await api('/api/mazlat');
   const items=(data.items||[]).filter(x=>x.text&&x.text.length>24&&!x.text.includes('@media')&&!x.text.includes('ראשי רדיו')&&!x.text.includes('חדשות חב״ד בישראל')).slice(0,16);
   const unique=[...new Map(items.map(x=>[x.id||x.text,x])).values()];
-  track.innerHTML=unique.map(x=>\`<a href="#/mazal-tov">\${esc(x.text)}</a>\`).join('');
+  track.innerHTML=unique.map(x=>`<a href="#/mazal-tov">${esc(x.text)}</a>`).join('');
   ticker.hidden=!unique.length;
  }catch{ticker.hidden=true;}
 }
@@ -279,13 +279,13 @@ async function renderArticle(id) {
 /* ---------- search ---------- */
 async function renderSearch(q) {
   setActiveNav('');
-  app.innerHTML = \`<div class="page-head"><h1>תוצאות חיפוש: “\${esc(q)}”</h1><p>מחפש בכל ארכיון החדשות…</p></div>\` + skeletonHTML(4);
+  app.innerHTML = `<div class="page-head"><h1>תוצאות חיפוש: “${esc(q)}”</h1><p>מחפש בכל ארכיון החדשות…</p></div>` + skeletonHTML(4);
   try {
     let page=1;const seen=new Set();
-    const data=await api(\`/api/search/news?q=\${encodeURIComponent(q)}&page=1\`),items=data.items||[];
-    app.innerHTML=\`<div class="page-head"><h1>תוצאות חיפוש: “\${esc(q)}” <span class="count">\${data.total||items.length} נמצאו</span></h1><p>תוצאות מכל ארכיון COL, לפי תאריך.</p></div><div class="grid" id="searchGrid">\${items.map(cardHTML).join('')}</div>\${data.hasMore?'<div class="load-more-wrap"><button class="btn" id="searchMore">טען עוד</button></div>':''}\`;
+    const data=await api(`/api/search/news?q=${encodeURIComponent(q)}&page=1`),items=data.items||[];
+    app.innerHTML=`<div class="page-head"><h1>תוצאות חיפוש: “${esc(q)}” <span class="count">${data.total||items.length} נמצאו</span></h1><p>תוצאות מכל ארכיון COL, לפי תאריך.</p></div><div class="grid" id="searchGrid">${items.map(cardHTML).join('')}</div>${data.hasMore?'<div class="load-more-wrap"><button class="btn" id="searchMore">טען עוד</button></div>':''}`;
     items.forEach(x=>seen.add(String(x.id)));observeReveals();
-    const more=$('#searchMore');if(more)more.addEventListener('click',async(e)=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const next=await api(\`/api/search/news?q=\${encodeURIComponent(q)}&page=\${page+1}\`);page+=1;const unique=(next.items||[]).filter(x=>!seen.has(String(x.id)));unique.forEach(x=>seen.add(String(x.id)));if(unique.length)$('#searchGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));observeReveals();if(!next.hasMore||!unique.length)btn.remove();}catch(err){toast(err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טען עוד';}});
+    const more=$('#searchMore');if(more)more.addEventListener('click',async(e)=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const next=await api(`/api/search/news?q=${encodeURIComponent(q)}&page=${page+1}`);page+=1;const unique=(next.items||[]).filter(x=>!seen.has(String(x.id)));unique.forEach(x=>seen.add(String(x.id)));if(unique.length)$('#searchGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));observeReveals();if(!next.hasMore||!unique.length)btn.remove();}catch(err){toast(err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טען עוד';}});
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
 
