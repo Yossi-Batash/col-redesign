@@ -66,24 +66,12 @@ function toast(msg, icon) {
   t._h = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
+function clipText(value='',limit=170){const text=String(value).replace(/\s+/g,' ').trim();if(text.length<=limit)return text;const cut=text.slice(0,limit+1),boundary=cut.lastIndexOf(' ');return cut.slice(0,boundary>limit*.65?boundary:limit).trimEnd()+'...';}
 function cardHTML(it, i = 0) {
-  const img = it.image
-    ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
-    : `<div class="shimmer" style="width:100%;height:100%"></div>`;
-  const tag = it.tag ? `<span class="tag-chip">${esc(it.tag)}</span>` : '';
+  const img = it.image ? '<img src="'+esc(it.image)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="shimmer" style="width:100%;height:100%"></div>';
+  const tag = it.tag ? '<span class="tag-chip">'+esc(it.tag)+'</span>' : '';
   const when = it.datePublished ? relTime(it.datePublished) : (it.dateText || '');
-  return `
-  <article class="news-card reveal">
-    <div class="thumb">${img}${tag}</div>
-    <div class="body">
-      <h3><a href="#/article/${it.id}">${esc(it.title)}</a></h3>
-      ${it.excerpt ? `<p class="excerpt">${esc(it.excerpt)}</p>` : ''}
-      <div class="meta">
-        <span>${IC.clock} ${esc(when)}</span><span class="dot"></span>
-        <span>col.org.il</span>
-      </div>
-    </div>
-  </article>`;
+  return '<article class="news-card reveal"><div class="thumb">'+img+tag+'</div><div class="body"><h3><a href="/article/'+it.id+'">'+esc(it.title)+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(clipText(it.excerpt))+'</p>':'')+'<div class="meta"><span>'+IC.clock+' '+esc(when)+'</span><span class="dot"></span><span>col.org.il</span></div></div></article>';
 }
 
 function skeletonHTML(n = 8) {
@@ -377,7 +365,7 @@ async function renderDiary(){
 function route() {
   const direct=location.pathname.match(/^\/(?:article|news)\/(\d+)\/?$/);
   const isHome=!direct&&(!location.hash||location.hash==='#/');const mazalTicker=$('#mazalTicker');if(mazalTicker)mazalTicker.hidden=!isHome;
-  if(direct){history.replaceState(null,'',`/#/article/${direct[1]}`);return renderArticle(direct[1]);}
+  if(direct){return renderArticle(direct[1]);}
   const hash = location.hash || '#/';
   const [, path, param] = hash.match(/^#\/([^/]*)\/?(.*)$/) || [];
   document.getElementById('progress').style.width = '0%';
@@ -404,10 +392,9 @@ async function initChrome() {
     const meta = await api('/api/meta');
     CATEGORIES = meta.categories;
     SECTIONS = meta.sections || [];
-    const main = CATEGORIES.slice(0, 5);
-    nav.innerHTML = `<a href="#/">ראשי</a>` + main.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/feed">הפיד</a>`;
-    strip.innerHTML = main.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/feed">מבזקים</a><a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
-    footerCats.innerHTML = `<a href="#/feed">מבזקים</a><a href="#/diary">יומן חב״ד</a><a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a>`;
+    nav.innerHTML = '<a href="#/">ראשי</a><a href="https://col.org.il/archive" target="_blank" rel="noopener">ארכיון</a><a href="#/mazal-tov">מזל טוב</a><a href="https://col.org.il/podcast" target="_blank" rel="noopener">פודקאסט</a><a href="#/feed">COL פיד</a><a href="#/diary">יומן חב״ד</a><a href="https://col.org.il/contact" target="_blank" rel="noopener">צור קשר</a><a href="#search" id="navSearch">חיפוש</a>';
+    strip.innerHTML = '';
+    footerCats.innerHTML = '<a href="#/feed">COL פיד</a><a href="#/diary">יומן חב״ד</a><a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a>';
     setActiveNav(location.hash || '#/');
   } catch { /* nav stays empty; pages still work via API */ }
 
@@ -439,7 +426,7 @@ async function initChrome() {
   }, { passive: true });
   toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
-  loadTicker();
+  $('#navSearch')?.addEventListener('click',(e)=>{e.preventDefault();$('#searchInput')?.focus();});
 }
 
 window.addEventListener('hashchange', route);
