@@ -123,10 +123,12 @@ export function parseFlashList(html) {
     if (!id || title.length < 18 || title.length > 260 || seen.has(id)) continue;
     const previousAnchor = top.lastIndexOf('</a>',m.index);
     const label = stripTags(top.slice(previousAnchor >= 0 ? previousAnchor + 4 : Math.max(0,m.index-120),m.index)).replace(/\s+/g,' ').trim();
+    const context = top.slice(Math.max(0,m.index-1800),Math.min(top.length,re.lastIndex+1800));
+    const imageMatch = context.match(/<(?:img|source)[^>]*(?:src|data-src|data-lazy-src)=["'](https?:)?(\/\/media\.col\.org\.il[^"']+|[^"']*media\.col\.org\.il[^"']*)["']/i);
     const date = label.match(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול/);
     const city = label.match(/^([א-ת][א-ת״׳ -]{1,28})\s*[-–]\s*(?:לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול)/);
     seen.add(id);
-    items.push({ id, title, excerpt:'', image:null, tag:'מבזק', dateText:date?date[0]:'', datePath:'', city:city?city[1].trim():'', url:ORIGIN + '/news/' + id });
+    items.push({ id, title, excerpt:'', image:imageMatch?(imageMatch[1]?'https:':'')+imageMatch[2]:null, tag:'', dateText:date?date[0]:'', datePath:'', city:city?city[1].trim():'', url:ORIGIN + '/news/' + id });
     if(items.length>=40)break;
   }
   return items;
