@@ -404,8 +404,8 @@ async function initChrome() {
     SECTIONS = meta.sections || [];
     const main = CATEGORIES.slice(0, 5);
     nav.innerHTML = `<a href="#/">ראשי</a>` + main.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/feed">הפיד</a>`;
-    strip.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + SECTIONS.slice(0,4).map((c) => `<a href="#/section/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
-    footerCats.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + SECTIONS.slice(0,4).map((c) => `<a href="#/section/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
+    strip.innerHTML = main.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/feed">מבזקים</a><a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
+    footerCats.innerHTML = `<a href="#/feed">מבזקים</a><a href="#/diary">יומן חב״ד</a><a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a>`;
     setActiveNav(location.hash || '#/');
   } catch { /* nav stays empty; pages still work via API */ }
 
