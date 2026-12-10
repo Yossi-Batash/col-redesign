@@ -621,3 +621,49 @@ html,body { max-width:100%; overflow-x:clip; }
 .home-layout,.home-main{background:transparent}
 .home-main{min-height:0;padding-bottom:0}
 .home-main>.grid{align-content:start;min-height:0}
+
+
+/* Round 4 — mobile hero and feed cards use full-width imagery above text. */
+@media(max-width:700px){
+  .home-hero{display:flex;flex-direction:column;gap:0;overflow:hidden}
+  .home-hero-image{display:block;width:100%;order:0}
+  .home-hero-image img{display:block;width:100%;height:auto;max-height:56vw;aspect-ratio:16/9;object-fit:cover}
+  .home-hero-copy{width:100%;order:1;padding:18px}
+  .news-card{display:flex;flex-direction:column;min-width:0}
+  .news-card .thumb{width:100%;height:auto;aspect-ratio:16/9;flex:none}
+  .news-card .thumb img{width:100%;height:100%;object-fit:cover}
+  .news-card .body{width:100%}
+}
+
+/* Desktop feed: three cards per page, swipeable and controlled by arrows. */
+.feed-carousel .carousel-toolbar{display:flex;align-items:center;justify-content:flex-start;gap:12px;margin:0 0 10px}
+.feed-carousel .carousel-controls{display:flex;gap:8px}
+.feed-carousel .carousel-arrow{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);font-size:1.45rem;line-height:1}
+.feed-hint{font-size:.82rem;color:var(--muted)}
+.feed-carousel-viewport{overflow:hidden;border-radius:18px;touch-action:pan-y}
+.feed-carousel-track{display:flex;gap:12px;direction:rtl;transition:transform .45s cubic-bezier(.22,1,.36,1);will-change:transform}
+.feed-slide{flex:0 0 calc((100% - 24px)/3);min-width:0;border-radius:16px;overflow:hidden;background:var(--surface);border:1px solid var(--line)}
+.feed-slide-image{display:block;width:100%;height:auto;aspect-ratio:16/9;overflow:hidden}
+.feed-slide-image img,.feed-image-fallback{width:100%;height:100%;object-fit:cover}
+@media(max-width:700px){
+  .feed-carousel .carousel-toolbar,.feed-carousel-dots{display:none}
+  .feed-carousel-viewport{max-height:76svh;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
+  .feed-carousel-viewport::-webkit-scrollbar{display:none}
+  .feed-carousel-track{display:flex;flex-direction:column;gap:12px;transform:none!important;transition:none;will-change:auto}
+  .feed-slide{flex:0 0 auto;width:100%;min-height:0;scroll-snap-align:start;scroll-snap-stop:always}
+  .feed-slide-image{aspect-ratio:16/9;height:auto}
+  .feed-slide-meta{padding-top:9px}
+  .feed-slide h3{font-size:1.08rem;-webkit-line-clamp:3}
+  .feed-slide p{-webkit-line-clamp:4}
+}
+
+/* Persistent mobile navigation: home and feed, above the page content. */
+.mobile-bottom-nav{display:none}
+@media(max-width:700px){
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .mobile-bottom-nav{position:fixed;z-index:220;inset-inline:12px;bottom:calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px;border:1px solid var(--line);border-radius:20px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:var(--shadow-lg)}
+  .mobile-bottom-nav a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;color:var(--muted);font-weight:800}
+  .mobile-bottom-nav a.active{background:var(--red);color:#fff}
+  .to-top{bottom:calc(96px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+}
