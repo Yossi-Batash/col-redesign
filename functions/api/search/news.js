@@ -8,7 +8,7 @@ export async function onRequestGet(context) {
   if (q.length < 2) return errorResponse('יש להזין לפחות שתי אותיות לחיפוש.', 400);
   try {
     return await cachedEndpoint(context, async () => {
-      const source = \`/search/news?q=\${encodeURIComponent(q)}&page=\${page}\`;
+      const source = `/search/news?q=${encodeURIComponent(q)}&page=${page}`;
       const { html } = await fetchCol(source);
       const parsed = parseList(html);
       const seen = new Set();
@@ -20,7 +20,7 @@ export async function onRequestGet(context) {
       return jsonResponse({
         query: q, page, items, count: items.length,
         total: null, hasMore: items.length >= 20,
-        source: \`https://col.org.il/search/news?q=\${encodeURIComponent(q)}&page=\${page}\`,
+        source: `https://col.org.il/search/news?q=${encodeURIComponent(q)}&page=${page}`,
       });
     }, 45);
   } catch (err) {
