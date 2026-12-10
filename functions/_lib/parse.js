@@ -113,7 +113,8 @@ export function parseList(html) {
 // Parse only the short breaking-news strip that precedes the homepage hero.
 export function parseFlashList(html) {
   const heroAt = html.search(/<div\b[^>]*class=["'][^"']*\bitem\s+wgr/i);
-  const top = heroAt > 0 ? html.slice(0, heroAt) : html.slice(0, Math.min(html.length, 90000));
+  if (heroAt <= 0) return [];
+  const top = html.slice(0, heroAt);
   const items = [], seen = new Set();
   const re = /<a\b[^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   let m;
