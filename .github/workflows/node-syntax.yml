@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/col-round-1-cloudflare-ui-hebrew
+      - fix/col-round-3-production-audit
   pull_request:
     branches:
       - main
@@ -31,7 +32,7 @@ jobs:
             functions/api/meta.js \
             functions/api/mazlat.js \
             functions/api/events.js \
-            'functions/api/ads/click/[id].js' \
+            functions/api/search/news.js \
             public/app.js; do
             node --check --input-type=module < "$file"
           done
