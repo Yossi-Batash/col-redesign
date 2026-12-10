@@ -10,7 +10,7 @@ export async function onRequestGet(context) {
       const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
       const section = SECTIONS.find((item) => item.id === id);
       if (!section) return errorResponse('מדור לא מוכר.', 400);
-      const path = \`/feed?type=sections&id=\${id}\${page > 1 ? \`&page=\${page}\` : ''}\`;
+      const path = `/feed?type=sections&id=${id}${page > 1 ? `&page=${page}` : ''}`;
       const { html } = await fetchCol(path);
       const { items } = parseList(html);
       const unique = items.filter((item, index, list) => list.findIndex((x) => x.id === item.id) === index);
