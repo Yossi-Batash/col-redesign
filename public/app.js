@@ -236,7 +236,7 @@ async function renderHome() {
     wireFeedCarousel();
     // Secondary panels load after the first screen is interactive.
     feedPromise.then((data) => {
-      const excluded = new Set([hero.id, latest.hero && latest.hero.id, feed.hero && feed.hero.id].filter((id) => id != null).map(String));
+      const excluded = new Set([hero.id, latest.hero && latest.hero.id, data.hero && data.hero.id].filter((id) => id != null).map(String));
       const storyPattern = /טומסק|קמינסקי|שלוחים\s*סטורי/i;
       const slides = (data.items||[]).filter((item)=>item&&item.id!=null&&!excluded.has(String(item.id))&&!(story&& (String(item.id)===String(story.id)||storyPattern.test([item.title,item.excerpt].join(' ')))));
       const section=$('.home-feed'); if(section)section.outerHTML=feedCarouselMarkup(slides);
