@@ -601,7 +601,7 @@ function route() {
 async function initChrome() {
   const updateHebrewClock = () => {
     const now = new Date();
-    const date = new Intl.DateTimeFormat('he-IL-u-ca-hebrew', {timeZone:'Asia/Jerusalem', weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(now);
+    const date = hebrewDate(now);
     const time = new Intl.DateTimeFormat('he-IL', {timeZone:'Asia/Jerusalem', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(now);
     if ($('#headerHebrewDate')) $('#headerHebrewDate').textContent = date;
     if ($('#headerClock')) $('#headerClock').textContent = time;
