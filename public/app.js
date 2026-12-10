@@ -95,7 +95,7 @@ function mazalTextHTML(item){
   return html;
 }
 
-function newsTimestamp(item){const published=Date.parse(item.datePublished||'');if(Number.isFinite(published))return published;const label=String(item.dateText||'').trim(),now=Date.now();if(/עכשיו|לפני רגע/.test(label))return now;if(/לפני שעה/.test(label))return now-3600000;const m=label.match(/לפני\s+(\d+)\s+(דקות|שעות|ימים|שבועות)/);if(m){const unit=m[2]==='דקות'?60000:m[2]==='שעות'?3600000:m[2]==='שבועות'?604800000:86400000;return now-Number(m[1])*unit;}if(/אתמול/.test(label))return now-86400000;return Number(item.id||0);}
+function newsTimestamp(item){const published=Date.parse(item.datePublished||'');if(Number.isFinite(published))return published;const label=String(item.dateText||'').trim(),now=Date.now();if(/עכשיו|לפני רגע/.test(label))return now;if(/לפני שעה/.test(label))return now-3600000;const m=label.match(/לפני\s+(\d+)\s+(דקות|שעות|ימים|שבועות)/);if(m){const unit=m[2]==='דקות'?60000:m[2]==='שעות'?3600000:m[2]==='שבועות'?604800000:86400000;return now-Number(m[1])*unit;}if(/אתמול|לפני יום(?!יים)/.test(label))return now-86400000;if(/לפני יומיים/.test(label))return now-2*86400000;const words={'שלושה ימים':3,'שלוש ימים':3,'ארבעה ימים':4,'ארבע ימים':4,'חמישה ימים':5,'חמש ימים':5,'שישה ימים':6,'שש ימים':6,'שבוע':7,'שבועיים':14};for(const [word,days] of Object.entries(words))if(label.includes(word))return now-days*86400000;return Number(item.id||0);}
 function cardHTML(it, i = 0) {
   const img = it.image ? '<img src="'+esc(it.image)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="shimmer" style="width:100%;height:100%"></div>';
   const tag = it.tag ? '<span class="tag-chip">'+esc(it.tag)+'</span>' : '';
@@ -242,29 +242,14 @@ async function renderHome() {
       if(eventSection)eventSection.innerHTML='<h3>לוח אירועים</h3>'+(weddings.length?weddings.map((item)=>'<article class="sidebar-event"><strong>'+esc(item.date||'')+'</strong><span>'+esc(item.couple||item.title)+'</span><small>'+esc(item.hall||'')+'</small></article>').join(''):'<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>')+'<a href="#/diary">ללוח המלא ←</a>';
       if(diarySection)diarySection.innerHTML='<h3>יומן חב״ד</h3>'+(diary.length?diary.map((item)=>'<article class="sidebar-diary"><strong>'+esc(item.title)+'</strong><p>'+esc(clipText(item.text,140))+'</p></article>').join(''):'<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>')+'<a href="#/diary">לפתיחת היומן ←</a>';
     });
-    if (gridItems.length < 20) {
-      Promise.all([api('/api/latest?page=2'),api('/api/latest?page=3')]).then((pages)=>{
-        const known=new Set(items.map((item)=>String(item.id)));
-        const extra=pages.flatMap((page)=>page.items||[]).filter((item)=>item&&item.id!=null&&!known.has(String(item.id))&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item)&&known.add(String(item.id)));
-        if(extra.length)$('#homeGrid')?.insertAdjacentHTML('beforeend',extra.map(cardHTML).join(''));
-        observeReveals();
-      }).catch(()=>{});
-    }
-    if (story) {
-      const player = $('#storyPlayer');
-      try {
-        const article = await api('/api/article?id=' + encodeURIComponent(story.id));
-        const media = article.audio ? '<audio controls preload="metadata" src="' + esc(article.audio) + '"></audio>' : (article.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(article.audioEmbed) + '" title="נגן שמע" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></div>' : (article.video ? '<div class="video-wrap"><iframe src="' + esc(article.video) + '" title="' + esc(article.title) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe></div>' : ''));
-        if (player) { if (media) player.innerHTML = media; else player.remove(); }
-      } catch (err) { if (player) player.textContent = err.message; }
-    }
+
     const known = new Set([...items, ...(feed.items || [])].map((item) => String(item.id)));
     let page = 1;
     $('#loadMore').addEventListener('click', async (event) => {
       const button = event.currentTarget; button.disabled = true; button.textContent = 'טוען…';
       try {
         const next = await api('/api/latest?page=' + (page + 1) + '&fast=1'); page += 1;
-        const unique = (next.items || []).filter((item) => item && !known.has(String(item.id)));
+        const unique = (next.items || []).filter((item) => item && !known.has(String(item.id))).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
         unique.forEach((item) => known.add(String(item.id)));
         if (unique.length) $('#homeGrid').insertAdjacentHTML('beforeend', unique.map(cardHTML).join(''));
         if (!unique.length || !(next.items || []).length) button.remove();
