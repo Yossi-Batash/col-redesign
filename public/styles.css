@@ -512,3 +512,9 @@ html,body { max-width:100%; overflow-x:clip; }
 .carousel-next{left:12px}
 @media(max-width:900px){.home-hero{grid-template-columns:1fr}.feed-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.home-hero{padding:12px;gap:12px;margin:14px 0}.home-hero-copy h1{font-size:1.65rem}.feed-grid{grid-template-columns:1fr}.carousel-arrow{width:36px;height:36px}.home-sidebar{display:flex}.home-sidebar .sidebar-widget{width:100%}}
+
+
+/* Category navigation remains a vertical sidebar at every viewport. */
+.home-sidebar{display:flex;flex-direction:column;align-items:stretch}
+.home-sidebar .sidebar-widget{display:flex;flex-direction:column}
+@media(max-width:980px){.home-sidebar{display:flex;grid-template-columns:1fr;position:static}.home-sidebar .sidebar-widget{width:100%}}
