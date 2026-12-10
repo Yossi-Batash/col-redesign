@@ -47,7 +47,7 @@ export async function classifyArticles(context, items) {
     const lines = clean.map((item, i) => `${i}. ${(item.title || '').slice(0, 140)} — ${(item.excerpt || '').slice(0, 200)}${item.tag ? ` [${item.tag}]` : ''}`);
     const schema = {
       type: 'object',
-      properties: { results: { type: 'array', items: {
+      properties: { results: { type: 'array', minItems: clean.length, maxItems: clean.length, items: {
         type: 'object',
         properties: {
           i: { type: 'integer', minimum: 0, maximum: clean.length - 1 },
