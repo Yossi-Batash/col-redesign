@@ -71,7 +71,7 @@ function cardHTML(it, i = 0) {
   const img = it.image ? '<img src="'+esc(it.image)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="shimmer" style="width:100%;height:100%"></div>';
   const tag = it.tag ? '<span class="tag-chip">'+esc(it.tag)+'</span>' : '';
   const when = it.datePublished ? relTime(it.datePublished) : (it.dateText || '');
-  return '<article class="news-card reveal"><div class="thumb">'+img+tag+'</div><div class="body"><h3><a href="/article/'+it.id+'">'+esc(it.title)+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(clipText(it.excerpt))+'</p>':'')+'<div class="meta"><span>'+IC.clock+' '+esc(when)+'</span><span class="dot"></span><span>col.org.il</span></div></div></article>';
+  return '<article class="news-card reveal"><div class="thumb">'+img+tag+'</div><div class="body"><h3><a href="/article/'+it.id+'">'+esc(clipText(it.title,125))+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(clipText(it.excerpt))+'</p>':'')+'<div class="meta"><span>'+IC.clock+' '+esc(when)+'</span><span class="dot"></span><span>col.org.il</span></div></div></article>';
 }
 
 function skeletonHTML(n = 8) {
@@ -150,7 +150,7 @@ async function renderHome() {
     const mostViewed='<section class="sidebar-widget"><h3>הכי נצפים</h3>'+(widgetLinks('הכי נצפים')||'<a href="https://col.org.il">לכתבות הנצפות ב־COL ←</a>')+'</section>';
     const latestVideos='<section class="sidebar-widget"><h3>סרטונים אחרונים</h3>'+(widgetLinks('סרטונים')||'<a href="https://col.org.il">לסרטונים באתר COL ←</a>')+'</section>';
     const todayHistory='<section class="sidebar-widget"><h3>היום בהיסטוריה</h3>'+(widgetLinks('היום לפני')||'<a href="#/diary">יומן חב״ד ←</a>')+'</section>';
-    const slides=items.slice(0,9);
+    const gridItems=items.slice(1); const slides=gridItems.slice(0,9);
     app.innerHTML=`
       <section class="home-hero" aria-label="הכתבה האחרונה">${hero.image?`<a class="home-hero-image" href="/article/${hero.id}"><img src="${esc(hero.image)}" alt="" fetchpriority="high"></a>`:''}<div class="home-hero-copy"><h1><a href="/article/${hero.id}">${esc(hero.title)}</a></h1>${hero.excerpt?`<p>${esc(clipText(hero.excerpt,220))}</p>`:''}</div></section>
       <section class="home-feed" aria-label="הפיד"><div class="section-head"><h2>הפיד</h2></div><div class="grid feed-grid">${feedCards||'<p class="source-note">אין כרגע פריטי חדשות מהירות.</p>'}</div></section>
@@ -161,7 +161,7 @@ async function renderHome() {
         <div class="carousel-dots" id="carouselDots">${slides.map((_,i)=>`<button type="button" aria-label="כתבה ${i+1}" data-dot="${i}" class="${i===0?'active':''}"></button>`).join('')}</div>
       </section>
       <div class="section-head"><h2>כל החדשות</h2></div>
-      <div class="grid" id="homeGrid">${items.map((it,i)=>cardHTML(it,i)).join('')}</div>
+      <div class="grid" id="homeGrid">${gridItems.map((it,i)=>cardHTML(it,i)).join('')}</div>
       <div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div>
     `;
     const homeContent=app.innerHTML;
