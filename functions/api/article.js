@@ -7,15 +7,16 @@ export async function onRequestGet(context) {
     const url = new URL(context.request.url);
     const id = url.searchParams.get('id');
     if (!id || !/^\d+$/.test(id)) {
-      return errorResponse('missing or invalid article id', 400);
+      return errorResponse('מספר כתבה חסר או לא תקין.', 400);
     }
     const { html, cached } = await fetchCol(`/news/${id}`, context);
     const article = parseArticle(html, id);
     if (!article.title) {
-      return errorResponse('article not found', 404);
+      return errorResponse('הכתבה לא נמצאה.', 404);
     }
     return jsonResponse({ ...article, cached });
   } catch (err) {
-    return errorResponse(err.message || 'failed to load article', err.status === 404 ? 404 : 502);
+    console.error('COL /api/article failed:', err);
+    return errorResponse('לא הצלחנו לטעון את הכתבה כרגע. נא לנסות שוב.', err.status === 404 ? 404 : 502);
   }
 }
