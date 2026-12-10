@@ -1,0 +1,135 @@
+import { decodeEntities, stripTags } from './parse.js';
+
+const ORIGIN = 'https://col.org.il';
+
+function divBlockAt(html, index) {
+  const open = html.lastIndexOf('<div', index);
+  if (open < 0) return '';
+  const token = /<div\\b[^>]*>|<\\/div>/gi;
+  token.lastIndex = open;
+  let depth = 0, match;
+  while ((match = token.exec(html))) {
+    if (match[0].startsWith('</')) depth -= 1;
+    else depth += 1;
+    if (depth === 0) return html.slice(open, token.lastIndex);
+  }
+  return html.slice(open, Math.min(html.length, index + 5000));
+}
+
+function imageFrom(block) {
+  const m = block.match(/<(?:img|source)[^>]*(?:src|data-src|data-lazy-src)="([^"]+)"[^>]*>/i);
+  if (!m) return null;
+  const src = m[1].startsWith('//') ? 'https:' + m[1] : m[1].startsWith('/') ? ORIGIN + m[1] : m[1];
+  return /^https:\/\//.test(src) ? src : null;
+}
+
+function linkFrom(block) {
+  const m = block.match(/<a[^>]*href="([^"]+)"[^>]*>/i);
+  if (!m) return '';
+  return m[1].startsWith('/') ? ORIGIN + m[1] : m[1];
+}
+
+function bannerFromBlock(block, type) {
+  const image = imageFrom(block);
+  if (!image) return null;
+  const href = linkFrom(block);
+  const idMatch = (href + ' ' + block).match(/(?:ads\/click\/|ad(?:s)?[\/_-]?id[=/"': ]+)(\d+)/i);
+  return { type, image, href: idMatch ? `/api/ads/click/${idMatch[1]}` : href || image, adId: idMatch ? Number(idMatch[1]) : null };
+}
+
+function matchingDivs(html, token) {
+  const re = /<div\\b[^>]*>/gi;
+  const out = [];
+  let m;
+  while ((m = re.exec(html))) {
+    if (m[0].includes(token)) {
+      const block = divBlockAt(html, m.index);
+      if (block) out.push(block);
+    }
+  }
+  return out;
+}
+
+export function parseBanners(html) {
+  const between = matchingDivs(html, 'banner_between_news_big').map((b) => bannerFromBlock(b, 'between')).find(Boolean) || null;
+  const globalBlocks = matchingDivs(html, 'banner_global_top');
+  const global = globalBlocks.flatMap((b) => {
+    const items = [...b.matchAll(/<a\\b[\\s\\S]*?<\\/a>/gi)].map((m) => bannerFromBlock(m[0], 'global')).filter(Boolean);
+    return items.length ? items : [bannerFromBlock(b, 'global')].filter(Boolean);
+  }).slice(0, 4);
+  const ear = matchingDivs(html, 'ear_banner').map((b) => bannerFromBlock(b, 'ear')).find(Boolean) || null;
+  return { between, global, ear };
+}
+
+function cityFromText(text) {
+  const known = ['קרית מלאכי','קריית מלאכי','כפר חב״ד','כפר חב"ד','ירושלים','צפת','לוד','רחובות','ראשון לציון','אלעד','ביתר','מגדל העמק','פתח תקוה','קריית גת','בית שמש','קראון הייטס','לונדון','פריז','מוסקבה','קייב','מלבורן','יוהנסבורג','מונטריאול','אנטוורפן','ניו יורק','מיאמי','לוס אנג׳לס','חיפה','באר שבע','תל אביב'];
+  return known.find((city) => text.includes(city)) || 'לא צוין';
+}
+
+function candidateBlocks(html, markers) {
+  const tags = /<(article|li|div)\\b[^>]*>/gi;
+  const found = [];
+  let m;
+  while ((m = tags.exec(html))) {
+    const block = m[1] === 'div' ? divBlockAt(html, m.index) : (() => {
+      const close = new RegExp(`<\\\\/${m[1]}\\\\s*>`, 'ig'); close.lastIndex = tags.lastIndex;
+      const end = close.exec(html); return end ? html.slice(m.index, close.lastIndex) : '';
+    })();
+    if (!block) continue;
+    const text = stripTags(block);
+    if (markers.some((marker) => text.includes(marker)) && text.length > 25 && text.length < 5000) found.push({ block, text });
+  }
+  return found.sort((a,b)=>a.text.length-b.text.length);
+}
+
+export function parseMazlat(html) {
+  const candidates = candidateBlocks(html, ['מזל טוב','בקשרי השידוכין','בקשרי שידוכין']);
+  const items = [];
+  const seen = new Set();
+  for (const candidate of candidates) {
+    const text = candidate.text.replace(/\\s+/g, ' ').trim();
+    const normalized = text.slice(0, 140);
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
+    const dateMatch = text.match(/לפני\\s+(?:\\d+\\s+)?(?:דקות|שעות|ימים|שבועות)|(?:[א-ת״׳]+\\s+){1,3}תשפ[״׳]?[א-ת״׳]+/);
+    const idMatch = candidate.block.match(/(?:data-id|id)="(\\d+)"/);
+    items.push({
+      id: idMatch ? idMatch[1] : `mazal-${items.length}-${normalized.length}`,
+      text, type, city: cityFromText(text), dateText: dateMatch ? dateMatch[0] : '',
+      image: imageFrom(candidate.block), url: linkFrom(candidate.block) || ORIGIN + '/mazlat',
+    });
+    if (items.length >= 80) break;
+  }
+  return items;
+}
+
+function plainSection(html) {
+  return stripTags(html.replace(/<script[\\s\\S]*?<\\/script>/gi,'').replace(/<style[\\s\\S]*?<\\/style>/gi,'')).slice(0,12000);
+}
+
+export function parseEvents(html) {
+  const headingRe = /<h([1-3])\\b[^>]*>([\\s\\S]*?)<\\/h\\1>/gi;
+  const headings = [];
+  let m;
+  while ((m = headingRe.exec(html))) headings.push({ level:Number(m[1]), title:stripTags(m[2]), end:headingRe.lastIndex });
+  const sections = [];
+  for (let i=0;i<headings.length;i+=1) {
+    const h=headings[i];
+    if (h.level !== 2 && h.level !== 3) continue;
+    const next=headings.slice(i+1).find((x)=>x.level<=h.level);
+    const body=html.slice(h.end,next?next.end-headingRe.lastIndex+headingRe.lastIndex:Math.min(html.length,h.end+18000));
+    const title=h.title;
+    const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
+    if (sections.some((x)=>x.title===title)) continue;
+    sections.push({ key,title,text:plainSection(body),html:body.slice(0,16000) });
+  }
+  const h1=html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i);
+  const dateRibbon=[...html.matchAll(/<a\\b[^>]*href="([^"]*(?:events|date)[^"]*)"[^>]*>([\\s\\S]*?)<\\/a>/gi)]
+    .map((a)=>({url:a[1].startsWith('/')?ORIGIN+a[1]:a[1],label:stripTags(a[2])}))
+    .filter((x)=>/^[א-ת״׳]+/.test(x.label)&&x.label.length<30).slice(0,16);
+  const weddingCandidates=candidateBlocks(html,['חתונה','חתונת','האולם','אולם']);
+  const weddings=weddingCandidates.map((x,i)=>({id:i,title:x.text.slice(0,350),url:linkFrom(x.block)||ORIGIN+'/events'}))
+    .filter((x)=>/חתונ/.test(x.title)).slice(0,20);
+  return { title:h1?stripTags(h1[1]):'יומן חב״ד', dateRibbon, sections, weddings };
+}
