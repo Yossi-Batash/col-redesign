@@ -147,7 +147,7 @@ export function parseHomepageDiary(html) {
     const memorialEnd=html.indexOf('שמחות אנ״ש',memorialAt),memorialBlock=html.slice(memorialAt,memorialEnd>memorialAt?memorialEnd:memorialAt+10000);
     const names=[...memorialBlock.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
     const unique=new Map();
-    for(const name of names){const marker=name.match(/ע[״"']ה/),core=(marker?name.slice(0,marker.index+marker[0].length):name).normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();if(!core)continue;const old=unique.get(core);if(!old||name.length>old.length)unique.set(core,name);}
+    for(const name of names){const marker=name.match(/ע[״"']ה/),prefix=(marker?name.slice(0,marker.index):name).replace(/\([^)]*\)/g,' ').replace(/\s*[\/·,-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות)\s*$/,' '),core=(prefix+' ע״ה').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();if(!core)continue;const old=unique.get(core);if(!old||name.length>old.length)unique.set(core,name);}
     if(unique.size)sections.push({key:'memorial',title:'זכרון להולכים',text:[...unique.values()].join('\n\n')});
    }
   return sections;
