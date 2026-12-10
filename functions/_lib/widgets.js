@@ -90,7 +90,7 @@ function candidateBlocks(html, markers) {
 }
 
 export function parseMazlat(html) {
-  const candidates = candidateBlocks(html, ['מזל טוב','בקשרי השידוכין','בקשרי שידוכין']);
+  const candidates = candidateBlocks(html, ['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']);
   const items = [];
   const seen = new Set();
   for (const candidate of candidates) {
