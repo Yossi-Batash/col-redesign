@@ -29,6 +29,24 @@ function linkFrom(block) {
   return m[1].startsWith('/') ? ORIGIN + m[1] : m[1];
 }
 
+export function parseSidebar(html) {
+  const wanted = ['הכי נצפים','סרטונים','היום לפני','לוח אירועים'];
+  const out = [];
+  const seen = new Set();
+  const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    const label = stripTags(m[2]).replace(/\s+/g,' ').trim();
+    const match = wanted.find((name) => label.includes(name));
+    if (!match || seen.has(match)) continue;
+    const href = m[1].startsWith('/') ? ORIGIN + m[1] : m[1];
+    if (!/^https:\/\/col\.org\.il\//.test(href)) continue;
+    seen.add(match);
+    out.push({ label: match, url: href });
+  }
+  return out;
+}
+
 function cityFromText(text) {
   const known = ['קרית מלאכי','קריית מלאכי','כפר חב״ד','כפר חב"ד','ירושלים','צפת','לוד','רחובות','ראשון לציון','אלעד','ביתר','מגדל העמק','פתח תקוה','קריית גת','בית שמש','קראון הייטס','לונדון','פריז','מוסקבה','קייב','מלבורן','יוהנסבורג','מונטריאול','אנטוורפן','ניו יורק','מיאמי','לוס אנג׳לס','חיפה','באר שבע','תל אביב'];
   return known.find((city) => text.includes(city)) || '';
