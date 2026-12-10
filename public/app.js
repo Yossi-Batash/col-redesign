@@ -123,9 +123,21 @@ async function loadTicker() {
   } catch { $('#ticker').style.display='none'; }
 }
 
+async function loadMazalTicker(){
+ const ticker=$('#mazalTicker'),track=$('#mazalTickerTrack');if(!ticker||!track)return;
+ ticker.hidden=false;
+ try{
+  const data=await api('/api/mazlat');
+  const items=(data.items||[]).filter(x=>x.text&&x.text.length>24&&!x.text.includes('@media')&&!x.text.includes('ראשי רדיו')&&!x.text.includes('חדשות חב״ד בישראל')).slice(0,16);
+  const unique=[...new Map(items.map(x=>[x.id||x.text,x])).values()];
+  track.innerHTML=unique.map(x=>\`<a href="#/mazal-tov">\${esc(x.text)}</a>\`).join('');
+  ticker.hidden=!unique.length;
+ }catch{ticker.hidden=true;}
+}
+
 /* ---------- home ---------- */
 async function renderHome() {
-  setActiveNav('#/'); app.innerHTML=skeletonHTML(8);
+  setActiveNav('#/'); const mazal=$('#mazalTicker'); if(mazal)mazal.hidden=false; loadMazalTicker(); app.innerHTML=skeletonHTML(8);
   try {
     const data=latestCache[1]||(latestCache[1]=await api('/api/latest?page=1'));
     const items=(data.items||[]).filter((it)=>it&&it.id!=null);
@@ -136,7 +148,7 @@ async function renderHome() {
       <section class="home-carousel" aria-label="כתבות נבחרות">
         <div class="carousel-toolbar"><div class="carousel-progress" id="carouselProgress">${slides.map((_,i)=>`<span class="carousel-progress-item"><i></i></span>`).join('')}</div>
           <div class="carousel-controls"><button type="button" class="carousel-arrow" id="carouselPrev" aria-label="הקודם">›</button><button type="button" class="carousel-arrow" id="carouselNext" aria-label="הבא">‹</button></div></div>
-        <div class="carousel-viewport" id="carouselViewport"><div class="carousel-track" id="carouselTrack">${slides.map((it,i)=>`<a class="carousel-card" href="#/article/${it.id}" data-slide="${i}">${it.image?`<img src="${esc(it.image)}" alt="" loading="${i===0?'eager':'lazy'}" referrerpolicy="no-referrer">`:'<div class="carousel-placeholder"></div>'}<span class="carousel-shade"></span><span class="carousel-content">${it.tag?`<span class="hero-tag">${esc(it.tag)}</span>`:''}<strong>${esc(it.title)}</strong><small>${esc(it.datePublished?relTime(it.datePublished):(it.dateText||''))}</small></span></a>`).join('')}</div></div>
+        <div class="carousel-viewport" id="carouselViewport"><div class="carousel-track" id="carouselTrack">${slides.map((it,i)=>`<a class="carousel-card" href="#/article/${it.id}" data-slide="${i}">${it.image?`<img src="${esc(it.image)}" alt="" loading="eager" referrerpolicy="no-referrer">`:'<div class="carousel-placeholder"></div>'}<span class="carousel-shade"></span><span class="carousel-content">${it.tag?`<span class="hero-tag">${esc(it.tag)}</span>`:''}<strong>${esc(it.title)}</strong><small>${esc(it.datePublished?relTime(it.datePublished):(it.dateText||''))}</small></span></a>`).join('')}</div></div>
         <div class="carousel-dots" id="carouselDots">${slides.map((_,i)=>`<button type="button" aria-label="כתבה ${i+1}" data-dot="${i}" class="${i===0?'active':''}"></button>`).join('')}</div>
       </section>
       <section class="home-categories"><div class="section-head"><h2>מדורים</h2></div><div class="category-pills">${categories}</div></section>
@@ -146,7 +158,7 @@ async function renderHome() {
     `;
     const viewport=$('#carouselViewport'),track=$('#carouselTrack'),dots=[...document.querySelectorAll('[data-dot]')];let active=0,paused=false,timer=null;
     const visible=()=>window.matchMedia('(max-width:560px)').matches?1:(window.matchMedia('(max-width:900px)').matches?2:3);
-    const sync=()=>{const count=visible(),max=Math.max(0,slides.length-count);active=Math.min(active,max);const width=track.firstElementChild?.getBoundingClientRect().width||0;track.style.transform=`translateX(${active*width}px)`;dots.forEach((d,i)=>{d.hidden=i>max;d.classList.toggle('active',i===active);});document.querySelectorAll('.carousel-progress-item').forEach((p,i)=>{p.hidden=i>max;p.classList.toggle('active',i===active);});};
+    const sync=()=>{const count=visible(),max=Math.max(0,slides.length-count);active=Math.min(active,max);const width=track.firstElementChild?.getBoundingClientRect().width||0;track.style.transform=`translateX(${active*width}px)`;dots.forEach((d,i)=>{d.hidden=false;d.classList.toggle('active',i===active);});document.querySelectorAll('.carousel-progress-item').forEach((p,i)=>{p.hidden=false;p.classList.toggle('active',i===active);});};
     const move=(delta)=>{const max=Math.max(0,slides.length-visible());active=active+delta;if(active>max)active=0;if(active<0)active=max;sync();};
     $('#carouselPrev').addEventListener('click',()=>move(-1));$('#carouselNext').addEventListener('click',()=>move(1));dots.forEach((d)=>d.addEventListener('click',()=>{active=Number(d.dataset.dot);sync();}));
     const stop=()=>{paused=true;clearInterval(timer);};const start=()=>{paused=false;clearInterval(timer);timer=setInterval(()=>{if(!paused)move(1);},9000);};
@@ -183,7 +195,7 @@ async function renderCategory(id) {
       <div class="page-head"><h1>${esc(data.name)} <span class="count">${data.count} כתבות</span></h1>
       <p>מתוך col.org.il — <a href="${esc(data.source)}" target="_blank" rel="noopener" style="color:var(--red);font-weight:700">col.org.il ←</a></p></div>
       <div class="grid" id="catGrid">${data.items.map(cardHTML).join('')}</div>
-      ${data.items.length ? `<div class="load-more-wrap"><button class="btn" id="catMore">טענו עוד ↓</button></div>` : '<div class="state">אין כתבות במדור זה כרגע.</div>'}`;
+      ${data.items.length >= 12 ? `<div class="load-more-wrap"><button class="btn" id="catMore">טען עוד</button></div>` : (!data.items.length ? '<div class="state">אין כתבות במדור זה כרגע.</div>' : '')}`;
     observeReveals();
     const more = $('#catMore');
     if (more) {
@@ -196,7 +208,7 @@ async function renderCategory(id) {
           const unique = next.items.filter((it) => !known.has(String(it.id))); unique.forEach((it) => known.add(String(it.id)));
           if (unique.length) $('#catGrid').insertAdjacentHTML('beforeend', unique.map((it, i) => cardHTML(it, i)).join(''));
           observeReveals();
-          if (!next.items.length) btn.remove();
+          if (!unique.length || !next.items.length) btn.remove();
         } catch (err) { toast('לא הצלחנו לטעון עוד: ' + err.message); }
         btn.disabled = false; btn.textContent = 'טענו עוד ↓';
       });
@@ -272,7 +284,7 @@ async function renderSearch(q) {
 
 /* ---------- original COL widgets ---------- */
 const ZMAN_CITIES = [
-{name:'ירושלים',lat:31.778,lon:35.235,tz:'Asia/Jerusalem'},{name:'כפר חב״ד',lat:31.989,lon:34.851,tz:'Asia/Jerusalem'},{name:'קריית מלאכי',lat:31.729,lon:34.745,tz:'Asia/Jerusalem'},
+{name:'ירושלים',lat:31.778,lon:35.235,tz:'Asia/Jerusalem'},{name:'כפר חב״ד',lat:31.989,lon:34.851,tz:'Asia/Jerusalem'},{name:'קרית מלאכי',lat:31.729,lon:34.745,tz:'Asia/Jerusalem'},
 {name:'צפת',lat:32.964,lon:35.496,tz:'Asia/Jerusalem'},{name:'חיפה',lat:32.794,lon:34.989,tz:'Asia/Jerusalem'},{name:'באר שבע',lat:31.252,lon:34.791,tz:'Asia/Jerusalem'},
 {name:'תל אביב',lat:32.085,lon:34.782,tz:'Asia/Jerusalem'},{name:'ברוקלין',lat:40.678,lon:-73.944,tz:'America/New_York'},{name:'מיאמי',lat:25.762,lon:-80.192,tz:'America/New_York'},
 {name:'פריז',lat:48.857,lon:2.352,tz:'Europe/Paris'},{name:'מוסקבה',lat:55.756,lon:37.617,tz:'Europe/Moscow'},{name:'לוס אנג׳לס',lat:34.052,lon:-118.244,tz:'America/Los_Angeles'},
@@ -280,7 +292,7 @@ const ZMAN_CITIES = [
 {name:'קייב',lat:50.45,lon:30.523,tz:'Europe/Kyiv'},{name:'יוהנסבורג',lat:-26.204,lon:28.047,tz:'Africa/Johannesburg'},{name:'לונדון',lat:51.507,lon:-0.128,tz:'Europe/London'},
 {name:'מונטריאול',lat:45.502,lon:-73.567,tz:'America/Toronto'},{name:'אנטוורפן',lat:51.219,lon:4.402,tz:'Europe/Brussels'}
 ];
-const ZMAN_ROWS = [['עלות השחר','Alos16Point1Degrees'],['טלית ותפילין','Misheyakir11Point5Degrees'],['הנץ החמה','Sunrise'],['סוף זמן קריאת שמע (מג״א)','SofZmanShmaMGA72Minutes'],['סוף זמן קריאת שמע (גר״א)','SofZmanShmaGRA'],['סוף זמן תפילה (מג״א)','SofZmanTfilaMGA72Minutes'],['סוף זמן תפילה (גר״א)','SofZmanTfilaGRA'],['חצות היום','Chatzos'],['מנחה גדולה','MinchaGedola'],['מנחה קטנה','MinchaKetana'],['פלג המנחה','PlagHamincha'],['הדלקת נרות','CandleLighting'],['שקיעת החמה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];
+const ZMAN_ROWS = [['עלות השחר','Alos16Point1Degrees'],['טלית ותפילין','Misheyakir11Point5Degrees'],['הנץ החמה','Sunrise'],['סוף זמן קריאת שמע (מג״א)','SofZmanShmaMGA72Minutes'],['סוף זמן קריאת שמע (גר״א)','SofZmanShmaGRA'],['סוף זמן תפילה (מג״א)','SofZmanTfilaMGA72Minutes'],['סוף זמן תפילה (גר״א)','SofZmanTfilaGRA'],['חצות היום','Chatzos'],['מנחה גדולה','MinchaGedola'],['מנחה קטנה','MinchaKetana'],['פלג המנחה','PlagHamincha'],['שקיעת החמה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];
 function renderHomepageWidgets(data){
  const global=$('#globalAds'),ear=$('#earAd'),mazal=$('#mazalTicker');
  if(global)global.innerHTML=(data.banners?.global||[]).map(x=>adHTML(x,'global-ad')).join('');
@@ -342,6 +354,7 @@ async function renderDiary(){
 }
 
 function route() {
+  if(location.hash && location.hash!=='#/' && location.hash!=='') {const ticker=$('#mazalTicker');if(ticker)ticker.hidden=true;}
   const direct=location.pathname.match(/^\/(?:article|news)\/(\d+)\/?$/);
   if(direct){history.replaceState(null,'',`/#/article/${direct[1]}`);return renderArticle(direct[1]);}
   const hash = location.hash || '#/';
