@@ -65,7 +65,16 @@ function toast(msg, icon) {
   t._h = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-function clipText(value='',limit=170){const text=String(value).replace(/\s+/g,' ').trim();if(text.length<=limit)return text;const cut=text.slice(0,limit+1);const sentence=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('! '),cut.lastIndexOf('? '),cut.lastIndexOf('׃ '));if(sentence>=limit*.55)return cut.slice(0,sentence+1).trimEnd()+'…';const boundary=cut.lastIndexOf(' ');return (boundary>0?cut.slice(0,boundary):cut.slice(0,limit)).trimEnd()+'…';}
+function clipText(value='',limit=170){
+  const text=String(value).replace(/\s+/g,' ').trim();
+  if(text.length<=limit)return text;
+  const punctuation=/[.!?׃](?=\s|$|[”״׳»)]|…)/g;
+  const matches=[...text.slice(0,Math.max(limit+500,limit*2)).matchAll(punctuation)];
+  const before=matches.filter((m)=>m.index<limit);
+  const chosen=before.filter((m)=>m.index>=limit*.55).pop()||matches.find((m)=>m.index>=limit);
+  if(!chosen)return text;
+  return text.slice(0,chosen.index+1).trimEnd()+(chosen.index+1<text.length?'…':'');
+}
 function newsTimestamp(item){
   const published=Date.parse(item.datePublished||'');if(Number.isFinite(published))return published;
   const label=String(item.dateText||'');
@@ -172,7 +181,7 @@ async function renderHome() {
     latestCache[1] = latest;
     const items = (latest.items || []).filter((item) => item && item.id != null).sort((a, b) => newsTimestamp(b) - newsTimestamp(a));
     if (!items.length) { app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
-    const hero = items[0];
+    const hero = latest.hero && latest.hero.id != null ? latest.hero : items[0];
     const storyItems = (latest.shluchimStory || []).slice(0, 8);
     const story = storyItems[0];
     const mazalItems = (mazal.items || []).slice(0, 6);
@@ -196,13 +205,16 @@ async function renderHome() {
     const diaryWidget = '<section class="sidebar-widget"><h3>יומן חב״ד</h3>' +
       (diarySections.length ? diarySections.map((item) => '<article class="sidebar-diary"><strong>' + esc(item.title) + '</strong><p>' + esc(clipText(item.text, 140)) + '</p></article>').join('') : '<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>') + '<a href="#/diary">לפתיחת היומן ←</a></section>';
     const feedIds = new Set((feed.items || []).filter((item) => item && item.id != null).map((item) => String(item.id)));
-    const heroFeed = (feed.items || []).filter((item) => String(item.id) !== String(hero.id) && (!story || String(item.id) !== String(story.id)));
-    let gridItems = items.slice(1).filter((item) => !feedIds.has(String(item.id)) && (!story || String(item.id) !== String(story.id)));
+    const excludedStoryText = /טומסק|קמינסקי|שלוחים\s*סטורי/i;
+    const excludedHeroIds = new Set([hero.id, latest.hero && latest.hero.id, feed.hero && feed.hero.id].filter((id) => id != null).map(String));
+    const isStoryDuplicate = (item) => story && (String(item.id) === String(story.id) || excludedStoryText.test([item.title,item.excerpt].join(' ')));
+    const heroFeed = (feed.items || []).filter((item) => !excludedHeroIds.has(String(item.id)) && !isStoryDuplicate(item));
+    let gridItems = items.filter((item) => !excludedHeroIds.has(String(item.id)) && !feedIds.has(String(item.id)) && !isStoryDuplicate(item));
     if (gridItems.length < 12) {
       try {
         const pageTwo = await api('/api/latest?page=2');
         const knownGrid = new Set([...items, ...(feed.items || [])].map((item) => String(item.id)));
-        gridItems = [...gridItems, ...(pageTwo.items || []).filter((item) => item && item.id != null && !knownGrid.has(String(item.id)) && (!story || String(item.id) !== String(story.id)))];
+        gridItems = [...gridItems, ...(pageTwo.items || []).filter((item) => item && item.id != null && !knownGrid.has(String(item.id)) && !isStoryDuplicate(item))];
       } catch { /* the first page remains usable if page two is unavailable */ }
     }
     app.innerHTML =
