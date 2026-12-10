@@ -121,9 +121,10 @@ export function parseFlashList(html) {
   while ((m = re.exec(top))) {
     const id = Number(m[1]), title = stripTags(m[2]).replace(/\s+/g,' ').trim();
     if (!id || title.length < 18 || title.length > 260 || seen.has(id)) continue;
-    const context = top.slice(Math.max(0,m.index-500), Math.min(top.length,re.lastIndex+500));
-    const date = context.match(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול/);
-    const city = context.match(/(?:^|>)([א-ת][א-ת״׳ -]{1,28})\s*[-–]\s*לפני/);
+    const before = stripTags(top.slice(Math.max(0,m.index-220),m.index)).replace(/\s+/g,' ');
+    const dates = [...before.matchAll(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול/g)];
+    const date = dates[dates.length-1];
+    const city = before.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–]\s*(?:לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול)\s*$/);
     seen.add(id);
     items.push({ id, title, excerpt:'', image:null, tag:'מבזק', dateText:date?date[0]:'', datePath:'', city:city?city[1].trim():'', url:ORIGIN + '/news/' + id });
     if(items.length>=40)break;
