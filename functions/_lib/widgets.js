@@ -32,11 +32,12 @@ function linkFrom(block) {
 }
 
 export function parseSidebar(html) {
-  const wanted = ['הכי נצפים','סרטונים אחרונים','היום לפני'];
+  const wanted = ['הכי נצפים','סרטונים אחרונים','היום בהיסטוריה','היום לפני'];
   const out = [];
   const seen = new Set();
-  for (const label of wanted) {
-    const index = html.lastIndexOf(label);
+  for (const sourceLabel of wanted) {
+    const label = sourceLabel === 'היום בהיסטוריה' ? 'היום לפני' : sourceLabel;
+    const index = html.lastIndexOf(sourceLabel);
     if (index < 0) continue;
     const tail = html.slice(index, Math.min(html.length, index + 18000));
     const nextHeading = tail.slice(label.length).search(/<h[12]\b/i);
@@ -109,10 +110,9 @@ export function parseUpcomingWeddings(html) {
     const couple = titleMatch ? 'חתונת ' + titleMatch[1].trim() : '';
     if (!date || !couple || !hall || couple.length < 10 || couple.length > 220) continue;
     const normalize = (value) => String(value).normalize('NFKC').replace(/[׳״'’]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-    const key = normalize(couple) + '|' + normalize(hall);
-    const previous = weddings.get(key);
-    if (!previous || (!previous.date && date) || text.length > previous.sourceLength) {
-      weddings.set(key, { id:key, title:couple, couple, date, hall, city:'', url:'', addUrl:null, sourceLength:text.length });
+    const city=cityFromText(text),key=normalize(couple),previous=weddings.get(key);
+    if(!previous||(!previous.hall&&hall)||(!previous.city&&city)||(!previous.date&&date)||text.length>previous.sourceLength){
+      weddings.set(key,{id:key,title:couple,couple,date:date||previous?.date||'',hall:hall||previous?.hall||'',city:city||previous?.city||'',url:linkFrom(candidate.block)||previous?.url||'',addUrl:null,sourceLength:text.length});
     }
   }
   return [...weddings.values()].map(({sourceLength, ...wedding}) => wedding).slice(0, 12);
@@ -163,14 +163,14 @@ function candidateBlocks(html, markers) {
 }
 
 export function parseMazlat(html) {
-  const candidates = candidateBlocks(html, ['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']);
+  const candidates = candidateBlocks(html, ['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.block.length-b.block.length);
   const items = [];
   const seen = new Set();
   for (const candidate of candidates) {
     if (/<(?:style|script|nav|header|footer)\b/i.test(candidate.block) || /@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text)) continue;
     const text = candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g, ' ').replace(/\s+/g, ' ').trim();
     if (text.length < 30 || text.length > 700) continue;
-    const normalized = text.replace(/^(?:לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)\s*/,'').slice(0, 180);
+    const normalized = text.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').slice(0,120);
     if (seen.has(normalized)) continue;
     seen.add(normalized);
     const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
