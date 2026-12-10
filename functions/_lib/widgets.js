@@ -57,7 +57,7 @@ export function parseBanners(html) {
     return items.length ? items : [bannerFromBlock(b, 'global')].filter(Boolean);
   }).slice(0, 4);
   const ear = matchingDivs(html, 'ear_banner').map((b) => bannerFromBlock(b, 'ear')).find(Boolean) || null;
-  const click = html.search(/ads\\/click\\/11862|ad[_-]?id=[\"']?11862/i);
+  const click = html.indexOf('/ads/click/11862') >= 0 ? html.indexOf('/ads/click/11862') : html.indexOf('11862');
   const whatsapp = click >= 0 ? bannerFromBlock(divBlockAt(html, click), 'whatsapp') : null;
   return { between, global, ear, whatsapp };
 }
