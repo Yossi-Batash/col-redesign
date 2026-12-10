@@ -7,14 +7,14 @@ export async function onRequestGet(context) {
     return await cachedEndpoint(context, async () => {
       const url = new URL(context.request.url);
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
-      const [{html},sitemap]=await Promise.all([fetchCol(page>1?'/?page='+page:'/'),fetchCol('/news-sitemap.xml').catch(()=>({html:''}))]);
+      const [{html},sitemap,home]=await Promise.all([fetchCol(page>1?'/?page='+page:'/'),fetchCol('/news-sitemap.xml').catch(()=>({html:''})),fetchCol('/main').catch(()=>({html:''}))]);
       const parsed=parseList(html),dates=new Map(parseNewsSitemap(sitemap.html||'').filter(x=>x.id&&x.dateText).map(x=>[String(x.id),x.dateText]));
       const items=parsed.items.map(item=>({...item,datePublished:item.datePublished||dates.get(String(item.id))||''}));
       const hero=parsed.hero?{...parsed.hero,datePublished:parsed.hero.datePublished||dates.get(String(parsed.hero.id))||''}:null;
       return jsonResponse({
         page, hero: hero || items[0] || null, items,
         count: parsed.items.length, cached: false,
-        sidebar: parseSidebar(html), shluchimStory: parseShluchimStory(html),
+        sidebar: parseSidebar(home.html || html), shluchimStory: parseShluchimStory(home.html || html),
         source: 'https://col.org.il',
       });
     }, 45);
