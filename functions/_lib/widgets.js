@@ -83,7 +83,7 @@ export function parseUpcomingWeddings(html) {
     const text = candidate.text.replace(/\s+/g,' ').trim();
     if (!/חתונת/.test(text) || !/(?:היום|בעוד\s+\d+\s+ימים)/.test(text)) return null;
     const date = (text.match(/([א-ת״׳]{1,12}\s+[א-ת״׳]{1,16})(?=\s+חתונה)/) || [])[1] || '';
-    const couple = (text.match(/חתונת[^.]{8,180}/) || [])[0] || text;
+    const couple = (text.match(/(חתונת[^.]{8,180}?)(?=\\s+(?:בית|אוהל|אולם|היכל)|$)/) || [])[1] || (text.match(/חתונת[^.]{8,180}/) || [])[0] || text;
     const hall = (text.match(/(?:בית זלטא|אוהל האירועים[^.]{0,55}|אולם אירועים[^.]{0,55}|בית רבקה[^.]{0,55}|הפרדס|אוהל כפר חבד[^.]{0,40})/) || [])[0] || '';
     const key = (date + '|' + couple).replace(/\s+/g,' ').slice(0,180);
     if (seen.has(key)) return null;
