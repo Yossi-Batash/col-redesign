@@ -21,10 +21,11 @@ async function freshCategoryItems(context, id, page) {
     }
   }
   const classified = await classifyArticles(context, all);
-  if (!classified.size) return { items: [], aiStatus: classified.aiStatus, classified: false };
+  if (!classified.size) return { items: all.slice(0, TARGET_RESULTS).map((item) => ({ ...item, category: null, kind: 'news' })), aiStatus: classified.aiStatus, classified: false };
   const matches = all.filter((item) => classified.get(item.id)?.category === Number(id))
     .map((item) => ({ ...item, category: Number(id), kind: classified.get(item.id).kind }));
-  return { items: matches.slice(0, TARGET_RESULTS), aiStatus: classified.aiStatus, classified: classified.aiStatus === 'ok' || classified.aiStatus === 'partial' };
+  const fallback = matches.length ? matches : (classified.aiStatus === 'error' || classified.aiStatus === 'unavailable' || classified.aiStatus === 'empty' ? all.slice(0, TARGET_RESULTS).map((item) => ({ ...item, category: null, kind: 'news' })) : []);
+  return { items: fallback.slice(0, TARGET_RESULTS), aiStatus: classified.aiStatus, classified: classified.aiStatus === 'ok' || classified.aiStatus === 'partial' };
 }
 
 export async function onRequestGet(context) {
