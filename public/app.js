@@ -134,6 +134,10 @@ function setActiveNav(href) {
   document.querySelectorAll('.main-nav a, .cat-strip a').forEach((a) => {
     a.classList.toggle('active', a.getAttribute('href') === href);
   });
+  document.querySelectorAll('[data-mobile-nav]').forEach((a) => {
+    const target=a.getAttribute('data-mobile-nav');
+    a.classList.toggle('active', (href==='#/'&&target==='/') || (href==='#/feed'&&target==='/feed'));
+  });
 }
 
 /* ---------- ticker ---------- */
