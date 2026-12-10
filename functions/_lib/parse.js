@@ -52,7 +52,7 @@ export function stripTags(s = '') {
 function parseCard(block, id) {
   const img = block.match(/<img[^>]*src="(https:\/\/media\.col\.org\.il[^"]+)"/);
   const categoryInfo = categoryFromMarkup(block);
-  const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:div|span|a)>/i);
+  const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   const titleM = block.match(/<h3[^>]*><a[^>]*title="([^"]+)"[^>]*href="\/news\/(\d+)"/);
   const excerptM = block.match(/<p class="articleText">([\s\S]*?)<a class="readmore"/);
   const dateM = block.match(/<a class="bottomtip" rel="date" href="\/date\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
@@ -63,7 +63,10 @@ function parseCard(block, id) {
     title: decodeEntities(titleM[1]),
     excerpt: excerptM ? stripTags(excerptM[1]).replace(/\|\s*(לכתבה|לקריאה|צפו|להאזנה|לצפייה|לסיפור המלא).*$/, '').trim() : '',
     image: img ? img[1] : null,
-    tag: tagM ? stripTags(tagM[1]) : (categoryInfo.category || ''),\n    category: categoryInfo.category,\n    categoryId: categoryInfo.categoryId,\n    kind: 'news',
+    tag: tagM ? stripTags(tagM[1]) : (categoryInfo.category || ''),
+    category: categoryInfo.category,
+    categoryId: categoryInfo.categoryId,
+    kind: 'news',
     dateText: dateM ? stripTags(dateM[2]) : timeM ? decodeEntities(timeM[1]) : '',
     datePath: dateM ? dateM[1] : '',
     url: `${ORIGIN}/news/${id || titleM[2]}`,
@@ -76,7 +79,7 @@ function parseHero(html) {
   const block = m[2];
   const img = block.match(/<img[^>]*src="(https:\/\/media\.col\.org\.il[^"]+)"/);
   const categoryInfo = categoryFromMarkup(block);
-  const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:div|span|a)>/i);
+  const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   const titleM = block.match(/<h2>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/);
   const excerptM = block.match(/<div class="short">\s*<span>([\s\S]*?)<\/span>/);
   if (!titleM) return null;
@@ -277,7 +280,8 @@ export function parseArticle(html, id) {
   }
 
   const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
-  const tagM = html.match(/<div class="(?:newsBranding|image_branding)"[^>]*>([\s\S]*?)<\/div>/);
+  const categoryInfo = categoryFromMarkup(meta.articleSection || html.match(/<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category)["'][^>]*content=["']([^"']+)["']/i)?.[1] || '');
+  const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   return {
     id: Number(id),
     title: meta.headline ? decodeEntities(meta.headline) : titleM ? stripTags(titleM[1]) : '',
