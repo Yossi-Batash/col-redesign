@@ -57,6 +57,16 @@ function hebrewDate(iso) {
   return val('weekday')+', '+hebrewNumber(val('day'))+' ב'+val('month')+' '+hebrewNumber(val('year'));
  } catch { return ''; }
 }
+function displayHebrewDate(value){
+ const raw=String(value||'').trim();
+ if(!raw)return '';
+ if(!/\d/.test(raw))return raw;
+ const parsed=new Date(raw);
+ if(!Number.isNaN(parsed.getTime()))return hebrewDate(parsed);
+ const parts=raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+ if(parts){const date=new Date(Number(parts[3]),Number(parts[2])-1,Number(parts[1]),12);return Number.isNaN(date.getTime())?'':hebrewDate(date);}
+ return '';
+}
 function hebrewToday(){return hebrewDate(new Date());}
 function relTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';const mins=Math.max(0,Math.round((Date.now()-d)/60000));if(mins<1)return 'עכשיו';if(mins===1)return 'לפני דקה';if(mins<60)return `לפני ${mins} דקות`;const h=Math.floor(mins/60);if(h===1)return 'לפני שעה';if(h<24)return `לפני ${h} שעות`;const days=Math.floor(h/24);if(days===1)return 'אתמול';if(days<7)return `לפני ${days} ימים`;return hebrewDate(iso);}
 function fmtDate(iso){return hebrewDate(iso);}
@@ -101,7 +111,7 @@ function newsTimestamp(item){
 function cardHTML(it, i = 0) {
   const img = it.image ? '<img src="'+esc(it.image)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="shimmer" style="width:100%;height:100%"></div>';
   const tag = it.tag ? '<span class="tag-chip">'+esc(it.tag)+'</span>' : '';
-  const when = it.datePublished ? relTime(it.datePublished) : (it.dateText || 'זמן הפרסום לא צוין');
+  const when = it.datePublished ? relTime(it.datePublished) : (displayHebrewDate(it.dateText) || 'זמן הפרסום לא צוין');
   return '<article class="news-card reveal"><div class="thumb">'+img+tag+'</div><div class="body"><h3><a href="/article/'+it.id+'">'+esc(clipText(it.title,125))+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(clipText(it.excerpt))+'</p>':'')+'<div class="meta"><span>'+IC.clock+' '+esc(when)+'</span><span class="dot"></span><span>col.org.il</span></div></div></article>';
 }
 
@@ -157,7 +167,7 @@ function feedCarouselMarkup(items) {
   return '<section class="home-feed" aria-label="פיד COL"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><div class="carousel-toolbar"><div class="carousel-controls"><button type="button" class="carousel-arrow" data-feed-prev aria-label="הכרטיסים הקודמים">›</button><button type="button" class="carousel-arrow" data-feed-next aria-label="הכרטיסים הבאים">‹</button></div><span class="feed-hint">אפשר להחליק כדי לראות עוד</span></div><div class="feed-carousel-viewport"><div class="feed-carousel-track" id="feedCarouselTrack">' +
     slides.map((item, index) => {
       const city = item.city ? '<span>⌖ ' + esc(item.city) + '</span>' : '';
-      const time = item.datePublished ? relTime(item.datePublished) : (/לפני|אתמול|עכשיו/.test(item.dateText || '') ? item.dateText : 'זמן הפרסום לא צוין');
+      const time = item.datePublished ? relTime(item.datePublished) : (/לפני|אתמול|עכשיו/.test(item.dateText || '') ? item.dateText : (displayHebrewDate(item.dateText) || 'זמן הפרסום לא צוין'));
       const image = item.image ? '<img src="' + esc(item.image) + '" alt="" loading="' + (index < 3 ? 'eager' : 'lazy') + '" referrerpolicy="no-referrer">' : '<div class="feed-image-fallback">COL</div>';
       return '<article class="feed-slide"><a class="feed-slide-image" href="/article/' + item.id + '">' + image + '</a><div class="feed-slide-progress"><i></i></div><div class="feed-slide-meta">' + city + '<time>' + esc(time) + '</time></div><h3><a href="/article/' + item.id + '">' + esc(clipText(item.title, 105)) + '</a></h3><p>' + esc(clipText(item.excerpt || '', 150)) + '</p></article>';
     }).join('') +
@@ -513,7 +523,7 @@ async function renderZmanim(){
  let city=ZMAN_CITIES[0],offset=0;
  const calculate=()=>{
   const result=$('#zmanimResult'),date=dateInZone(city.tz,offset);
-  $('#zmanimDate').textContent=new Intl.DateTimeFormat('he-IL-u-ca-hebrew',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:city.tz}).format(date)+' · '+city.name;
+  $('#zmanimDate').textContent=hebrewDate(date)+' · '+city.name;
   if(!window.KosherZmanim?.getZmanimJson){result.innerHTML='<div class="state">ספריית חישוב הזמנים לא נטענה. בדקו חיבור לאינטרנט ונסו לרענן.</div>';return;}
   try{
    const data=window.KosherZmanim.getZmanimJson({date,timeZoneId:city.tz,locationName:city.name,latitude:city.lat,longitude:city.lon,elevation:0,complexZmanim:true});
@@ -534,7 +544,7 @@ async function renderMazalTov(){
  try{
   const data=await api('/api/mazlat'),items=(data.items||[]).filter(x=>x.text&&x.text.length>24&&!x.text.includes('@media')&&!x.text.includes('ראשי רדיו')),cities=[...new Set(items.map(x=>x.city).filter(Boolean))].sort();
   app.innerHTML='<section class="page-head"><h1>מזל טוב <span class="count" id="mazalCount">'+items.length+' ברכות</span></h1><p>שמחות אנ״ש ועדכונים מהקהילות.</p></section><div class="widget-toolbar"><label>סינון לפי עיר<select id="mazalCity"><option value="">כל הערים</option>'+cities.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><div class="widget-tabs"><button class="active" data-type="all">הכל</button><button data-type="shidduch">בקשרי שידוכין</button><button data-type="born">נולדו</button></div></div><div class="mazal-grid" id="mazalGrid"></div><div class="load-more-wrap"><button class="btn" id="mazalMore" hidden>טען עוד</button></div><div class="state" id="mazalEmpty" hidden>לא נמצאו שמחות בסינון שבחרתם.</div><p class="source-note">המידע מוצג עם קישור למקור באתר COL.</p>';
-  let type='all',limit=20;const draw=()=>{const city=$('#mazalCity').value,visible=items.filter(x=>(type==='all'||x.type===type)&&(!city||x.city===city));$('#mazalGrid').innerHTML=visible.slice(0,limit).map(x=>'<article class="mazal-card">'+(x.image?'<img src="'+esc(x.image)+'" alt="" loading="lazy">':'')+'<div>'+(x.city?'<span class="mazal-city">'+esc(x.city)+'</span>':'')+'<p>'+mazalTextHTML(x)+'</p>'+('<small>תאריך: '+esc(x.dateText||'לא צוין במקור')+'</small>')+'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">למקור ב-COL ←</a></div></article>').join('');$('#mazalEmpty').hidden=visible.length>0;$('#mazalCount').textContent=visible.length+' ברכות';$('#mazalMore').hidden=visible.length<=limit;};
+  let type='all',limit=20;const draw=()=>{const city=$('#mazalCity').value,visible=items.filter(x=>(type==='all'||x.type===type)&&(!city||x.city===city));$('#mazalGrid').innerHTML=visible.slice(0,limit).map(x=>'<article class="mazal-card">'+(x.image?'<img src="'+esc(x.image)+'" alt="" loading="lazy">':'')+'<div>'+(x.city?'<span class="mazal-city">'+esc(x.city)+'</span>':'')+'<p>'+mazalTextHTML(x)+'</p>'+('<small>תאריך: '+esc(displayHebrewDate(x.dateText)||'לא צוין במקור')+'</small>')+'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">למקור ב-COL ←</a></div></article>').join('');$('#mazalEmpty').hidden=visible.length>0;$('#mazalCount').textContent=visible.length+' ברכות';$('#mazalMore').hidden=visible.length<=limit;};
   $('#mazalCity').addEventListener('change',()=>{limit=20;draw();});document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{type=b.dataset.type;limit=20;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));draw();}));$('#mazalMore').addEventListener('click',()=>{limit+=20;draw();});draw();
  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
