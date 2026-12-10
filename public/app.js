@@ -45,13 +45,14 @@ function hebrewNumber(value) {
   return out.length===1?out+'׳':out.slice(0,-1)+'״'+out.slice(-1);
 }
 function hebrewDate(iso) {
- const d=iso?new Date(iso):new Date(); if(isNaN(d))return '';
- const parts=new Intl.DateTimeFormat('he-IL-u-ca-hebrew-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).formatToParts(d);
- const get=(t)=>parts.find((p)=>p.type===t)?.value||'';
- return `${get('weekday')}, ${hebrewNumber(get('day'))} ב${get('month')} ${hebrewNumber(get('year'))}`;
+ const source=iso?new Date(iso):new Date(); if(Number.isNaN(source.getTime()))return '';
+ const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(source);
+ const get=(t)=>p.find((x)=>x.type===t)?.value||'';
+ const localNoon=new Date(\`\${get('year')}-\${get('month')}-\${get('day')}T12:00:00+02:00\`);
+ try {const parts=new Intl.DateTimeFormat('he-IL-u-ca-hebrew-nu-latn',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long',year:'numeric'}).formatToParts(localNoon);const val=(t)=>parts.find((x)=>x.type===t)?.value||'';return \`\${val('weekday')}, \${hebrewNumber(val('day'))} ב\${val('month')} \${hebrewNumber(val('year'))}\`;} catch {return new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(localNoon);}
 }
-function hebrewToday(){return hebrewDate(new Date().toISOString());}
-function relTime(iso){const d=new Date(iso);if(isNaN(d))return '';const mins=Math.max(0,Math.round((Date.now()-d)/60000));if(mins<1)return 'עכשיו';if(mins<60)return `לפני ${mins} דקות`;const h=Math.floor(mins/60);if(h<24)return `לפני ${h} שעות`;const days=Math.floor(h/24);if(days===1)return 'אתמול';if(days<7)return `לפני ${days} ימים`;return hebrewDate(iso);}
+function hebrewToday(){return hebrewDate(new Date());}
+function relTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';const mins=Math.max(0,Math.round((Date.now()-d)/60000));if(mins<1)return 'עכשיו';if(mins===1)return 'לפני דקה';if(mins<60)return \`לפני \${mins} דקות\`;const h=Math.floor(mins/60);if(h===1)return 'לפני שעה';if(h<24)return \`לפני \${h} שעות\`;const days=Math.floor(h/24);if(days===1)return 'אתמול';if(days<7)return \`לפני \${days} ימים\`;return hebrewDate(iso);}
 function fmtDate(iso){return hebrewDate(iso);}
 /* ---------- shared bits ---------- */
 function toast(msg, icon) {
@@ -116,15 +117,10 @@ function setActiveNav(href) {
 /* ---------- ticker ---------- */
 async function loadTicker() {
   try {
-    if (!sitemapCache) sitemapCache = await api('/api/sitemap');
-    const items = sitemapCache.items.slice(0, 14);
-    if (!items.length) { $('#ticker').style.display = 'none'; return; }
-    const half = items.map((it) => {
-      const when = relTime(it.dateText);
-      return `<a href="#/article/${it.id}">${esc(it.title)}${when ? ` <span>• ${when}</span>` : ''}</a>`;
-    }).join('');
-    tickerTrack.innerHTML = half + half; // duplicated for a seamless loop
-  } catch { $('#ticker').style.display = 'none'; }
+    const data=await api('/api/feed'),items=(data.items||[]).slice(0,24);
+    if(!items.length){$('#ticker').style.display='none';return;}
+    tickerTrack.innerHTML=items.map(it=>\`<a href="#/article/\${it.id}">\${esc(it.title)}</a>\`).join('');
+  } catch { $('#ticker').style.display='none'; }
 }
 
 /* ---------- home ---------- */
@@ -133,7 +129,6 @@ async function renderHome() {
   try {
     const data=latestCache[1]||(latestCache[1]=await api('/api/latest?page=1'));
     const items=(data.items||[]).filter((it)=>it&&it.id!=null);
-    renderHomepageWidgets(data);
     if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
     const categories=CATEGORIES.map((c)=>`<a class="category-pill" href="#/category/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
     const slides=items.slice(0,9);
@@ -146,8 +141,8 @@ async function renderHome() {
       </section>
       <section class="home-categories"><div class="section-head"><h2>מדורים</h2></div><div class="category-pills">${categories}</div></section>
       <div class="section-head"><h2>החדשות האחרונות</h2><a class="more" href="#/feed">לכל הפיד ←</a></div>
-      <div class="grid" id="homeGrid">${items.map((it,i)=>cardHTML(it,i)+(i===2?adHTML(data.banners?.between,'between-ad'):'')).join('')}</div>
-      <div class="load-more-wrap"><button class="btn" id="loadMore">טענו עוד חדשות ↓</button></div>
+      <div class="grid" id="homeGrid">${items.map((it,i)=>cardHTML(it,i)).join('')}</div>
+      <div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div>
     `;
     const viewport=$('#carouselViewport'),track=$('#carouselTrack'),dots=[...document.querySelectorAll('[data-dot]')];let active=0,paused=false,timer=null;
     const visible=()=>window.matchMedia('(max-width:560px)').matches?1:(window.matchMedia('(max-width:900px)').matches?2:3);
@@ -157,7 +152,7 @@ async function renderHome() {
     const stop=()=>{paused=true;clearInterval(timer);};const start=()=>{paused=false;clearInterval(timer);timer=setInterval(()=>{if(!paused)move(1);},9000);};
     viewport.addEventListener('mouseenter',stop);viewport.addEventListener('mouseleave',start);viewport.addEventListener('focusin',stop);viewport.addEventListener('focusout',start);viewport.addEventListener('touchstart',stop,{passive:true});viewport.addEventListener('touchend',start,{passive:true});window.addEventListener('resize',sync,{passive:true});sync();start();
     const known=new Set(items.map((it)=>String(it.id)));let page=1;
-    $('#loadMore').addEventListener('click',async(e)=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const nextPage=page+1;const next=latestCache[nextPage]||(latestCache[nextPage]=await api(`/api/latest?page=${nextPage}`));page=nextPage;const unique=(next.items||[]).filter((it)=>it&&it.id!=null&&!known.has(String(it.id)));unique.forEach((it)=>known.add(String(it.id)));if(unique.length){$('#homeGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));observeReveals();}if(!unique.length||!next.items?.length)btn.remove();}catch(err){toast('לא הצלחנו לטעון עוד: '+err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טענו עוד חדשות ↓';}});
+    $('#loadMore').addEventListener('click',async(e)=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const nextPage=page+1;const next=latestCache[nextPage]||(latestCache[nextPage]=await api(`/api/latest?page=${nextPage}`));page=nextPage;const unique=(next.items||[]).filter((it)=>it&&it.id!=null&&!known.has(String(it.id)));unique.forEach((it)=>known.add(String(it.id)));if(unique.length){$('#homeGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));observeReveals();}if(!unique.length||!next.items?.length)btn.remove();}catch(err){toast('לא הצלחנו לטעון עוד: '+err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טען עוד';}});
     observeReveals();
   }catch(err){app.innerHTML=errorHTML(err.message);}
 }
@@ -169,8 +164,8 @@ async function renderFeed() {
   try {
     const data = await api('/api/feed');
     app.innerHTML = `
-      <div class="page-head"><h1>הפיד של COL <span class="count">${data.count} פריטים</span></h1>
-      <p>כל העדכונים האחרונים, בזמן אמת.</p></div>
+      <div class="page-head"><h1>מבזקים <span class="count">${data.count} פריטים</span></h1>
+      <p>עדכונים קצרים משורת המבזקים.</p></div>
       <div class="grid">${data.items.map(cardHTML).join('')}</div>`;
     observeReveals();
   } catch (err) { app.innerHTML = errorHTML(err.message); }
@@ -264,17 +259,13 @@ async function renderArticle(id) {
 /* ---------- search ---------- */
 async function renderSearch(q) {
   setActiveNav('');
-  app.innerHTML = `<div class="page-head"><h1>תוצאות חיפוש: “${esc(q)}”</h1><p>מחפש בחדשות האחרונות…</p></div>` + skeletonHTML(4);
+  app.innerHTML = \`<div class="page-head"><h1>תוצאות חיפוש: “\${esc(q)}”</h1><p>מחפש בכל ארכיון החדשות…</p></div>\` + skeletonHTML(4);
   try {
-    const data = latestCache[1] || (latestCache[1] = await api('/api/latest?page=1'));
-    const data2 = await api('/api/latest?page=2').catch(() => ({ items: [] }));
-    const all = [...data.items, ...data2.items];
-    const query=q.toLocaleLowerCase('he'); const titleHits=all.filter((i)=>(i.title||'').toLocaleLowerCase('he').includes(query)); const bodyHits=all.filter((i)=>!(i.title||'').toLocaleLowerCase('he').includes(query)&&((i.excerpt||'').toLocaleLowerCase('he').includes(query))); const hits=[...titleHits,...bodyHits];
-    app.innerHTML = `
-      <div class="page-head"><h1>תוצאות חיפוש: “${esc(q)}” <span class="count">${hits.length} נמצאו</span></h1>
-      <p>חיפוש ב־${all.length} הכתבות האחרונות.</p></div>
-      ${hits.length ? `<div class="grid">${hits.map(cardHTML).join('')}</div>` : '<div class="state"><span class="big">' + IC.search + '</span><p>לא נמצאו כתבות עם המילים האלו בחדשות האחרונות.</p></div>'}`;
-    observeReveals();
+    let page=1;const seen=new Set();
+    const data=await api(\`/api/search/news?q=\${encodeURIComponent(q)}&page=1\`),items=data.items||[];
+    app.innerHTML=\`<div class="page-head"><h1>תוצאות חיפוש: “\${esc(q)}” <span class="count">\${data.total||items.length} נמצאו</span></h1><p>תוצאות מכל ארכיון COL, לפי תאריך.</p></div><div class="grid" id="searchGrid">\${items.map(cardHTML).join('')}</div>\${data.hasMore?'<div class="load-more-wrap"><button class="btn" id="searchMore">טען עוד</button></div>':''}\`;
+    items.forEach(x=>seen.add(String(x.id)));observeReveals();
+    const more=$('#searchMore');if(more)more.addEventListener('click',async(e)=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const next=await api(\`/api/search/news?q=\${encodeURIComponent(q)}&page=\${page+1}\`);page+=1;const unique=(next.items||[]).filter(x=>!seen.has(String(x.id)));unique.forEach(x=>seen.add(String(x.id)));if(unique.length)$('#searchGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));observeReveals();if(!next.hasMore||!unique.length)btn.remove();}catch(err){toast(err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טען עוד';}});
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
 
@@ -353,6 +344,8 @@ async function renderDiary(){
 }
 
 function route() {
+  const direct=location.pathname.match(/^\/(?:article|news)\/(\d+)\/?$/);
+  if(direct){history.replaceState(null,'',`/#/article/${direct[1]}`);return renderArticle(direct[1]);}
   const hash = location.hash || '#/';
   const [, path, param] = hash.match(/^#\/([^/]*)\/?(.*)$/) || [];
   document.getElementById('progress').style.width = '0%';
