@@ -49,7 +49,7 @@ export async function onRequestGet(context) {
       // Untagged or unknown-tag articles are deliberately not assigned to a category.
       const homepageItems = await freshHomepageItems(page);
       const items = homepageItems
-        .filter(item => categoryIdFromSourceLabel(item.tag) === Number(id))
+        .filter(item => Number(item.categoryId) === Number(id) || categoryIdFromSourceLabel(item.category || item.tag) === Number(id))
         .slice(0, TARGET_RESULTS);
 
       return jsonResponse({
