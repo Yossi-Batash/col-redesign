@@ -140,7 +140,7 @@ export function parseMazlat(html) {
     if (seen.has(normalized)) continue;
     seen.add(normalized);
     const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
-    const dateMatch = text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳]{2,10}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳]+\s+){1,3}תשפ[״׳]?[א-ת״׳]+)/);
+    const dateMatch = text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
     const idMatch = candidate.block.match(/(?:data-id|id)="(\d+)"/);
     items.push({
       id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
