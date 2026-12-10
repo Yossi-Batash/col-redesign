@@ -154,7 +154,7 @@ export function parseEvents(html) {
     const date=dateLine.split('·')[0].trim();
     const hall=hallLine.split('·')[0].trim();
     const city=hallLine.split('·')[1]?.trim()||'';
-    return {id:i,title:text,date,hall,couple,city,url:linkFrom(x.block)||ORIGIN+'/events',addUrl:ORIGIN+'/redEmail/index_wedding'};
+    return {id:i,title:text,date,hall,couple,city,url:linkFrom(x.block)||ORIGIN+'/events',addUrl:null};
   }).filter((x)=>x&&x.title.length>5).slice(0,20);
   return { title:'יומן חב״ד', day:h1?stripTags(h1[1]):'', dateRibbon, sections, weddings };
 }
