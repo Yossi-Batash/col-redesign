@@ -492,7 +492,6 @@ function route() {
   if (directCategory) return renderCategory(directCategory[1]);
   if (/^\/feed\/?$/.test(location.pathname)) return renderFeed();
   const directStory=location.pathname.match(/^\/story\/(\d+)\/?$/);if(directStory)return renderShluchimStory(directStory[1]);
-  const directStory=location.pathname.match(/^\/story\/(\d+)\/?$/);if(directStory)return renderShluchimStory(directStory[1]);
   const direct=location.pathname.match(/^\/(?:article|news)\/(\d+)\/?$/);
   const isHome=!direct&&(!location.hash||location.hash==='#/');
   if(direct){return renderArticle(direct[1]);}
