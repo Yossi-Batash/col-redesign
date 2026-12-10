@@ -9,7 +9,8 @@ export async function onRequestGet(context) {
       const url = new URL(context.request.url);
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
       const { html } = await fetchCol(page > 1 ? `/?page=${page}` : '/');
-      const parsed = parseList(html);\n      const items = await enrichSourceCategories(parsed.items);
+      const parsed = parseList(html);
+      const items = await enrichSourceCategories(parsed.items);
       // Keep COL's own order and labels. No inferred category or model ranking.
       return jsonResponse({
         page, hero: items[0] || null, items,
