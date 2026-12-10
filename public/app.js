@@ -40,7 +40,7 @@ async function api(path) {
 function hebrewNumber(value) {
   let n=Number(value); if(!Number.isFinite(n)||n<=0)return '';
   const values=[[400,'ת'],[300,'ש'],[200,'ר'],[100,'ק'],[90,'צ'],[80,'פ'],[70,'ע'],[60,'ס'],[50,'נ'],[40,'מ'],[30,'ל'],[20,'כ'],[10,'י'],[9,'ט'],[8,'ח'],[7,'ז'],[6,'ו'],[5,'ה'],[4,'ד'],[3,'ג'],[2,'ב'],[1,'א']];
-  let out=''; while(n>=1000){out+='ה׳';n-=1000;} if(n===15){out+='טו';n=0;}else if(n===16){out+='טז';n=0;}
+  let out=''; if(n>=1000){out+='ה׳';n%=1000;} if(n===15){out+='טו';n=0;}else if(n===16){out+='טז';n=0;}
   for(const [v,ch] of values)while(n>=v){out+=ch;n-=v;}
   return out.length===1?out+'׳':out.slice(0,-1)+'״'+out.slice(-1);
 }
