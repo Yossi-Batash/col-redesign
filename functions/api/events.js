@@ -15,7 +15,7 @@ export async function onRequestGet(context) {
       const upcoming = parseUpcomingWeddings(homePage.html);
       const seen = new Set();
       parsed.weddings = [...upcoming, ...(parsed.weddings || [])].filter((w) => {
-        const key = (w.date || '') + '|' + (w.couple || w.title || '');
+        const key = String(w.couple || w.title || '').replace(/\\s+/g, ' ').replace(/[׳״']/g, '').trim();
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
