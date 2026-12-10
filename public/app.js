@@ -325,7 +325,8 @@ async function renderArticle(id) {
         <div class="article-meta">${a.author?`<span>מאת: ${esc(a.author)}</span>`:'' }${a.datePublished ? `<span>${IC.clock} ${hebrewDate(a.datePublished)}</span>` : ''}</div>
       </header>
       ${a.excerpt ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
-      ${a.video ? (/\.(?:mp4|webm)(?:\?|$)/i.test(a.video) ? `<video class="article-video" controls preload="metadata" src="${esc(a.video)}"></video>` : `<div class="video-wrap"><iframe src="${esc(a.video)}" title="וידאו" allowfullscreen loading="lazy"></iframe></div>`) : ''}
+      ${a.video ? (/\.(?:mp4|webm)(?:\?|$)/i.test(a.video) ? '<video class="article-video" controls preload="metadata" src="'+esc(a.video)+'">'+(a.media?.find(m=>m.type==='subtitle')?'<track kind="subtitles" srclang="he" label="עברית" src="'+esc(a.media.find(m=>m.type==='subtitle').url)+'" default>':'')+'</video>' : '<div class="video-wrap"><iframe src="'+esc(a.video)+'" title="וידאו" allowfullscreen loading="lazy"></iframe></div>') : ''}
+      ${a.media?.filter(m=>(m.type==='video'&&m.url!==a.video)||(m.type==='audio'&&m.url!==a.audio)).map(m=>m.type==='video'?'<video class="article-video" controls preload="metadata" src="'+esc(m.url)+'"></video>':'<audio class="article-audio" controls preload="none" src="'+esc(m.url)+'"></audio>').join('') || ''}
       ${a.audioEmbed ? `<div class="audio-embed"><iframe src="${esc(a.audioEmbed)}" title="נגן שמע" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>` : ''}
       ${a.audio ? `<audio class="article-audio" controls preload="none" src="${esc(a.audio)}"></audio>` : ''}
       ${a.gallery?.length ? '<div class="article-gallery">'+a.gallery.map(src=>'<img src="'+esc(src)+'" alt="" loading="lazy">').join('')+'</div>' : ''}
