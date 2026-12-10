@@ -308,7 +308,7 @@ async function renderArticle(id) {
       </header>
       ${a.excerpt ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
       ${a.video ? (/\.(?:mp4|webm)(?:\?|$)/i.test(a.video) ? `<video class="article-video" controls preload="metadata" src="${esc(a.video)}"></video>` : `<div class="video-wrap"><iframe src="${esc(a.video)}" title="וידאו" allowfullscreen loading="lazy"></iframe></div>`) : ''}
-      ${a.audioEmbed ? `<div class="audio-embed"><iframe src="${esc(a.audioEmbed)}" title="האזנה ב־Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>` : ''}
+      ${a.audioEmbed ? `<div class="audio-embed"><iframe src="${esc(a.audioEmbed)}" title="נגן שמע" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>` : ''}
       ${a.audio ? `<audio class="article-audio" controls preload="none" src="${esc(a.audio)}"></audio>` : ''}
       <div class="article-body">${a.bodyHtml || ''}</div>
       <div class="article-actions">
@@ -360,7 +360,7 @@ async function renderPodcast() {
     app.innerHTML = '<section class="page-head"><h1>פודקאסט COL</h1><p>' + items.length + ' פרקים מתוך הפיד המקורי.</p></section><div class="podcast-list">' + items.map((item) => {
       const videoPlayer = item.video ? (/\.(?:mp4|webm)(?:\?|$)/i.test(item.video) ? '<video class="article-video" controls preload="metadata" src="' + esc(item.video) + '"></video>' : '<div class="video-wrap"><iframe src="' + esc(item.video) + '" title="' + esc(item.title) + '" allowfullscreen loading="lazy"></iframe></div>') : '';
       const spotifyPlayer = item.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(item.audioEmbed) + '" title="האזנה ב־Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>' : '';
-      const audioPlayer = item.audio ? '<audio controls preload="none" src="' + esc(item.audio) + '"></audio>' : '';
+      const audioPlayer = item.audio ? '<audio controls preload="metadata" src="' + esc(item.audio) + '"></audio>' : '';
       const player = videoPlayer + spotifyPlayer + audioPlayer || '<a class="podcast-source-link" href="/article/' + item.id + '">לפתיחת הפרק באתר COL ←</a>';
       return '<article class="podcast-card">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<div><span class="tag-chip">' + esc(item.series) + '</span><h2>' + esc(item.title) + '</h2>' + (item.excerpt ? '<p>' + esc(clipText(item.excerpt, 220)) + '</p>' : '') + player + '<a href="' + '/article/' + item.id + '">לפרק המלא באתר ←</a></div></article>';
     }).join('') + '</div>';
@@ -368,7 +368,6 @@ async function renderPodcast() {
       const removeBroken = () => { if (!Number.isFinite(audio.duration) || audio.duration <= 0) audio.remove(); };
       audio.addEventListener('error', () => audio.remove(), { once: true });
       audio.addEventListener('loadedmetadata', removeBroken, { once: true });
-      audio.addEventListener('durationchange', removeBroken, { once: true });
     });
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
