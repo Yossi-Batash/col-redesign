@@ -374,7 +374,7 @@ html,body { max-width:100%; overflow-x:clip; }
 .col-ad { display:block; overflow:hidden; border-radius:12px; text-align:center; }
 .col-ad img { display:block; max-width:100%; height:auto; margin:0 auto; }
 .global-ad img { max-height:150px; object-fit:contain; }
-.between-ad { grid-column:1/-1; width:100%; }
+.between-ad { grid-column:1/-1; width:100%; max-width:700px; }
 .between-ad img { width:100%; max-height:200px; object-fit:contain; }
 .ear-ad { position:fixed; top:180px; inset-inline-start:12px; width:160px; height:600px; z-index:20; }
 .ear-ad img { width:160px; height:600px; object-fit:contain; }
