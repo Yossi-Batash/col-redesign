@@ -216,7 +216,7 @@ async function renderHome() {
         const media = (article.video ? '<div class="video-wrap"><iframe src="' + esc(article.video) + '" title="' + esc(article.title) + '" allowfullscreen loading="lazy"></iframe></div>' : '') +
           (article.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(article.audioEmbed) + '" title="האזנה ב־Spotify" loading="lazy"></iframe></div>' : '') +
           (article.audio ? '<audio controls preload="none" src="' + esc(article.audio) + '"></audio>' : '');
-        if (player) player.innerHTML = media || '<p class="source-note">לא נמצא נגן מוטמע בפרק המקור.</p>';
+        if (player) { if (media) player.innerHTML = media; else player.remove(); }
       } catch (err) { if (player) player.textContent = err.message; }
     }
     const known = new Set([...items, ...(feed.items || [])].map((item) => String(item.id)));
@@ -365,12 +365,10 @@ async function renderPodcast() {
       return '<article class="podcast-card">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<div><span class="tag-chip">' + esc(item.series) + '</span><h2>' + esc(item.title) + '</h2>' + (item.excerpt ? '<p>' + esc(clipText(item.excerpt, 220)) + '</p>' : '') + player + '<a href="' + '/article/' + item.id + '">לפרק המלא באתר ←</a></div></article>';
     }).join('') + '</div>';
     document.querySelectorAll('.podcast-card audio').forEach((audio) => {
-      const card = audio.closest('.podcast-card');
       const removeBroken = () => { if (!Number.isFinite(audio.duration) || audio.duration <= 0) audio.remove(); };
       audio.addEventListener('error', () => audio.remove(), { once: true });
       audio.addEventListener('loadedmetadata', removeBroken, { once: true });
       audio.addEventListener('durationchange', removeBroken, { once: true });
-      if (card) card.querySelector('.podcast-source-link')?.remove();
     });
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
