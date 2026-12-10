@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseEvents, parseHomepageDiary } from '../_lib/widgets.js';
+import { parseEvents, parseUpcomingWeddings, parseHomepageDiary } from '../_lib/widgets.js';
 
 export async function onRequestGet(context) {
   try {
@@ -12,16 +12,19 @@ export async function onRequestGet(context) {
         if (existing) existing.text = [existing.text, section.text].filter(Boolean).join('\n\n');
         else parsed.sections.push(section);
       }
+      const upcoming = parseUpcomingWeddings(homePage.html);
       const weddingKey = (w) => {
         const normalize = (value) => String(value || '').normalize('NFKC').replace(/[׳״'’]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
         return normalize(w.couple || w.title) + '|' + normalize(w.hall);
       };
       const weddings = new Map();
-      for (const wedding of parsed.weddings || []) {
+      for (const wedding of [...upcoming, ...(parsed.weddings || [])]) {
         const key = weddingKey(wedding);
         if (!key || key === '|') continue;
         const previous = weddings.get(key);
-        if (!previous || (!previous.date && wedding.date) || (previous.title.length < wedding.title.length)) weddings.set(key, { ...previous, ...wedding, date: wedding.date || previous?.date || '', hall: wedding.hall || previous?.hall || '' });
+        if (!previous || (!previous.date && wedding.date) || (previous.title.length < wedding.title.length)) {
+          weddings.set(key, { ...previous, ...wedding, date: wedding.date || previous?.date || '', hall: wedding.hall || previous?.hall || '' });
+        }
       }
       parsed.weddings = [...weddings.values()];
       return jsonResponse({ ...parsed, cached: false, source: 'https://col.org.il/events' });
