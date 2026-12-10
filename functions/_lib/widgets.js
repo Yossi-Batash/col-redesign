@@ -188,7 +188,9 @@ export function parseMazlat(html) {
 
 function plainSection(html) {
   const clean=html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<!--[\s\S]*?-->/g,'');
-  const blocks=[...clean.matchAll(/<(?:p|li|blockquote)\b[^>]*>([\s\S]*?)<\/(?:p|li|blockquote)>/gi)].map(m=>stripTags(m[1])).filter(x=>x.length>12);
+  const rawBlocks=[...clean.matchAll(/<(?:p|li|blockquote)\b[^>]*>([\s\S]*?)<\/(?:p|li|blockquote)>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>x.length>12);
+  const seenBlocks=new Set();
+  const blocks=rawBlocks.filter((value)=>{const key=value.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim();if(seenBlocks.has(key))return false;seenBlocks.add(key);return true;});
   let text=(blocks.length?blocks.join('\n\n'):stripTags(clean.replace(/<br\s*\/?>/gi,'\n'))).trim();
   if(text.length>12000){const cut=text.slice(0,12000);const end=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('! '),cut.lastIndexOf('? '),cut.lastIndexOf('׃'));text=end>9000?cut.slice(0,end+1):cut;}
   return text;
@@ -196,8 +198,15 @@ function plainSection(html) {
 
 function memorialParagraphs(html) {
   const clean=html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'');
-  const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1])).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
-  return [...new Set(names)].map(x=>x.trim()).join('\n\n') || plainSection(clean);
+  const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
+  const byName=new Map();
+  for(const name of names){
+    const canonical=name.replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,'').trim();
+    const key=canonical.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ');
+    const previous=byName.get(key);
+    if(!previous||name.length>previous.length)byName.set(key,name);
+  }
+  return [...byName.values()].join('\n\n') || plainSection(clean);
 }
 
 export function parseEvents(html) {
