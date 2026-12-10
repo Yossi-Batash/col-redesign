@@ -33,7 +33,7 @@ function bannerFromBlock(block, type) {
   const image = imageFrom(block);
   if (!image) return null;
   const href = linkFrom(block);
-  const idMatch = (href + ' ' + block).match(/(?:ads\/click\/|ad(?:s)?[\/_-]?id[=/"': ]+)(\d+)/i);
+  const idMatch = (href + ' ' + block).match(/ads\/click\/(\d+)/i) || (href + ' ' + block).match(/ad(?:s)?[_-]?id[=: ]+(\d+)/i);
   return { type, image, href: idMatch ? '/api/ads/click/' + idMatch[1] : href || image, adId: idMatch ? Number(idMatch[1]) : null };
 }
 
@@ -98,7 +98,7 @@ export function parseMazlat(html) {
     seen.add(normalized);
     const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
     const dateMatch = text.match(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:[א-ת״׳]+\s+){1,3}תשפ[״׳]?[א-ת״׳]+/);
-    const idMatch = candidate.block.match(/(?:data-id|id)="(\d+)"/);
+  const idMatch = (href + ' ' + block).match(/ads\/click\/(\d+)/i) || (href + ' ' + block).match(/ad(?:s)?[_-]?id[=: ]+(\d+)/i);
     items.push({
       id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
       text, type, city: cityFromText(text), dateText: dateMatch ? dateMatch[0] : '',
