@@ -303,7 +303,9 @@ export function parseArticle(html, id) {
   const videoM = allMediaHtml.match(/<(?:iframe|video)\b[^>]*(?:src|data-src)=["'](https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/(?:embed\/|watch\?v=)[^"']+)["']/i)
     || mediaSection.match(/<(?:iframe|video)[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
     || allMediaHtml.match(/<source[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+\.(?:mp4|webm)(?:\?[^"']*)?)["']/i);
-  const directAudioM = allMediaHtml.match(/<(?:audio|source)\b[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i);
+  const directAudioM = allMediaHtml.match(/<audio\b[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
+    || allMediaHtml.match(/<audio\b[^>]*>[\s\S]{0,1800}?<source\b[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
+    || allMediaHtml.match(/<source\b[^>]*type=["']audio\/[^"']+["'][^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i);
   const audioLinkM = mediaSection.match(/<a\b[^>]*href=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i);
   const audioM = directAudioM || audioLinkM || html.match(/<meta\b[^>]*(?:property|name)=["']og:audio(?::url)?["'][^>]*content=["'](https?:\/\/[^"']+)["']/i);
   const spotifyStart = html.indexOf('מעדיפים להאזין') >= 0 ? html.indexOf('מעדיפים להאזין') : html.indexOf('להאזנה');
