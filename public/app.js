@@ -9,7 +9,7 @@ const footerCats = $('#footerCats');
 const tickerTrack = $('#tickerTrack');
 
 const esc = (s = '') =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  s.replace(/קריית מלאכי/g, 'קרית מלאכי').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
 
 /* ---------- inline SVG icons (currentColor, no emoji in the UI) ---------- */
 const IC = {
