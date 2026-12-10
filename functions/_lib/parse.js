@@ -210,7 +210,7 @@ export function parseArticle(html, id) {
     image: meta.image && meta.image[0] ? meta.image[0] : imgM ? imgM[1] : null,
     caption: capM ? stripTags(capM[1]) : '',
     tag: tagM ? stripTags(tagM[1]) : '',
-    author: meta.author && meta.author.name ? meta.author.name : 'מערכת COL',
+    author: meta.author && meta.author.name ? meta.author.name : '',
     datePublished: meta.datePublished || '',
     dateModified: meta.dateModified || '',
     bodyHtml: bodyParts.join('\n'),
