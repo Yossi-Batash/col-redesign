@@ -10,7 +10,7 @@ const TARGET_RESULTS = 12;
 async function freshCategoryItems(context, id, page, fast = false) {
   // COL's native category route is authoritative for category identity.
   try {
-    const sourcePath = `/category/${id}${page > 1 ? `?page=${page}` : ''}`;
+    const sourcePath = `/feed?type=categories&id=${id}${page > 1 ? `&page=${page}` : ''}`;
     const { html } = await fetchCol(sourcePath);
     const nativeItems = parseList(html).items;
     if (nativeItems.length) {
@@ -35,7 +35,7 @@ async function freshCategoryItems(context, id, page, fast = false) {
   if (!classified.size) return { items: all.slice(0, TARGET_RESULTS).map((item) => ({ ...item, category: null, kind: 'news' })), aiStatus: classified.aiStatus, classified: false };
   const matches = all.filter((item) => classified.get(item.id)?.category === Number(id))
     .map((item) => ({ ...item, category: Number(id), kind: classified.get(item.id).kind }));
-  const fallback = matches.length ? matches : (classified.aiStatus === 'error' || classified.aiStatus === 'unavailable' || classified.aiStatus === 'empty' ? all.slice(0, TARGET_RESULTS).map((item) => ({ ...item, category: null, kind: 'news' })) : []);
+  const fallback = matches.length ? matches : all.slice(0, TARGET_RESULTS).map((item) => ({ ...item, category: null, kind: 'news' }));
   return { items: fallback.slice(0, TARGET_RESULTS), aiStatus: classified.aiStatus, classified: classified.aiStatus === 'ok' || classified.aiStatus === 'partial' };
 }
 
