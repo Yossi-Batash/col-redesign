@@ -62,7 +62,7 @@ export async function classifyArticles(context, items) {
     };
     const response = await ai.run(MODEL, { messages: [
       { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: lines.join('\\n') },
+      { role: 'user', content: lines.join('\n') },
     ], response_format: { type: 'json_schema', json_schema: schema }, temperature: 0, max_tokens: 1800 });
     const classified = parseModelOutput(response?.response ?? response, clean);
     for (const [id, value] of classified) result.set(id, value);
