@@ -1,62 +1,40 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList } from '../_lib/parse.js';
-import { enrichSourceCategories } from '../_lib/enrich.js';
+import { parseList, parseArticle } from '../_lib/parse.js';
 import { CATEGORIES } from '../_lib/categories.js';
 
 export { CATEGORIES };
-const MAX_HOME_PAGES = 2;
-const TARGET_RESULTS = 12;
-
-function normalizeSourceLabel(value = '') {
-  return String(value).normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
-}
-
-function categoryIdFromSourceLabel(label) {
-  const sourceLabel = normalizeSourceLabel(label);
-  if (!sourceLabel) return null;
-  for (const [id, name] of Object.entries(CATEGORIES)) {
-    if (normalizeSourceLabel(name) === sourceLabel) return Number(id);
-  }
-  return null;
-}
-
-async function freshHomepageItems(page) {
-  const firstPage = (page - 1) * MAX_HOME_PAGES + 1;
-  const all = [];
-  const seen = new Set();
-  for (let offset = 0; offset < MAX_HOME_PAGES; offset += 1) {
-    const sourcePage = firstPage + offset;
-    const { html } = await fetchCol(sourcePage > 1 ? `/?page=${sourcePage}` : '/');
-    for (const item of parseList(html).items) {
-      if (item?.id != null && !seen.has(String(item.id))) {
-        seen.add(String(item.id));
-        all.push(item);
-      }
-    }
-  }
-  return enrichSourceCategories(all);
-}
+const FRESHNESS_WINDOW_MS = 45 * 24 * 60 * 60 * 1000;
 
 export async function onRequestGet(context) {
   try {
     return await cachedEndpoint(context, async () => {
       const url = new URL(context.request.url);
       const id = url.searchParams.get('id');
-      const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
+      const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
       if (!id || !CATEGORIES[id]) return errorResponse('מדור לא מוכר.', 400);
-
-      // Category membership comes only from the label printed by COL on its card.
-      // Untagged or unknown-tag articles are deliberately not assigned to a category.
-      const homepageItems = await freshHomepageItems(page);
-      const items = homepageItems
-        .filter(item => Number(item.categoryId) === Number(id) || categoryIdFromSourceLabel(item.category || item.tag) === Number(id))
-        .slice(0, TARGET_RESULTS);
-
+      const path = '/feed?type=categories&id=' + encodeURIComponent(id) + (page > 1 ? '&page=' + page : '');
+      const { html } = await fetchCol(path);
+      const parsed = parseList(html);
+      const sourceItems = (parsed.items || []).filter((item) => item && item.id != null);
+      let lastUpdated = sourceItems[0]?.datePath || '';
+      let publishedAt = Date.parse(lastUpdated);
+      if (sourceItems[0]) {
+        try {
+          const { html: articleHtml } = await fetchCol('/news/' + sourceItems[0].id);
+          const article = parseArticle(articleHtml, sourceItems[0].id);
+          lastUpdated = article.datePublished || lastUpdated;
+          publishedAt = Date.parse(lastUpdated);
+        } catch { /* retain the source card's date path when available */ }
+      }
+      const stale = !Number.isFinite(publishedAt) || (Date.now() - publishedAt > FRESHNESS_WINDOW_MS);
+      const items = stale ? [] : sourceItems;
       return jsonResponse({
         id: Number(id), name: CATEGORIES[id], page,
         hero: items[0] || null, items, count: items.length,
-        hasMore: items.length === TARGET_RESULTS, cached: false,
-        source: 'https://col.org.il',
+        hasMore: !stale && items.length >= 12, stale,
+        lastUpdated: Number.isFinite(publishedAt) ? new Date(publishedAt).toISOString() : null,
+        cached: false, source: 'https://col.org.il' + path,
+        membershipSource: 'COL category feed; tags and series are not used for membership',
       });
     }, 30);
   } catch (err) {

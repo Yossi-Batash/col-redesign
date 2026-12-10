@@ -80,7 +80,7 @@ function newsTimestamp(item){
 function cardHTML(it, i = 0) {
   const img = it.image ? '<img src="'+esc(it.image)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="shimmer" style="width:100%;height:100%"></div>';
   const tag = it.tag ? '<span class="tag-chip">'+esc(it.tag)+'</span>' : '';
-  const when = it.datePublished ? relTime(it.datePublished) : (it.dateText || '');
+  const when = it.datePublished ? relTime(it.datePublished) : (it.dateText || 'זמן הפרסום לא צוין');
   return '<article class="news-card reveal"><div class="thumb">'+img+tag+'</div><div class="body"><h3><a href="/article/'+it.id+'">'+esc(clipText(it.title,125))+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(clipText(it.excerpt))+'</p>':'')+'<div class="meta"><span>'+IC.clock+' '+esc(when)+'</span><span class="dot"></span><span>col.org.il</span></div></div></article>';
 }
 
@@ -137,67 +137,121 @@ async function loadMazalTicker(){
 }
 
 /* ---------- home ---------- */
-async function renderHome() {
-  setActiveNav('#/'); const mazal=$('#mazalTicker'); if(mazal)mazal.hidden=true; app.innerHTML=skeletonHTML(8);
-  try {
-    if(!latestCache[1]){try{const saved=localStorage.getItem('col-home-cache');if(saved)latestCache[1]=JSON.parse(saved);}catch{}}
-    let data=latestCache[1];
-    if(!data){data=await api('/api/latest?page=1&fast=1');latestCache[1]=data;try{localStorage.setItem('col-home-cache',JSON.stringify(data));}catch{}}
-    api('/api/latest?page=1').then(fresh=>{latestCache[1]=fresh;try{localStorage.setItem('col-home-cache',JSON.stringify(fresh));}catch{}}) .catch(()=>{});
-    const items=(data.items||[]).filter((it)=>it&&it.id!=null).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
-    if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
-    const hero=items[0];
-    const feedData=await api('/api/feed').catch(()=>({items:[]}));
-    const feedItems=(feedData.items||[]).filter(x=>x&&x.id!=null).slice(0,12);
-    const feedCards=feedItems.map(cardHTML).join('');
-    const categorySidebar=CATEGORIES.map(c=>`<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('');
-
-    const storyItems=(data.shluchimStory||[]).slice().sort((a,b)=>Number(b.number||0)-Number(a.number||0));
-    const storyWidget='<strong>הפרק הנוכחי — טומסק</strong>'+storyItems.slice(0,6).map(x=>'<a href="#/shluchim-story">'+esc(x.title)+'</a>').join('')+'<a href="#/shluchim-story">לכל הפרקים הקודמים ←</a>';
-    const widgetLinks=(key)=>{const found=(data.sidebar||[]).filter(x=>x.label.startsWith(key+':'));return found.map(x=>'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.label.slice(key.length+1).trim())+'</a>').join('');};
-    const mostViewed='<section class="sidebar-widget"><h3>הכי נצפים</h3>'+(widgetLinks('הכי נצפים')||'<a href="https://col.org.il">לכתבות הנצפות ב־COL ←</a>')+'</section>';
-    const latestVideos='<section class="sidebar-widget"><h3>סרטונים אחרונים</h3>'+(widgetLinks('סרטונים')||'<a href="https://col.org.il">לסרטונים באתר COL ←</a>')+'</section>';
-    const todayHistory='<section class="sidebar-widget"><h3>היום בהיסטוריה</h3>'+(widgetLinks('היום לפני')||'<a href="#/diary">יומן חב״ד ←</a>')+'</section>';
-    const gridItems=items.slice(1); const slides=gridItems.slice(0,9);
-    app.innerHTML=`
-      <section class="home-hero" aria-label="הכתבה האחרונה">${hero.image?`<a class="home-hero-image" href="/article/${hero.id}"><img src="${esc(hero.image)}" alt="" fetchpriority="high"></a>`:''}<div class="home-hero-copy"><h1><a href="/article/${hero.id}">${esc(hero.title)}</a></h1>${hero.excerpt?`<p>${esc(clipText(hero.excerpt,220))}</p>`:''}</div></section>
-      <section class="home-feed" aria-label="הפיד"><div class="section-head"><h2>הפיד</h2></div><div class="grid feed-grid">${feedCards||'<p class="source-note">אין כרגע פריטי חדשות מהירות.</p>'}</div></section>
-      <section class="home-carousel" aria-label="כתבות נבחרות">
-        <div class="carousel-toolbar"><div class="carousel-progress" id="carouselProgress">${slides.map((_,i)=>`<span class="carousel-progress-item"><i></i></span>`).join('')}</div>
-          </div>
-        <div class="carousel-viewport" id="carouselViewport"><div class="carousel-track" id="carouselTrack">${slides.map((it,i)=>`<a class="carousel-card" href="/article/${it.id}" data-slide="${i}">${it.image?`<img src="${esc(it.image)}" alt="" loading="eager" referrerpolicy="no-referrer">`:'<div class="carousel-placeholder"></div>'}<span class="carousel-shade"></span><span class="carousel-content">${it.tag?`<span class="hero-tag">${esc(it.tag)}</span>`:''}<strong>${esc(it.title)}</strong><small>${esc(it.datePublished?relTime(it.datePublished):(it.dateText||''))}</small></span></a>`).join('')}</div><div class="carousel-controls"><button type="button" class="carousel-arrow carousel-prev" id="carouselPrev" aria-label="הקודם">›</button><button type="button" class="carousel-arrow carousel-next" id="carouselNext" aria-label="הבא">‹</button></div></div>
-        <div class="carousel-dots" id="carouselDots">${slides.map((_,i)=>`<button type="button" aria-label="כתבה ${i+1}" data-dot="${i}" class="${i===0?'active':''}"></button>`).join('')}</div>
-      </section>
-      <div class="section-head"><h2>כל החדשות</h2></div>
-      <div class="grid" id="homeGrid">${gridItems.map((it,i)=>cardHTML(it,i)).join('')}</div>
-      <div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div>
-    `;
-    const homeContent=app.innerHTML;
-    app.innerHTML=`<div class="home-layout"><div class="home-main">${homeContent}</div><aside class="home-sidebar" aria-label="מדורים ותוכן נוסף"><section class="sidebar-widget"><h2>13 המדורים</h2>${categorySidebar}</section><section class="sidebar-widget story-widget"><h3>שלוחים סטורי</h3>${storyWidget}</section><section class="sidebar-widget"><h3>מזל טוב</h3><a href="#/mazal-tov">לכל השמחות ←</a></section><section class="sidebar-widget"><h3>זמני היום</h3><a href="#/zmanim">זמני היום לפי עיר ←</a></section><section class="sidebar-widget"><h3>לוח אירועים</h3><a href="#/diary">אירועים וחתונות קרובות ←</a></section><section class="sidebar-widget"><h3>יומן חב״ד</h3><a href="#/diary">לוח ימי חב״ד וזכרונות ←</a></section>${mostViewed}${latestVideos}${todayHistory}</aside></div>`;
-    const viewport=$('#carouselViewport'),track=$('#carouselTrack'),dots=[...document.querySelectorAll('[data-dot]')];let active=0,paused=false,timer=null;
-    const visible=()=>window.matchMedia('(max-width:560px)').matches?1:(window.matchMedia('(max-width:900px)').matches?2:3);
-    const sync=()=>{const count=visible(),max=Math.max(0,slides.length-count);active=Math.min(active,max);const width=track.firstElementChild?.getBoundingClientRect().width||0;track.style.transform=`translateX(${active*width}px)`;dots.forEach((d,i)=>{d.hidden=false;d.classList.toggle('active',i===active);});document.querySelectorAll('.carousel-progress-item').forEach((p,i)=>{p.hidden=false;p.classList.toggle('active',i===active);});};
-    const move=(delta)=>{const max=Math.max(0,slides.length-visible());active=active+delta;if(active>max)active=0;if(active<0)active=max;sync();};
-    $('#carouselPrev').addEventListener('click',()=>move(-1));$('#carouselNext').addEventListener('click',()=>move(1));dots.forEach((d)=>d.addEventListener('click',()=>{active=Number(d.dataset.dot);sync();}));
-    const stop=()=>{paused=true;clearInterval(timer);};const start=()=>{paused=false;clearInterval(timer);timer=setInterval(()=>{if(!paused)move(1);},9000);};
-    viewport.addEventListener('mouseenter',stop);viewport.addEventListener('mouseleave',start);viewport.addEventListener('focusin',stop);viewport.addEventListener('focusout',start);viewport.addEventListener('touchstart',stop,{passive:true});viewport.addEventListener('touchend',start,{passive:true});window.addEventListener('resize',sync,{passive:true});sync();start();
-    const known=new Set(items.map((it)=>String(it.id)));let page=1;
-    $('#loadMore').addEventListener('click',async(e)=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const nextPage=page+1;const next=latestCache[nextPage]||(latestCache[nextPage]=await api(`/api/latest?page=${nextPage}`));page=nextPage;const unique=(next.items||[]).filter((it)=>it&&it.id!=null&&!known.has(String(it.id)));unique.forEach((it)=>known.add(String(it.id)));if(unique.length){$('#homeGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));observeReveals();}if(!unique.length||!next.items?.length)btn.remove();}catch(err){toast('לא הצלחנו לטעון עוד: '+err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טען עוד';}});
-    observeReveals();
-  }catch(err){app.innerHTML=errorHTML(err.message);}
+function feedCarouselMarkup(items) {
+  const slides = (items || []).filter((item) => item && item.id != null).slice(0, 18);
+  if (!slides.length) return '<section class="home-feed"><div class="section-head"><h2>הפיד</h2></div><div class="state">אין כרגע פריטים בפיד המקור.</div></section>';
+  const dots = Math.max(1, slides.length);
+  return '<section class="home-feed" aria-label="פיד COL"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><div class="feed-carousel-viewport"><div class="feed-carousel-track" id="feedCarouselTrack">' +
+    slides.map((item, index) => {
+      const city = item.city || 'COL';
+      const time = item.datePublished ? relTime(item.datePublished) : (item.dateText || 'זמן הפרסום לא צוין');
+      const image = item.image ? '<img src="' + esc(item.image) + '" alt="" loading="' + (index < 3 ? 'eager' : 'lazy') + '" referrerpolicy="no-referrer">' : '<div class="feed-image-fallback">COL</div>';
+      return '<article class="feed-slide"><a class="feed-slide-image" href="/article/' + item.id + '">' + image + '</a><div class="feed-slide-progress"><i></i></div><div class="feed-slide-meta"><span>⌖ ' + esc(city) + '</span><time>' + esc(time) + '</time></div><h3><a href="/article/' + item.id + '">' + esc(clipText(item.title, 105)) + '</a></h3><p>' + esc(clipText(item.excerpt || '', 150)) + '</p></article>';
+    }).join('') +
+    '</div></div><div class="feed-carousel-dots" id="feedCarouselDots">' + Array.from({length:dots}, (_,i) => '<button type="button" data-feed-dot="' + i + '" class="' + (i === 0 ? 'active' : '') + '" aria-label="קבוצת פיד ' + (i+1) + '"></button>').join('') + '</div></div></section>';
 }
 
-/* ---------- feed page ---------- */
+function wireFeedCarousel() {
+  const track = $('#feedCarouselTrack'), dots = [...document.querySelectorAll('[data-feed-dot]')];
+  if (!track || !dots.length) return;
+  let active = 0;
+  const visible = () => window.matchMedia('(max-width:430px)').matches ? 1 : (window.matchMedia('(max-width:700px)').matches ? 2 : 3);
+  let max = Math.max(0, dots.length - visible());
+  const sync = () => {
+    max = Math.max(0, dots.length - visible());
+    active = Math.min(active, max);
+    const width = track.parentElement.getBoundingClientRect().width;
+    const style = getComputedStyle(track);
+    const gap = parseFloat(style.columnGap || style.gap || 0) || 0;
+    const cardWidth = track.firstElementChild ? track.firstElementChild.getBoundingClientRect().width : width / 3;
+    track.style.transform = 'translateX(' + (active * (cardWidth + gap)) + 'px)';
+    dots.forEach((dot, index) => { dot.hidden = index > max; dot.classList.toggle('active', index === active); });
+    track.querySelectorAll('.feed-slide-progress i').forEach((bar, index) => { bar.style.width = index >= active && index < active + visible() ? '100%' : '18%'; });
+  };
+  dots.forEach((dot) => dot.addEventListener('click', () => { active = Math.min(max, Number(dot.dataset.feedDot)); sync(); }));
+  window.addEventListener('resize', sync, {passive:true});
+  sync();
+}
+
+async function renderHome() {
+  setActiveNav('#/');
+  app.innerHTML = skeletonHTML(6);
+  try {
+    const results = await Promise.allSettled([api('/api/latest?page=1&fast=1'), api('/api/feed'), api('/api/mazlat'), api('/api/events')]);
+    const latest = results[0].status === 'fulfilled' ? results[0].value : {items:[],sidebar:[],shluchimStory:[]};
+    const feed = results[1].status === 'fulfilled' ? results[1].value : {items:[]};
+    const mazal = results[2].status === 'fulfilled' ? results[2].value : {items:[]};
+    const events = results[3].status === 'fulfilled' ? results[3].value : {weddings:[],sections:[]};
+    latestCache[1] = latest;
+    const items = (latest.items || []).filter((item) => item && item.id != null);
+    if (!items.length) { app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
+    const hero = items[0];
+    const storyItems = (latest.shluchimStory || []).slice(0, 8);
+    const story = storyItems[0];
+    const mazalItems = (mazal.items || []).slice(0, 3);
+    const weddings = (events.weddings || []).slice(0, 4);
+    const sidebar = latest.sidebar || [];
+    const widgetItems = (prefix) => sidebar.filter((item) => String(item.label || '').startsWith(prefix + ':'));
+    const mediaWidget = (title, list, emptyText) => '<section class="sidebar-widget"><h3>' + title + '</h3>' +
+      (list.length ? list.slice(0, 4).map((item) => '<a class="sidebar-media-link" href="' + esc(item.url) + '" target="_blank" rel="noopener">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy">' : '') + '<span>' + esc(item.label.replace(/^[^:]+:\s*/, '')) + '</span></a>').join('') : '<p class="source-note">' + emptyText + '</p>') + '</section>';
+    const storyWidget = '<section class="sidebar-widget story-widget"><h3>שלוחים סטורי</h3>' +
+      (story ? '<div class="story-feature" data-story-id="' + esc(String(story.id)) + '">' + (story.image ? '<img src="' + esc(story.image) + '" alt="" loading="lazy">' : '') + '<button type="button" class="story-play" data-story-play="' + esc(String(story.id)) + '">▶ נגן פרק</button><strong>' + esc(story.title) + '</strong><span>' + esc(story.city || '') + '</span><div class="story-player" id="storyPlayer"></div></div>' : '<p class="source-note">לא נמצאו פרקים זמינים במקור.</p>') +
+      (storyItems.length > 1 ? '<div class="story-links">' + storyItems.slice(1, 5).map((item) => '<a href="/article/' + item.id + '">' + esc(item.title) + '</a>').join('') + '</div>' : '') + '<a href="#/shluchim-story">לכל הפרקים ←</a></section>';
+    const mazalWidget = '<section class="sidebar-widget"><h3>מזל טוב</h3>' +
+      (mazalItems.length ? mazalItems.map((item) => '<article class="sidebar-mazal">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy">' : '') + '<p>' + esc(clipText(item.text, 115)) + '</p></article>').join('') : '<p class="source-note">אין כרגע ברכות זמינות במקור.</p>') + '<a href="#/mazal-tov">לכל הברכות ←</a></section>';
+    const eventWidget = '<section class="sidebar-widget"><h3>לוח אירועים</h3>' +
+      (weddings.length ? weddings.map((item) => '<article class="sidebar-event"><strong>' + esc(item.date || '') + '</strong><span>' + esc(item.couple || item.title) + '</span><small>' + esc(item.hall || '') + '</small></article>').join('') : '<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>') + '<a href="#/diary">ללוח המלא ←</a></section>';
+    const diarySections = (events.sections || []).slice(0, 3);
+    const diaryWidget = '<section class="sidebar-widget"><h3>יומן חב״ד</h3>' +
+      (diarySections.length ? diarySections.map((item) => '<article class="sidebar-diary"><strong>' + esc(item.title) + '</strong><p>' + esc(clipText(item.text, 140)) + '</p></article>').join('') : '<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>') + '<a href="#/diary">לפתיחת היומן ←</a></section>';
+    app.innerHTML = feedCarouselMarkup(feed.items || []) +
+      '<section class="home-hero" aria-label="הידיעה האחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
+      '<div class="home-hero-copy"><span class="hero-kicker">הידיעה האחרונה</span><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
+      (hero.excerpt ? '<p>' + esc(clipText(hero.excerpt, 250)) + '</p>' : '') + '<a class="hero-read" href="/article/' + hero.id + '">לכתבה המלאה ←</a></div></section>' +
+      '<div class="home-layout"><main class="home-main"><div class="section-head"><h2>כל החדשות</h2></div><div class="grid" id="homeGrid">' + items.slice(1).map(cardHTML).join('') + '</div><div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div></main>' +
+      '<aside class="home-sidebar" aria-label="תוכן נוסף">' + storyWidget + mazalWidget +
+      '<section class="sidebar-widget"><h3>זמני היום</h3><div id="sidebarZmanim">' + sidebarZmanimMarkup() + '</div><a href="#/zmanim">לכל זמני היום ←</a></section>' +
+      eventWidget + diaryWidget +
+      mediaWidget('הכי נצפים', widgetItems('הכי נצפים'), 'אין כרגע נתונים זמינים במקור.') +
+      mediaWidget('סרטונים אחרונים', widgetItems('סרטונים'), 'אין כרגע סרטונים זמינים במקור.') +
+      mediaWidget('היום בהיסטוריה', widgetItems('היום בהיסטוריה'), 'אין כרגע פריטי היסטוריה זמינים במקור.') + '</aside></div>';
+    wireFeedCarousel();
+    document.querySelectorAll('[data-story-play]').forEach((button) => button.addEventListener('click', async () => {
+      const id = button.dataset.storyPlay, player = $('#storyPlayer');
+      if (!player || !id) return;
+      button.disabled = true; button.textContent = 'טוען נגן…';
+      try {
+        const article = await api('/api/article?id=' + encodeURIComponent(id));
+        if (article.video) player.innerHTML = '<div class="video-wrap"><iframe src="' + esc(article.video) + '" title="' + esc(article.title) + '" allowfullscreen loading="lazy"></iframe></div>';
+        else if (article.audio) player.innerHTML = '<audio controls autoplay src="' + esc(article.audio) + '"></audio>';
+        else player.innerHTML = '<p class="source-note">לא נמצא קובץ מדיה מוטמע בפרק המקור.</p>';
+      } catch (err) { player.textContent = err.message; }
+      button.textContent = 'הנגן נטען'; button.disabled = false;
+    }));
+    const known = new Set(items.map((item) => String(item.id)));
+    let page = 1;
+    $('#loadMore').addEventListener('click', async (event) => {
+      const button = event.currentTarget; button.disabled = true; button.textContent = 'טוען…';
+      try {
+        const next = await api('/api/latest?page=' + (page + 1) + '&fast=1'); page += 1;
+        const unique = (next.items || []).filter((item) => item && !known.has(String(item.id)));
+        unique.forEach((item) => known.add(String(item.id)));
+        if (unique.length) $('#homeGrid').insertAdjacentHTML('beforeend', unique.map(cardHTML).join(''));
+        if (!unique.length || !(next.items || []).length) button.remove();
+      } catch (err) { toast(err.message); }
+      if (button.isConnected) { button.disabled = false; button.textContent = 'טען עוד'; }
+    });
+    observeReveals();
+  } catch (err) { app.innerHTML = errorHTML(err.message); }
+}
+
 async function renderFeed() {
   setActiveNav('#/feed');
-  app.innerHTML = `<div class="page-head"><h1>הפיד</h1><p>חדשות מהירות עם תמונות.</p></div>` + skeletonHTML(8);
+  app.innerHTML = '<section class="page-head"><h1>הפיד</h1><p>עדכונים חיים מתוך פיד COL המקורי.</p></section>' + skeletonHTML(6);
   try {
     const data = await api('/api/feed');
-    app.innerHTML = `
-      <div class="page-head"><h1>הפיד <span class="count">${data.count} פריטים</span></h1>
-      <p>חדשות מהירות עם תמונות.</p></div>
-      <div class="grid">${data.items.map(cardHTML).join('')}</div>`;
-    observeReveals();
+    app.innerHTML = '<section class="page-head"><h1>הפיד</h1><p>' + (data.count || 0) + ' עדכונים מהמקור.</p></section>' + feedCarouselMarkup(data.items || []);
+    wireFeedCarousel();
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
 
@@ -213,7 +267,7 @@ async function renderCategory(id) {
       <div class="page-head"><h1>${esc(data.name)} <span class="count">${data.count} כתבות</span></h1>
       <p>מתוך col.org.il — <a href="${esc(data.source)}" target="_blank" rel="noopener" style="color:var(--red);font-weight:700">col.org.il ←</a></p></div>
       <div class="grid category-grid" id="catGrid">${data.items.map(cardHTML).join('')}</div>
-      ${data.items.length >= 12 ? `<div class="load-more-wrap"><button class="btn" id="catMore">טען עוד</button></div>` : (!data.items.length ? '<div class="state">אין כתבות במדור זה כרגע.</div>' : '')}`;
+      ${data.items.length >= 12 ? `<div class="load-more-wrap"><button class="btn" id="catMore">טען עוד</button></div>` : (!data.items.length ? '<div class="state">' + (data.stale ? 'הפיד המקורי של המדור לא עודכן לאחרונה. לא מוצגות כאן כתבות ישנות.' + (data.lastUpdated ? ' עדכון אחרון: ' + esc(hebrewDate(data.lastUpdated)) : '') : 'אין כתבות במדור זה כרגע.') + '</div>' : '')}`;
     observeReveals();
     const more = $('#catMore');
     if (more) {
@@ -300,6 +354,23 @@ async function renderArticle(id) {
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
 
+async function renderPodcast() {
+  setActiveNav('#/podcast');
+  app.innerHTML = '<section class="page-head"><h1>פודקאסט COL</h1><p>פרקים והקלטות מתוך התוכן המקורי של COL.</p></section>' + skeletonHTML(4);
+  try {
+    const data = await api('/api/podcast');
+    const items = data.items || [];
+    if (!items.length) {
+      app.innerHTML = '<section class="page-head"><h1>פודקאסט COL</h1></section><div class="state">לא נמצאו כרגע פרקי פודקאסט זמינים בפיד המקור.</div>';
+      return;
+    }
+    app.innerHTML = '<section class="page-head"><h1>פודקאסט COL</h1><p>' + items.length + ' פרקים מתוך הפיד המקורי.</p></section><div class="podcast-list">' + items.map((item) => {
+      const player = item.audio ? '<audio controls preload="none" src="' + esc(item.audio) + '"></audio>' : (item.video ? '<div class="video-wrap"><iframe src="' + esc(item.video) + '" title="' + esc(item.title) + '" allowfullscreen loading="lazy"></iframe></div>' : '<p class="source-note">הקלטה/וידאו לא הוטמעו בפריט המקור הזה.</p>');
+      return '<article class="podcast-card">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<div><span class="tag-chip">' + esc(item.series) + '</span><h2>' + esc(item.title) + '</h2>' + (item.excerpt ? '<p>' + esc(clipText(item.excerpt, 220)) + '</p>' : '') + player + '<a href="' + esc(item.url) + '" target="_blank" rel="noopener">לכתבה המקורית ב־COL ←</a></div></article>';
+    }).join('') + '</div>';
+  } catch (err) { app.innerHTML = errorHTML(err.message); }
+}
+
 /* ---------- search ---------- */
 async function renderSearch(q) {
   setActiveNav('');
@@ -326,6 +397,16 @@ const ZMAN_CITIES = [
 {name:'מונטריאול',lat:45.502,lon:-73.567,tz:'America/Toronto'},{name:'אנטוורפן',lat:51.219,lon:4.402,tz:'Europe/Brussels'}
 ];
 const ZMAN_ROWS = [['עלות השחר','Alos16Point1Degrees'],['טלית ותפילין','Misheyakir11Point5Degrees'],['הנץ החמה','Sunrise'],['סוף זמן קריאת שמע (מג״א)','SofZmanShmaMGA72Minutes'],['סוף זמן קריאת שמע (גר״א)','SofZmanShmaGRA'],['סוף זמן תפילה (מג״א)','SofZmanTfilaMGA72Minutes'],['סוף זמן תפילה (גר״א)','SofZmanTfilaGRA'],['חצות היום','Chatzos'],['מנחה גדולה','MinchaGedola'],['מנחה קטנה','MinchaKetana'],['פלג המנחה','PlagHamincha'],['שקיעת החמה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];
+function sidebarZmanimMarkup() {
+  const city = ZMAN_CITIES[0], date = dateInZone(city.tz, 0);
+  if (!window.KosherZmanim || !window.KosherZmanim.getZmanimJson) return '<p class="source-note">זמני היום אינם זמינים כרגע.</p>';
+  try {
+    const data = window.KosherZmanim.getZmanimJson({date, timeZoneId:city.tz, locationName:city.name, latitude:city.lat, longitude:city.lon, elevation:0, complexZmanim:true});
+    const times = data.Zmanim || data.BasicZmanim || {};
+    const rows = [['הנץ החמה','Sunrise'],['חצות היום','Chatzos'],['שקיעה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];
+    return '<div class="sidebar-zmanim-grid">' + rows.map((row) => '<div><span>' + row[0] + '</span><strong>' + zmanTime(times[row[1]], city.tz) + '</strong></div>').join('') + '</div><small>' + hebrewDate(date) + ' · ' + city.name + '</small>';
+  } catch { return '<p class="source-note">לא ניתן לחשב כרגע את זמני היום.</p>'; }
+}
 function cityByName(name){return ZMAN_CITIES.find(c=>c.name===name)||ZMAN_CITIES[0];}
 function dateInZone(zone,offset){const p=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const g=k=>p.find(x=>x.type===k)?.value;const d=new Date(g('year')+'-'+g('month')+'-'+g('day')+'T12:00:00');d.setDate(d.getDate()+offset);return d;}
 function zmanTime(value,zone){if(!value||value==='N/A')return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('he-IL',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);}
@@ -382,6 +463,10 @@ async function renderDiary(){
 }
 
 function route() {
+  if (/^\/podcast\/?$/.test(location.pathname)) return renderPodcast();
+  const directCategory = location.pathname.match(/^\/category\/(\d+)\/?$/);
+  if (directCategory) return renderCategory(directCategory[1]);
+  if (/^\/feed\/?$/.test(location.pathname)) return renderFeed();
   const direct=location.pathname.match(/^\/(?:article|news)\/(\d+)\/?$/);
   const isHome=!direct&&(!location.hash||location.hash==='#/');const mazalTicker=$('#mazalTicker');if(mazalTicker)mazalTicker.hidden=!isHome;
   if(direct){return renderArticle(direct[1]);}
@@ -392,6 +477,7 @@ function route() {
   if (path === 'category') return param ? renderCategory(param) : renderHome();
    if (path === 'section') return param ? renderSection(param) : renderHome();
   if (path === 'feed') return renderFeed();
+  if (path === 'podcast') return renderPodcast();
   if (path === 'zmanim') return renderZmanim();
   if (path === 'mazal-tov') return renderMazalTov();
   if (path === 'shluchim-story') return renderShluchimStory();
@@ -406,14 +492,23 @@ function route() {
 
 /* ---------- chrome: nav, theme, clock, scroll ---------- */
 async function initChrome() {
-  $('#hebrewDate').textContent = hebrewToday();
+  const updateHebrewClock = () => {
+    const now = new Date();
+    const date = new Intl.DateTimeFormat('he-IL-u-ca-hebrew', {timeZone:'Asia/Jerusalem', weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(now);
+    const time = new Intl.DateTimeFormat('he-IL', {timeZone:'Asia/Jerusalem', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(now);
+    if ($('#headerHebrewDate')) $('#headerHebrewDate').textContent = date;
+    if ($('#headerClock')) $('#headerClock').textContent = time;
+    if ($('#hebrewDate')) $('#hebrewDate').textContent = date;
+  };
+  updateHebrewClock();
+  setInterval(updateHebrewClock, 30000);
   try {
     const meta = await api('/api/meta');
     CATEGORIES = meta.categories;
     SECTIONS = meta.sections || [];
-    nav.innerHTML = '<a href="#/">ראשי</a><a href="https://col.org.il/archive" target="_blank" rel="noopener">ארכיון</a><a href="#/mazal-tov">מזל טוב</a><a href="https://col.org.il/podcast" target="_blank" rel="noopener">פודקאסט</a><a href="#/feed">COL פיד</a><a href="#/diary">יומן חב״ד</a><a href="https://col.org.il/contact" target="_blank" rel="noopener">צור קשר</a><a href="#search" id="navSearch">חיפוש</a>';
-    strip.innerHTML = '';
-    footerCats.innerHTML = '<a href="#/feed">COL פיד</a><a href="#/diary">יומן חב״ד</a><a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a>';
+    nav.innerHTML = '<a href="#/">ראשי</a><a href="#/feed">פיד</a>';
+    if (strip) strip.innerHTML = '';
+    if (footerCats) footerCats.innerHTML = '<a href="#/podcast">פודקאסט</a><a href="#/diary">יומן חב״ד</a><a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a>';
     setActiveNav(location.hash || '#/');
   } catch { /* nav stays empty; pages still work via API */ }
 

@@ -49,25 +49,40 @@ export function stripTags(s = '') {
 
 // ---------- list pages: homepage, /category/N, /feed, /section/N ----------
 
+function sourceImage(block) {
+  const lazy = block.match(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/i);
+  const normal = block.match(/<(?:img|source)\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i);
+  const raw = lazy ? lazy[1] : (normal ? normal[1] : '');
+  if (!raw || /^(?:data:image|about:blank|#)/i.test(raw)) return null;
+  const url = raw.startsWith('//') ? 'https:' + raw : (raw.startsWith('/') ? ORIGIN + raw : raw);
+  return /^https?:\/\//i.test(url) ? url : null;
+}
+
 function parseCard(block, id) {
-  const img = block.match(/<img[^>]*src="(https:\/\/media\.col\.org\.il[^"]+)"/);
+  const image = sourceImage(block);
   const categoryInfo = categoryFromMarkup(block);
   const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
-  const titleM = block.match(/<h3[^>]*><a[^>]*title="([^"]+)"[^>]*href="\/news\/(\d+)"/);
+  const linkM = block.match(/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/i);
+  const titleAttr = linkM && linkM[1].match(/title=["']([^"']+)["']/i);
+  const titleM = linkM ? [linkM[0], titleAttr ? decodeEntities(titleAttr[1]) : stripTags(linkM[3]), linkM[2]] : null;
   const excerptM = block.match(/<p class="articleText">([\s\S]*?)<a class="readmore"/);
   const dateM = block.match(/<a class="bottomtip" rel="date" href="\/date\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
-  const timeM = !dateM && block.match(/<div class="time">([^<]+)<\/div>/);
+  const timeM = !dateM && block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:time|relative|ago)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
+  const cityM = block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:city|location)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
+  const flatLabel = stripTags(block).replace(/\s+/g, ' ');
+  const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול)/);
   if (!titleM) return null;
   return {
     id: Number(id || titleM[2]),
     title: decodeEntities(titleM[1]),
     excerpt: excerptM ? stripTags(excerptM[1]).replace(/\|\s*(לכתבה|לקריאה|צפו|להאזנה|לצפייה|לסיפור המלא).*$/, '').trim() : '',
-    image: img ? img[1] : null,
+    image,
     tag: tagM ? stripTags(tagM[1]) : (categoryInfo.category || ''),
     category: categoryInfo.category,
     categoryId: categoryInfo.categoryId,
     kind: 'news',
-    dateText: dateM ? stripTags(dateM[2]) : timeM ? decodeEntities(timeM[1]) : '',
+    dateText: dateM ? stripTags(dateM[2]) : timeM ? stripTags(timeM[1]) : (cityTimeM ? cityTimeM[2] : ''),
+    city: cityM ? stripTags(cityM[1]).trim() : (cityTimeM ? cityTimeM[1].trim() : ''),
     datePath: dateM ? dateM[1] : '',
     url: `${ORIGIN}/news/${id || titleM[2]}`,
   };
@@ -77,7 +92,7 @@ function parseHero(html) {
   const m = html.match(/<div class="item wgr[^"]*" data-id="(\d+)"[^>]*>([\s\S]*?)<div class="date_block">([^<]*)<\/div>/);
   if (!m) return null;
   const block = m[2];
-  const img = block.match(/<img[^>]*src="(https:\/\/media\.col\.org\.il[^"]+)"/);
+  const image = sourceImage(block);
   const categoryInfo = categoryFromMarkup(block);
   const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   const titleM = block.match(/<h2>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/);
@@ -87,7 +102,7 @@ function parseHero(html) {
     id: Number(m[1]),
     title: stripTags(titleM[1]),
     excerpt: excerptM ? stripTags(excerptM[1]) : '',
-    image: img ? img[1] : null,
+    image,
     tag: tagM ? stripTags(tagM[1]) : (categoryInfo.category || ''),
     category: categoryInfo.category,
     categoryId: categoryInfo.categoryId,
@@ -214,14 +229,14 @@ export function parseNewsSitemap(xml) {
     const loc = block.match(/<loc>([^<]+)<\/loc>/);
     const title = block.match(/<news:title>([\s\S]*?)<\/news:title>/);
     const date = block.match(/<news:publication_date>([^<]+)<\/news:publication_date>/);
-    const img = block.match(/<image:loc>([^<]+)<\/image:loc>/);
+    const image = sourceImage(block);
     if (!loc || !title) continue;
     const idM = loc[1].match(/\/news\/(\d+)/);
     items.push({
       id: idM ? Number(idM[1]) : null,
       title: decodeEntities(title[1]),
       excerpt: '',
-      image: img ? img[1] : null,
+      image,
       tag: '',
       dateText: date ? date[1] : '',
       datePath: '',
@@ -250,9 +265,9 @@ function sanitizeBody(html) {
       return href ? `<a href="${href[1]}" target="_blank" rel="noopener">` : '<a>';
     }
     if (t === 'img') {
-      const src = attrs.match(/src="(https:\/\/media\.col\.org\.il[^"]+)"/);
+      const src = attrs.match(/(?:data-src|data-lazy-src|src)="(https?:\/\/media\.col\.org\.il[^"]+|\/[^"]+)"/i);
       const alt = attrs.match(/alt="([^"]*)"/);
-      return src ? `<img src="${src[1]}" alt="${decodeEntities(alt ? alt[1] : '')}" loading="lazy">` : '';
+      const imageUrl = src ? (src[1].startsWith('/') ? ORIGIN + src[1] : src[1]) : '';\n      return imageUrl ? `<img src="${imageUrl}" alt="${decodeEntities(alt ? alt[1] : '')}" loading="lazy">` : '';
     }
     if (t === 'br') return '<br>';
     return `<${t}>`;
@@ -272,7 +287,8 @@ export function parseArticle(html, id) {
   const excerptM = html.match(/<div class="articleText short">([\s\S]*?)<\/div>/);
   const imgM = html.match(/<div class="articleImage"><img[^>]*src="([^"]+)"[^>]*>/);
   const capM = html.match(/<div class="imageContent">([\s\S]*?)<\/div>/);
-  const videoM = html.match(/<div class="articleVideo[^"]*"[^>]*>[\s\S]*?<iframe[^>]*src="(https:\/\/www\.youtube\.com\/embed\/[^"?]+)[^"]*"/);
+  const videoM = html.match(/<div class="articleVideo[^"]*"[^>]*>[\s\S]*?<iframe[^>]*src=["'](https?:\/\/www\.youtube\.com\/embed\/[^"'?]+)[^"']*/i) || html.match(/<video[^>]*>\s*<source[^>]*src=["'](https?:\/\/[^"']+\.(?:mp4|webm)(?:\?[^"']*)?)["']/i);
+  const audioM = html.match(/<(?:audio|source)[^>]*src=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i);
 
   const bodyParts = [];
   const bodyRe = /<div class="articleText">([\s\S]*?)<\/div>/g;
@@ -302,6 +318,7 @@ export function parseArticle(html, id) {
     dateModified: meta.dateModified || '',
     bodyHtml: bodyParts.join('\n'),
     video: videoM ? videoM[1] : null,
+    audio: audioM ? audioM[1] : null,
     url: `${ORIGIN}/news/${id}`,
   };
 }

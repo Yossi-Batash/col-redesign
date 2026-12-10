@@ -1,4 +1,4 @@
-import { stripTags } from './parse.js';
+import { stripTags, parseList } from './parse.js';
 
 const ORIGIN = 'https://col.org.il';
 
@@ -30,7 +30,7 @@ function linkFrom(block) {
 }
 
 export function parseSidebar(html) {
-  const wanted = ['הכי נצפים','סרטונים','היום לפני'];
+  const wanted = ['הכי נצפים','סרטונים','היום בהיסטוריה'];
   const out = [];
   const seen = new Set();
   for (const label of wanted) {
@@ -48,7 +48,7 @@ export function parseSidebar(html) {
       const key = label + ':' + href;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ label: label + ': ' + title, url: href });
+      out.push({ label: label + ': ' + title, url: href, image: imageFrom(divBlockAt(html, index + m.index)) });
       count += 1;
     }
   }
@@ -56,21 +56,23 @@ export function parseSidebar(html) {
 }
 
 export function parseShluchimStory(html) {
-  const marker = html.indexOf('שלוחים סטורי');
-  if (marker < 0) return [];
-  const end = html.indexOf('ענבי הגפן', marker);
-  const block = html.slice(marker, end > marker ? end : marker + 24000);
-  const episodes = [];
-  const seen = new Set();
-  const re = /([א-ת][א-ת״׳ -]{1,30})\s*[·•-]\s*פרק\s*(\d+)/g;
-  let m;
-  while ((m = re.exec(stripTags(block)))) {
-    const city = m[1].trim(), number = Number(m[2]), key = city + ':' + number;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    episodes.push({ id: key, city, number, title: city + ' · פרק ' + number, tag:'שלוחים סטורי' });
+  const parsed = parseList(html).items || [];
+  const byId = new Map();
+  parsed.filter((item) => /שלוחים סטורי/i.test([item.tag, item.title, item.excerpt].join(' '))).forEach((item) => byId.set(String(item.id), item));
+  const cardRe = /<article\b[^>]*data-id=["'](\d+)["'][^>]*>([\s\S]*?)<\/article>/gi;
+  let match;
+  while ((match = cardRe.exec(html))) {
+    const text = stripTags(match[2]).replace(/\s+/g, ' ').trim();
+    if (!/שלוחים סטורי/i.test(text) || byId.has(match[1])) continue;
+    const title = match[2].match(/<a\b[^>]*title=["']([^"']+)["'][^>]*href=["']\/news\/\d+/i);
+    const image = imageFrom(match[2]);
+    byId.set(match[1], {id:Number(match[1]), title:title ? stripTags(title[1]) : text.slice(0,180), image, url:ORIGIN + '/news/' + match[1], tag:'שלוחים סטורי'});
   }
-  return episodes;
+  return [...byId.values()].slice(0, 12).map((item) => {
+    const source = [item.tag, item.excerpt, item.title].join(' ');
+    const city = source.match(/שלוחים סטורי\s*[|·-]\s*([^|·-]{2,30})/i);
+    return {id:item.id, city:city ? city[1].trim() : '', number:null, title:item.title, image:item.image || null, url:item.url || ORIGIN + '/news/' + item.id};
+  });
 }
 
 export function parseUpcomingWeddings(html) {
