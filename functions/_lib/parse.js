@@ -1,0 +1,207 @@
+// Shared HTML parsers for col.org.il (Next.js, server-rendered HTML, no RSS/API).
+// Runs inside Cloudflare Pages Functions — zero dependencies, regex only.
+
+const ORIGIN = 'https://col.org.il';
+
+export function decodeEntities(s = '') {
+  return s
+    .replace(/<!-- -->/g, '')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function stripTags(s = '') {
+  return decodeEntities(s.replace(/<[^>]+>/g, ' '));
+}
+
+// ---------- list pages: homepage, /category/N, /feed, /section/N ----------
+
+function parseCard(block, id) {
+  const img = block.match(/<img[^>]*src="(https:\/\/media\.col\.org\.il[^"]+)"/);
+  const tagM = block.match(/<div class="(?:newsBranding|image_branding)"[^>]*>([\s\S]*?)<\/div>/);
+  const titleM = block.match(/<h3[^>]*><a[^>]*title="([^"]+)"[^>]*href="\/news\/(\d+)"/);
+  const excerptM = block.match(/<p class="articleText">([\s\S]*?)<a class="readmore"/);
+  const dateM = block.match(/<a class="bottomtip" rel="date" href="\/date\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+  const timeM = !dateM && block.match(/<div class="time">([^<]+)<\/div>/);
+  if (!titleM) return null;
+  return {
+    id: Number(id || titleM[2]),
+    title: decodeEntities(titleM[1]),
+    excerpt: excerptM ? stripTags(excerptM[1]).replace(/\|\s*(לכתבה|לקריאה|צפו|להאזנה|לצפייה|לסיפור המלא).*$/, '').trim() : '',
+    image: img ? img[1] : null,
+    tag: tagM ? stripTags(tagM[1]) : '',
+    dateText: dateM ? stripTags(dateM[2]) : timeM ? decodeEntities(timeM[1]) : '',
+    datePath: dateM ? dateM[1] : '',
+    url: `${ORIGIN}/news/${id || titleM[2]}`,
+  };
+}
+
+function parseHero(html) {
+  const m = html.match(/<div class="item wgr[^"]*" data-id="(\d+)"[^>]*>([\s\S]*?)<div class="date_block">([^<]*)<\/div>/);
+  if (!m) return null;
+  const block = m[2];
+  const img = block.match(/<img[^>]*src="(https:\/\/media\.col\.org\.il[^"]+)"/);
+  const tagM = block.match(/<div class="image_branding"[^>]*>([\s\S]*?)<\/div>/);
+  const titleM = block.match(/<h2>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/);
+  const excerptM = block.match(/<div class="short">\s*<span>([\s\S]*?)<\/span>/);
+  if (!titleM) return null;
+  return {
+    id: Number(m[1]),
+    title: stripTags(titleM[1]),
+    excerpt: excerptM ? stripTags(excerptM[1]) : '',
+    image: img ? img[1] : null,
+    tag: tagM ? stripTags(tagM[1]) : '',
+    dateText: (m[3] || '').trim(),
+    datePath: '',
+    url: `${ORIGIN}/news/${m[1]}`,
+  };
+}
+
+export function parseList(html) {
+  const items = [];
+  const seen = new Set();
+  const hero = parseHero(html);
+  if (hero) {
+    items.push(hero);
+    seen.add(hero.id);
+  }
+  const re = /<article[^>]*data-id="(\d+)"[^>]*>([\s\S]*?)<\/article>/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const item = parseCard(m[2], m[1]);
+    if (item && !seen.has(item.id)) {
+      items.push(item);
+      seen.add(item.id);
+    }
+  }
+  // Feed page variant: <div class="feed_item news" data-type="news" data-id="...">
+  if (items.length < 3) {
+    const feedRe = /<div class="feed_item[^"]*" data-type="news" data-id="(\d+)"[^>]*>([\s\S]*?)(?=<div class="feed_item|$)/g;
+    while ((m = feedRe.exec(html)) !== null) {
+      const item = parseCard(m[2], m[1]);
+      if (item && !seen.has(item.id)) {
+        items.push(item);
+        seen.add(item.id);
+      }
+    }
+  }
+  // Some list pages render cards without <article> (older markup)
+  if (items.length < 3) {
+    const re2 = /<div class="b_block medium_thumb[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<\/div>\s*<\/div>/g;
+    while ((m = re2.exec(html)) !== null) {
+      const idM = m[1].match(/\/news\/(\d+)/);
+      if (!idM) continue;
+      const item = parseCard(m[1], idM[1]);
+      if (item && !seen.has(item.id)) {
+        items.push(item);
+        seen.add(item.id);
+      }
+    }
+  }
+  return { hero: hero || null, items };
+}
+
+// ---------- Google News sitemap: https://col.org.il/news-sitemap.xml ----------
+// Structured XML: <loc>, <news:title>, <news:publication_date>, <image:loc>.
+// No excerpt, but it is the most reliable "latest headlines" source.
+
+export function parseNewsSitemap(xml) {
+  const items = [];
+  const re = /<url>([\s\S]*?)<\/url>/g;
+  let m;
+  while ((m = re.exec(xml)) !== null) {
+    const block = m[1];
+    const loc = block.match(/<loc>([^<]+)<\/loc>/);
+    const title = block.match(/<news:title>([\s\S]*?)<\/news:title>/);
+    const date = block.match(/<news:publication_date>([^<]+)<\/news:publication_date>/);
+    const img = block.match(/<image:loc>([^<]+)<\/image:loc>/);
+    if (!loc || !title) continue;
+    const idM = loc[1].match(/\/news\/(\d+)/);
+    items.push({
+      id: idM ? Number(idM[1]) : null,
+      title: decodeEntities(title[1]),
+      excerpt: '',
+      image: img ? img[1] : null,
+      tag: '',
+      dateText: date ? date[1] : '',
+      datePath: '',
+      url: loc[1],
+    });
+  }
+  return items;
+}
+
+// ---------- article page ----------
+
+const ALLOWED_TAGS = new Set(['p', 'strong', 'b', 'em', 'i', 'u', 'a', 'br', 'ul', 'ol', 'li', 'blockquote', 'h2', 'h3', 'img']);
+
+function sanitizeBody(html) {
+  let out = html
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  // Keep only allowed tags; strip attributes except href/src/alt/title on a/img
+  out = out.replace(/<\/?([a-zA-Z0-9]+)([^>]*)>/g, (whole, tag, attrs) => {
+    const t = tag.toLowerCase();
+    if (!ALLOWED_TAGS.has(t)) return '';
+    if (whole.startsWith('</')) return `</${t}>`;
+    if (t === 'a') {
+      const href = attrs.match(/href="([^"]+)"/);
+      return href ? `<a href="${href[1]}" target="_blank" rel="noopener">` : '<a>';
+    }
+    if (t === 'img') {
+      const src = attrs.match(/src="(https:\/\/media\.col\.org\.il[^"]+)"/);
+      const alt = attrs.match(/alt="([^"]*)"/);
+      return src ? `<img src="${src[1]}" alt="${decodeEntities(alt ? alt[1] : '')}" loading="lazy">` : '';
+    }
+    if (t === 'br') return '<br>';
+    return `<${t}>`;
+  });
+  return out;
+}
+
+export function parseArticle(html, id) {
+  let meta = {};
+  const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  if (ld) {
+    try {
+      const parsed = JSON.parse(ld[1]);
+      if (parsed['@type'] === 'NewsArticle') meta = parsed;
+    } catch { /* fall through to HTML parsing */ }
+  }
+  const excerptM = html.match(/<div class="articleText short">([\s\S]*?)<\/div>/);
+  const imgM = html.match(/<div class="articleImage"><img[^>]*src="([^"]+)"[^>]*>/);
+  const capM = html.match(/<div class="imageContent">([\s\S]*?)<\/div>/);
+  const videoM = html.match(/<div class="articleVideo[^"]*"[^>]*>[\s\S]*?<iframe[^>]*src="(https:\/\/www\.youtube\.com\/embed\/[^"?]+)[^"]*"/);
+
+  const bodyParts = [];
+  const bodyRe = /<div class="articleText">([\s\S]*?)<\/div>/g;
+  let m;
+  while ((m = bodyRe.exec(html)) !== null) {
+    const clean = sanitizeBody(m[1]).trim();
+    if (clean) bodyParts.push(clean);
+  }
+
+  const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
+  return {
+    id: Number(id),
+    title: meta.headline ? decodeEntities(meta.headline) : titleM ? stripTags(titleM[1]) : '',
+    excerpt: meta.description ? decodeEntities(meta.description) : excerptM ? stripTags(excerptM[1]) : '',
+    image: meta.image && meta.image[0] ? meta.image[0] : imgM ? imgM[1] : null,
+    caption: capM ? stripTags(capM[1]) : '',
+    author: meta.author && meta.author.name ? meta.author.name : 'מערכת COL',
+    datePublished: meta.datePublished || '',
+    dateModified: meta.dateModified || '',
+    bodyHtml: bodyParts.join('\n'),
+    video: videoM ? videoM[1] : null,
+    url: `${ORIGIN}/news/${id}`,
+  };
+}
