@@ -66,7 +66,7 @@ export function parseBanners(html) {
 
 function cityFromText(text) {
   const known = ['קרית מלאכי','קריית מלאכי','כפר חב״ד','כפר חב"ד','ירושלים','צפת','לוד','רחובות','ראשון לציון','אלעד','ביתר','מגדל העמק','פתח תקוה','קריית גת','בית שמש','קראון הייטס','לונדון','פריז','מוסקבה','קייב','מלבורן','יוהנסבורג','מונטריאול','אנטוורפן','ניו יורק','מיאמי','לוס אנג׳לס','חיפה','באר שבע','תל אביב'];
-  return known.find((city) => text.includes(city)) || 'לא צוין';
+  return known.find((city) => text.includes(city)) || '';
 }
 
 function candidateBlocks(html, markers) {
@@ -86,7 +86,7 @@ function candidateBlocks(html, markers) {
     const text = stripTags(block);
     if (markers.some((marker) => text.includes(marker)) && text.length > 25 && text.length < 5000) found.push({ block, text });
   }
-  return found.sort((a,b)=>a.text.length-b.text.length);
+  return found;
 }
 
 export function parseMazlat(html) {
@@ -94,12 +94,14 @@ export function parseMazlat(html) {
   const items = [];
   const seen = new Set();
   for (const candidate of candidates) {
+    if (/<(?:style|script|nav|header|footer)\b/i.test(candidate.block) || /@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text)) continue;
     const text = candidate.text.replace(/\s+/g, ' ').trim();
-    const normalized = text.slice(0, 140);
+    if (text.length < 30 || text.length > 700) continue;
+    const normalized = text.replace(/לפני\s+\d+\s+(?:דקות|שעות|ימים)/g,'').slice(0, 140);
     if (seen.has(normalized)) continue;
     seen.add(normalized);
     const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
-    const dateMatch = text.match(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:[א-ת״׳]+\s+){1,3}תשפ[״׳]?[א-ת״׳]+/);
+    const dateMatch = text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳]{2,10}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳]+\s+){1,3}תשפ[״׳]?[א-ת״׳]+)/);
     const idMatch = candidate.block.match(/(?:data-id|id)="(\d+)"/);
     items.push({
       id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
@@ -134,7 +136,7 @@ export function parseEvents(html) {
   const h1=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   const dateRibbon=[...html.matchAll(/<a\b[^>]*href="([^"]*(?:events|date)[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)]
     .map((a)=>({url:a[1].startsWith('/')?ORIGIN+a[1]:a[1],label:stripTags(a[2])}))
-    .filter((x)=>/^[א-ת״׳]+/.test(x.label)&&x.label.length<30).slice(0,16);
+    .filter((x)=>/^[א-ת״׳]+/.test(x.label)&&x.label.length<30&&!/ראשי|חדשות|רדיו|חב[״"]ד בישראל/.test(x.label)).slice(0,16);
   const weddingHeading=headings.find((x)=>/חתונות היום|חתונות/.test(x.title));
   const weddingNext=weddingHeading&&headings.slice(headings.indexOf(weddingHeading)+1).find((x)=>x.level<=weddingHeading.level);
   const weddingHtml=weddingHeading?html.slice(weddingHeading.end,weddingNext?weddingNext.start:Math.min(html.length,weddingHeading.end+8000)):html;
@@ -143,7 +145,7 @@ export function parseEvents(html) {
   const weddings=weddingCandidates.map((x,i)=>{
     const lines=x.block.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|div|li|h[1-6])>/gi,'\n').split('\n').map((line)=>stripTags(line)).filter(Boolean);
     const text=lines.join(' · ').replace(/\s+/g,' ').trim();
-    const key=text.slice(0,100);if(!text||weddingSeen.has(key))return null;weddingSeen.add(key);
+    const key=(lines.find((line)=>line.includes('&')||/חתונת|שמחת נישואי/.test(line))||lines[0]||text).replace(/\s+/g,' ').slice(0,90);if(!text||weddingSeen.has(key))return null;weddingSeen.add(key);
     const dateLine=lines.find((line)=>/(כסלו|טבת|שבט|אדר|ניסן|אייר|סיון|תמוז|אב|אלול|תשרי|חשוון|מרחשוון)/.test(line))||'';
     const hallLine=lines.find((line)=>line.includes('·')&&line!==dateLine)||'';
     const couple=lines.find((line)=>line.includes('&')||/חתונת|שמחת נישואי/.test(line))||lines[0]||'';
