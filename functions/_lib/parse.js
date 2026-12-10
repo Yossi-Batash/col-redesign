@@ -309,7 +309,7 @@ export function parseArticle(html, id) {
     id: Number(id),
     title: meta.headline ? decodeEntities(meta.headline) : titleM ? stripTags(titleM[1]) : '',
     excerpt: meta.description ? decodeEntities(meta.description) : excerptM ? stripTags(excerptM[1]) : '',
-    image: meta.image && meta.image[0] ? meta.image[0] : imgM ? imgM[1] : null,
+    image: Array.isArray(meta.image) ? meta.image[0] : (typeof meta.image === 'string' ? meta.image : (meta.image && meta.image.url ? meta.image.url : (imgM ? imgM[1] : null))),
     caption: capM ? stripTags(capM[1]) : '',
     tag: tagM ? stripTags(tagM[1]) : (resolvedCategory.category || ''),
     category: resolvedCategory.category,
