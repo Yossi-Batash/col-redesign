@@ -291,6 +291,7 @@ export function parseArticle(html, id) {
   const capM = html.match(/<div class="imageContent">([\s\S]*?)<\/div>/);
   const videoM = html.match(/<div class="articleVideo[^"]*"[^>]*>[\s\S]*?<iframe[^>]*src=["'](https?:\/\/www\.youtube\.com\/embed\/[^"'?]+)[^"']*/i) || html.match(/<video[^>]*>\s*<source[^>]*src=["'](https?:\/\/[^"']+\.(?:mp4|webm)(?:\?[^"']*)?)["']/i);
   const audioM = html.match(/<(?:audio|source)[^>]*src=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i);
+  const audioEmbedM = html.match(/<iframe[^>]*src=["'](https?:\/\/open\.spotify\.com\/embed\/[^"']+)["']/i);
 
   const bodyParts = [];
   const bodyRe = /<div class="articleText">([\s\S]*?)<\/div>/g;
@@ -321,6 +322,7 @@ export function parseArticle(html, id) {
     bodyHtml: bodyParts.join('\n'),
     video: videoM ? videoM[1] : null,
     audio: audioM ? audioM[1] : null,
+    audioEmbed: audioEmbedM ? audioEmbedM[1] : null,
     url: `${ORIGIN}/news/${id}`,
   };
 }
