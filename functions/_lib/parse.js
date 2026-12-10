@@ -368,6 +368,6 @@ export function parseArticle(html, id) {
       ...[...html.matchAll(/<a\b[^>]*href=["']([^"']+\.pdf(?:\?[^"']*)?)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(match => ({type:'pdf',url:match[1],title:stripTags(match[2])})),
       ...[...html.matchAll(/<track\b[^>]*src=["']([^"']+\.vtt(?:\?[^"']*)?)["'][^>]*>/gi)].map(match => ({type:'subtitle',url:match[1]})),
     ],
-    url: \`\${ORIGIN}/news/\${id}\`,
+    url: `${ORIGIN}/news/${id}`,
   };
 }
