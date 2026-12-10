@@ -144,6 +144,8 @@ async function renderHome() {
 
     const categories=homeItems.map((c)=>`<a class="category-pill" href="#/${c.route}/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
     const sourceSidebar=(data.sidebar||[]).map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join('');
+    const storyItems=(data.shluchimStory||[]).slice().sort((a,b)=>Number(b.number||0)-Number(a.number||0));
+    const storyWidget='<strong>הפרק הנוכחי — טומסק</strong>'+storyItems.slice(0,6).map(x=>'<a href="#/shluchim-story">'+esc(x.title)+'</a>').join('')+'<a href="#/shluchim-story">לכל הפרקים הקודמים ←</a>';
     const slides=items.slice(0,9);
     app.innerHTML=\`
       <section class="home-hero" aria-label="הכתבה האחרונה">\${hero.image?\`<a class="home-hero-image" href="/article/\${hero.id}"><img src="\${esc(hero.image)}" alt="" fetchpriority="high"></a>\`:''}<div class="home-hero-copy"><h1><a href="/article/\${hero.id}">\${esc(hero.title)}</a></h1>\${hero.excerpt?\`<p>\${esc(clipText(hero.excerpt,220))}</p>\`:''}</div></section>
@@ -213,6 +215,7 @@ async function renderCategory(id) {
           page += 1;
           const unique = next.items.filter((it) => !known.has(String(it.id))); unique.forEach((it) => known.add(String(it.id)));
           if (unique.length) $('#catGrid').insertAdjacentHTML('beforeend', unique.map((it, i) => cardHTML(it, i)).join(''));
+          const count=$('.page-head .count'); if(count)count.textContent=(known.size)+' כתבות';
           observeReveals();
           if (!unique.length || !next.items.length) btn.remove();
         } catch (err) { toast('לא הצלחנו לטעון עוד: ' + err.message); }
@@ -246,7 +249,7 @@ async function renderArticle(id) {
       ${a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.title)}" referrerpolicy="no-referrer"><figcaption>${a.caption?esc(a.caption)+' · ':''}התוכן והתמונה: col.org.il</figcaption></figure>` : ''}
       <header class="article-head">
         ${a.tag ? `<span class="tag-chip">מדור: ${esc(a.tag)}</span>` : ''}<h1>${esc(a.title)}</h1>
-        <div class="article-meta">${a.author?`<span>${esc(a.author)}</span>`:'' }${a.datePublished ? `<span>${IC.clock} ${fmtDate(a.datePublished)} • ${relTime(a.datePublished)}</span>` : ''}</div>
+        <div class="article-meta">${a.author?`<span>מאת: ${esc(a.author)}</span>`:'' }${a.datePublished ? `<span>${IC.clock} ${fmtDate(a.datePublished)}</span>` : ''}</div>
       </header>
       ${a.excerpt ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
       ${a.video ? `<div class="video-wrap"><iframe src="${esc(a.video)}" title="וידאו" allowfullscreen loading="lazy"></iframe></div>` : ''}
@@ -343,7 +346,7 @@ async function renderMazalTov(){
  try{
   const data=await api('/api/mazlat'),items=(data.items||[]).filter(x=>x.text&&x.text.length>24&&!x.text.includes('@media')&&!x.text.includes('ראשי רדיו')),cities=[...new Set(items.map(x=>x.city).filter(Boolean))].sort();
   app.innerHTML='<section class="page-head"><h1>מזל טוב <span class="count" id="mazalCount">'+items.length+' ברכות</span></h1><p>שמחות אנ״ש ועדכונים מהקהילות.</p></section><div class="widget-toolbar"><label>סינון לפי עיר<select id="mazalCity"><option value="">כל הערים</option>'+cities.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><div class="widget-tabs"><button class="active" data-type="all">הכל</button><button data-type="shidduch">בקשרי שידוכין</button><button data-type="born">נולדו</button></div></div><div class="mazal-grid" id="mazalGrid"></div><div class="load-more-wrap"><button class="btn" id="mazalMore" hidden>טען עוד</button></div><div class="state" id="mazalEmpty" hidden>לא נמצאו שמחות בסינון שבחרתם.</div><p class="source-note">המידע מוצג עם קישור למקור באתר COL.</p>';
-  let type='all',limit=20;const draw=()=>{const city=$('#mazalCity').value,visible=items.filter(x=>(type==='all'||x.type===type)&&(!city||x.city===city));$('#mazalGrid').innerHTML=visible.slice(0,limit).map(x=>'<article class="mazal-card">'+(x.image?'<img src="'+esc(x.image)+'" alt="" loading="lazy">':'')+'<div>'+(x.city?'<span class="mazal-city">'+esc(x.city)+'</span>':'')+'<p>'+esc(x.text)+'</p>'+(x.dateText&&!x.text.includes(x.dateText)?'<small>'+esc(x.dateText)+'</small>':'')+'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">למקור ב-COL ←</a></div></article>').join('');$('#mazalEmpty').hidden=visible.length>0;$('#mazalCount').textContent=visible.length+' ברכות';$('#mazalMore').hidden=visible.length<=limit;};
+  let type='all',limit=20;const draw=()=>{const city=$('#mazalCity').value,visible=items.filter(x=>(type==='all'||x.type===type)&&(!city||x.city===city));$('#mazalGrid').innerHTML=visible.slice(0,limit).map(x=>'<article class="mazal-card">'+(x.image?'<img src="'+esc(x.image)+'" alt="" loading="lazy">':'')+'<div>'+(x.city?'<span class="mazal-city">'+esc(x.city)+'</span>':'')+'<p>'+esc(x.text)+'</p>'+('<small>תאריך: '+esc(x.dateText||'לא צוין במקור')+'</small>')+'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">למקור ב-COL ←</a></div></article>').join('');$('#mazalEmpty').hidden=visible.length>0;$('#mazalCount').textContent=visible.length+' ברכות';$('#mazalMore').hidden=visible.length<=limit;};
   $('#mazalCity').addEventListener('change',()=>{limit=20;draw();});document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{type=b.dataset.type;limit=20;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));draw();}));$('#mazalMore').addEventListener('click',()=>{limit+=20;draw();});draw();
  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
@@ -361,7 +364,7 @@ async function renderDiary(){
  try{
   const data=await api('/api/events'),sections=data.sections||[];
    if(!sections.some(x=>x.key==='chabad'))sections.push({key:'chabad',title:'ימי חב״ד',text:'לא נמצאו ימי חב״ד מיוחדים לתאריך זה.'});
-  const ribbon=(data.dateRibbon||[]).map(x=>'<a class="'+(x.today?'today':'')+'" href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.label)+'</a>').join('');
+  const ribbon=(data.dateRibbon||[]).map((x,i)=>{const label=String(x.label||'').replace(/\s+/g,' ').trim();return '<a class="'+(x.today||/היום/.test(label)||i===0?'today':'')+'" href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(label)+'</a>';}).join('');
   const weddings=data.weddings||[];
   app.innerHTML='<section class="page-head"><h1>'+esc(data.title||'יומן חב״ד')+'</h1><p>'+esc(data.day||'לוח היום ומועדי חב״ד.')+'</p></section><div class="diary-date-ribbon"><strong class="today">היום</strong>'+ribbon+'</div><div class="diary-layout"><aside class="diary-sidebar"><h3>יומן חב״ד</h3><div class="diary-ribbon">'+ribbon+'</div><h3>אירועים קרובים</h3>'+(weddings.map(w=>'<div class="wedding-mini">'+esc(w.title)+'</div>').join('')||'<p>אין אירועים נוספים להצגה.</p>')+'</aside><div class="diary-main"><div class="diary-tabs"><button class="active" data-diary="all">הכל</button><button data-diary="daf">דף גמרא יומי</button><button data-diary="customs">לוח מנהגים</button><button data-diary="chabad">ימי חב״ד</button><button data-diary="memorial">זכרון להולכים</button></div><div id="diarySections">'+(sections.map(x=>'<section class="diary-section" data-section="'+esc(x.key)+'"><h2>'+esc(x.title)+'</h2><div>'+esc(x.text).replace(/\n/g,'<br>')+'</div></section>').join('')||'<p>לא נמצאו פרטי יומן.</p>')+'</div><section class="weddings" data-section="events"><h2>לוח אירועים ושמחות</h2>'+(weddings.map(w=>'<article class="wedding-card"><p>'+esc(w.couple||w.title)+'</p>'+(w.date?'<strong>'+esc(w.date)+'</strong>':'')+(w.hall?'<p>אולם: '+esc(w.hall)+'</p>':'')+(w.city?'<p>עיר: '+esc(w.city)+'</p>':'')+ '<div><a href="https://wa.me/?text='+encodeURIComponent(w.couple||w.title)+'" target="_blank" rel="noopener">שיתוף בוואטסאפ</a></div></article>').join('')||'<p>אין כרגע חתונות קרובות שמופיעות ביומן.</p>')+'</section></div></div>';
   document.querySelectorAll('[data-diary]').forEach(b=>b.addEventListener('click',()=>{const key=b.dataset.diary;document.querySelectorAll('[data-diary]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('[data-section]').forEach(x=>{x.hidden=key!=='all'&&x.dataset.section!==key;});}));
