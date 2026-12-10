@@ -9,21 +9,27 @@ export async function onRequestGet(context) {
       const homepageSections = parseHomepageDiary(homePage.html);
       for (const section of homepageSections) {
         const existing = parsed.sections.find((item) => item.key === section.key);
-        if (existing) existing.text = [existing.text, section.text].filter(Boolean).join('\n\n');
-        else parsed.sections.push(section);
+        if (existing) {
+          const unique=new Map();
+          for(const paragraph of [existing.text,section.text].filter(Boolean).join('\n').split(/\n+/)){
+            const value=paragraph.trim(),key=value.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').toLowerCase();
+            if(value&&key&&!unique.has(key))unique.set(key,value);
+          }
+          existing.text=[...unique.values()].join('\n\n');
+        } else parsed.sections.push(section);
       }
       const upcoming = parseUpcomingWeddings(homePage.html);
       const weddingKey = (w) => {
         const normalize = (value) => String(value || '').normalize('NFKC').replace(/[׳״'’]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-        return normalize(w.couple || w.title) + '|' + normalize(w.hall);
+        return normalize(w.couple || w.title);
       };
       const weddings = new Map();
       for (const wedding of [...upcoming, ...(parsed.weddings || [])]) {
         const key = weddingKey(wedding);
         if (!key || key === '|') continue;
         const previous = weddings.get(key);
-        if (!previous || (!previous.date && wedding.date) || (previous.title.length < wedding.title.length)) {
-          weddings.set(key, { ...previous, ...wedding, date: wedding.date || previous?.date || '', hall: wedding.hall || previous?.hall || '' });
+        if (!previous || (!previous.hall && wedding.hall) || (!previous.city && wedding.city) || (!previous.date && wedding.date) || (previous.title.length < wedding.title.length)) {
+          weddings.set(key, { ...previous, ...wedding, date: wedding.date || previous?.date || '', hall: wedding.hall || previous?.hall || '', city: wedding.city || previous?.city || '' });
         }
       }
       parsed.weddings = [...weddings.values()];
