@@ -5,7 +5,7 @@ const ORIGIN = 'https://col.org.il';
 function divBlockAt(html, index) {
   const open = html.lastIndexOf('<div', index);
   if (open < 0) return '';
-  const token = /<div\\b[^>]*>|<\\/div>/gi;
+  const token = /<div\b[^>]*>|<\/div>/gi;
   token.lastIndex = open;
   let depth = 0, match;
   while ((match = token.exec(html))) {
@@ -34,11 +34,11 @@ function bannerFromBlock(block, type) {
   if (!image) return null;
   const href = linkFrom(block);
   const idMatch = (href + ' ' + block).match(/(?:ads\/click\/|ad(?:s)?[\/_-]?id[=/"': ]+)(\d+)/i);
-  return { type, image, href: idMatch ? `/api/ads/click/${idMatch[1]}` : href || image, adId: idMatch ? Number(idMatch[1]) : null };
+  return { type, image, href: idMatch ? '/api/ads/click/' + idMatch[1] : href || image, adId: idMatch ? Number(idMatch[1]) : null };
 }
 
 function matchingDivs(html, token) {
-  const re = /<div\\b[^>]*>/gi;
+  const re = /<div\b[^>]*>/gi;
   const out = [];
   let m;
   while ((m = re.exec(html))) {
@@ -52,9 +52,8 @@ function matchingDivs(html, token) {
 
 export function parseBanners(html) {
   const between = matchingDivs(html, 'banner_between_news_big').map((b) => bannerFromBlock(b, 'between')).find(Boolean) || null;
-  const globalBlocks = matchingDivs(html, 'banner_global_top');
-  const global = globalBlocks.flatMap((b) => {
-    const items = [...b.matchAll(/<a\\b[\\s\\S]*?<\\/a>/gi)].map((m) => bannerFromBlock(m[0], 'global')).filter(Boolean);
+  const global = matchingDivs(html, 'banner_global_top').flatMap((b) => {
+    const items = [...b.matchAll(/<a\b[\s\S]*?<\/a>/gi)].map((m) => bannerFromBlock(m[0], 'global')).filter(Boolean);
     return items.length ? items : [bannerFromBlock(b, 'global')].filter(Boolean);
   }).slice(0, 4);
   const ear = matchingDivs(html, 'ear_banner').map((b) => bannerFromBlock(b, 'ear')).find(Boolean) || null;
@@ -67,14 +66,18 @@ function cityFromText(text) {
 }
 
 function candidateBlocks(html, markers) {
-  const tags = /<(article|li|div)\\b[^>]*>/gi;
+  const tags = /<(article|li|div)\b[^>]*>/gi;
   const found = [];
   let m;
   while ((m = tags.exec(html))) {
-    const block = m[1] === 'div' ? divBlockAt(html, m.index) : (() => {
-      const close = new RegExp(`<\\\\/${m[1]}\\\\s*>`, 'ig'); close.lastIndex = tags.lastIndex;
-      const end = close.exec(html); return end ? html.slice(m.index, close.lastIndex) : '';
-    })();
+    let block = '';
+    if (m[1] === 'div') block = divBlockAt(html, m.index);
+    else {
+      const close = m[1] === 'article' ? /<\/article\s*>/ig : /<\/li\s*>/ig;
+      close.lastIndex = tags.lastIndex;
+      const end = close.exec(html);
+      block = end ? html.slice(m.index, close.lastIndex) : '';
+    }
     if (!block) continue;
     const text = stripTags(block);
     if (markers.some((marker) => text.includes(marker)) && text.length > 25 && text.length < 5000) found.push({ block, text });
@@ -87,15 +90,15 @@ export function parseMazlat(html) {
   const items = [];
   const seen = new Set();
   for (const candidate of candidates) {
-    const text = candidate.text.replace(/\\s+/g, ' ').trim();
+    const text = candidate.text.replace(/\s+/g, ' ').trim();
     const normalized = text.slice(0, 140);
     if (seen.has(normalized)) continue;
     seen.add(normalized);
     const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
-    const dateMatch = text.match(/לפני\\s+(?:\\d+\\s+)?(?:דקות|שעות|ימים|שבועות)|(?:[א-ת״׳]+\\s+){1,3}תשפ[״׳]?[א-ת״׳]+/);
-    const idMatch = candidate.block.match(/(?:data-id|id)="(\\d+)"/);
+    const dateMatch = text.match(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:[א-ת״׳]+\s+){1,3}תשפ[״׳]?[א-ת״׳]+/);
+    const idMatch = candidate.block.match(/(?:data-id|id)="(\d+)"/);
     items.push({
-      id: idMatch ? idMatch[1] : `mazal-${items.length}-${normalized.length}`,
+      id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
       text, type, city: cityFromText(text), dateText: dateMatch ? dateMatch[0] : '',
       image: imageFrom(candidate.block), url: linkFrom(candidate.block) || ORIGIN + '/mazlat',
     });
@@ -105,27 +108,27 @@ export function parseMazlat(html) {
 }
 
 function plainSection(html) {
-  return stripTags(html.replace(/<script[\\s\\S]*?<\\/script>/gi,'').replace(/<style[\\s\\S]*?<\\/style>/gi,'')).slice(0,12000);
+  return stripTags(html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'')).slice(0,12000);
 }
 
 export function parseEvents(html) {
-  const headingRe = /<h([1-3])\\b[^>]*>([\\s\\S]*?)<\\/h\\1>/gi;
+  const headingRe = /<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
   const headings = [];
   let m;
-  while ((m = headingRe.exec(html))) headings.push({ level:Number(m[1]), title:stripTags(m[2]), end:headingRe.lastIndex });
+  while ((m = headingRe.exec(html))) headings.push({ level:Number(m[1]), title:stripTags(m[2]), start:m.index, end:headingRe.lastIndex });
   const sections = [];
   for (let i=0;i<headings.length;i+=1) {
     const h=headings[i];
     if (h.level !== 2 && h.level !== 3) continue;
     const next=headings.slice(i+1).find((x)=>x.level<=h.level);
-    const body=html.slice(h.end,next?next.end-headingRe.lastIndex+headingRe.lastIndex:Math.min(html.length,h.end+18000));
+    const body=html.slice(h.end,next?next.start:Math.min(html.length,h.end+18000));
     const title=h.title;
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
     if (sections.some((x)=>x.title===title)) continue;
     sections.push({ key,title,text:plainSection(body),html:body.slice(0,16000) });
   }
-  const h1=html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i);
-  const dateRibbon=[...html.matchAll(/<a\\b[^>]*href="([^"]*(?:events|date)[^"]*)"[^>]*>([\\s\\S]*?)<\\/a>/gi)]
+  const h1=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+  const dateRibbon=[...html.matchAll(/<a\b[^>]*href="([^"]*(?:events|date)[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)]
     .map((a)=>({url:a[1].startsWith('/')?ORIGIN+a[1]:a[1],label:stripTags(a[2])}))
     .filter((x)=>/^[א-ת״׳]+/.test(x.label)&&x.label.length<30).slice(0,16);
   const weddingCandidates=candidateBlocks(html,['חתונה','חתונת','האולם','אולם']);
