@@ -138,7 +138,7 @@ async function loadMazalTicker(){
 
 /* ---------- home ---------- */
 async function renderHome() {
-  setActiveNav('#/'); const mazal=$('#mazalTicker'); if(mazal)mazal.hidden=false; loadMazalTicker(); app.innerHTML=skeletonHTML(8);
+  setActiveNav('#/'); const mazal=$('#mazalTicker'); if(mazal)mazal.hidden=true; app.innerHTML=skeletonHTML(8);
   try {
     if(!latestCache[1]){try{const saved=localStorage.getItem('col-home-cache');if(saved)latestCache[1]=JSON.parse(saved);}catch{}}
     let data=latestCache[1];
@@ -152,8 +152,6 @@ async function renderHome() {
     const feedCards=feedItems.map(cardHTML).join('');
     const categorySidebar=CATEGORIES.map(c=>`<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('');
 
-    const categories=homeItems.map((c)=>`<a class="category-pill" href="#/${c.route}/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
-    const sourceSidebar=(data.sidebar||[]).map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join('');
     const storyItems=(data.shluchimStory||[]).slice().sort((a,b)=>Number(b.number||0)-Number(a.number||0));
     const storyWidget='<strong>הפרק הנוכחי — טומסק</strong>'+storyItems.slice(0,6).map(x=>'<a href="#/shluchim-story">'+esc(x.title)+'</a>').join('')+'<a href="#/shluchim-story">לכל הפרקים הקודמים ←</a>';
     const widgetLinks=(key)=>{const found=(data.sidebar||[]).filter(x=>x.label.startsWith(key+':'));return found.map(x=>'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.label.slice(key.length+1).trim())+'</a>').join('');};
