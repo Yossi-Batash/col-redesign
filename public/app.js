@@ -266,11 +266,13 @@ async function renderHome() {
         const next = await api('/api/latest?page=' + (page + 1) + '&fast=1'); page += 1;
         const unique = (next.items || []).filter((item) => item && !known.has(String(item.id)));
         unique.forEach((item) => known.add(String(item.id)));
-        if (unique.length) $('#homeGrid').insertAdjacentHTML('beforeend', unique.map(feedPageCardHTML).join(''));
+        if (unique.length) $('#homeGrid').insertAdjacentHTML('beforeend', unique.map(cardHTML).join(''));
         if (!unique.length || !(next.items || []).length) button.remove();
       } catch (err) { toast(err.message); }
       if (button.isConnected) { button.disabled = false; button.textContent = 'טען עוד'; }
     });
+    const moreButton=$('#loadMore');
+    if(moreButton&&'IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting)&&moreButton.isConnected&&!moreButton.disabled)moreButton.click();},{rootMargin:'600px'});observer.observe(moreButton);}
     observeReveals();
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
