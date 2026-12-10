@@ -10,7 +10,7 @@ const TARGET_RESULTS = 12;
 async function freshCategoryItems(context, id, page, fast = false) {
   // COL's native category route is authoritative for category identity.
   try {
-    const sourcePath = \`/category/\${id}\${page > 1 ? \`?page=\${page}\` : ''}\`;
+    const sourcePath = `/category/${id}${page > 1 ? `?page=${page}` : ''}`;
     const { html } = await fetchCol(sourcePath);
     const nativeItems = parseList(html).items;
     if (nativeItems.length) {
