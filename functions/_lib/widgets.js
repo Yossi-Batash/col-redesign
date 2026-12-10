@@ -93,11 +93,12 @@ export function parseUpcomingWeddings(html) {
 }
 
 export function parseHomepageDiary(html) {
-  const start=html.lastIndexOf('יומן חב״ד')>=0?html.lastIndexOf('יומן חב״ד'):html.lastIndexOf('יומן חב"ד');
-  if(start<0)return [];
+  const headings=[...html.matchAll(/<h[1-4]\b[^>]*>[\s\S]*?יומן חב[״"]ד[\s\S]*?<\/h[1-4]>/gi)];
+  if(!headings.length)return [];
+  const heading=headings[headings.length-1],start=heading.index;
   const end=html.indexOf('סרטונים אחרונים',start);
   const block=html.slice(start,end>start?end:start+12000);
-  const links=[...block.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>x.length>5&&!/לכל זכרון|ראשי|יומן חב״ד/.test(x));
+  const links=[...block.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>x.length>5&&!/לכל זכרון|ראשי|יומן חב[״"]ד/.test(x));
   const unique=[...new Set(links)];
   return unique.length?[{key:'chabad',title:'ימי חב״ד',text:unique.join('\n\n')}]:[];
 }
