@@ -65,7 +65,7 @@ function toast(msg, icon) {
   t._h = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-function clipText(value='',limit=170){const text=String(value).replace(/\s+/g,' ').trim();if(text.length<=limit)return text;const cut=text.slice(0,limit+1),boundary=cut.lastIndexOf(' ');return cut.slice(0,boundary>limit*.65?boundary:limit).trimEnd()+'...';}
+function clipText(value='',limit=170){const text=String(value).replace(/\s+/g,' ').trim();if(text.length<=limit)return text;const cut=text.slice(0,limit+1);const sentence=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('! '),cut.lastIndexOf('? '),cut.lastIndexOf('׃ '));if(sentence>=limit*.55)return cut.slice(0,sentence+1).trimEnd()+'…';const boundary=cut.lastIndexOf(' ');return (boundary>0?cut.slice(0,boundary):cut.slice(0,limit)).trimEnd()+'…';}
 function newsTimestamp(item){
   const published=Date.parse(item.datePublished||'');if(Number.isFinite(published))return published;
   const label=String(item.dateText||'');
@@ -130,7 +130,7 @@ function feedCarouselMarkup(items) {
   const dots = Math.max(1, slides.length);
   return '<section class="home-feed" aria-label="פיד COL"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><div class="feed-carousel-viewport"><div class="feed-carousel-track" id="feedCarouselTrack">' +
     slides.map((item, index) => {
-      const city = item.city || 'מיקום לא צוין';
+      const city = item.city ? '<span>⌖ ' + esc(item.city) + '</span>' : '';
       const time = item.datePublished ? relTime(item.datePublished) : (/לפני|אתמול|עכשיו/.test(item.dateText || '') ? item.dateText : 'זמן הפרסום לא צוין');
       const image = item.image ? '<img src="' + esc(item.image) + '" alt="" loading="' + (index < 3 ? 'eager' : 'lazy') + '" referrerpolicy="no-referrer">' : '<div class="feed-image-fallback">COL</div>';
       return '<article class="feed-slide"><a class="feed-slide-image" href="/article/' + item.id + '">' + image + '</a><div class="feed-slide-progress"><i></i></div><div class="feed-slide-meta"><span>⌖ ' + esc(city) + '</span><time>' + esc(time) + '</time></div><h3><a href="/article/' + item.id + '">' + esc(clipText(item.title, 105)) + '</a></h3><p>' + esc(clipText(item.excerpt || '', 150)) + '</p></article>';
@@ -196,8 +196,15 @@ async function renderHome() {
     const diaryWidget = '<section class="sidebar-widget"><h3>יומן חב״ד</h3>' +
       (diarySections.length ? diarySections.map((item) => '<article class="sidebar-diary"><strong>' + esc(item.title) + '</strong><p>' + esc(clipText(item.text, 140)) + '</p></article>').join('') : '<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>') + '<a href="#/diary">לפתיחת היומן ←</a></section>';
     const feedIds = new Set((feed.items || []).filter((item) => item && item.id != null).map((item) => String(item.id)));
-    const heroFeed = (feed.items || []).filter((item) => String(item.id) !== String(hero.id));
-    const gridItems = items.slice(1).filter((item) => !feedIds.has(String(item.id)));
+    const heroFeed = (feed.items || []).filter((item) => String(item.id) !== String(hero.id) && (!story || String(item.id) !== String(story.id)));
+    let gridItems = items.slice(1).filter((item) => !feedIds.has(String(item.id)) && (!story || String(item.id) !== String(story.id)));
+    if (gridItems.length < 12) {
+      try {
+        const pageTwo = await api('/api/latest?page=2');
+        const knownGrid = new Set([...items, ...(feed.items || [])].map((item) => String(item.id)));
+        gridItems = [...gridItems, ...(pageTwo.items || []).filter((item) => item && item.id != null && !knownGrid.has(String(item.id)) && (!story || String(item.id) !== String(story.id)))];
+      } catch { /* the first page remains usable if page two is unavailable */ }
+    }
     app.innerHTML =
       '<section class="home-hero" aria-label="הידיעה האחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
       '<div class="home-hero-copy"><span class="hero-kicker">הידיעה האחרונה</span><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
@@ -214,9 +221,7 @@ async function renderHome() {
       const player = $('#storyPlayer');
       try {
         const article = await api('/api/article?id=' + encodeURIComponent(story.id));
-        const media = (article.video ? '<div class="video-wrap"><iframe src="' + esc(article.video) + '" title="' + esc(article.title) + '" allowfullscreen loading="lazy"></iframe></div>' : '') +
-          (article.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(article.audioEmbed) + '" title="האזנה ב־Spotify" loading="lazy"></iframe></div>' : '') +
-          (article.audio ? '<audio controls preload="none" src="' + esc(article.audio) + '"></audio>' : '');
+        const media = article.audio ? '<audio controls preload="metadata" src="' + esc(article.audio) + '"></audio>' : (article.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(article.audioEmbed) + '" title="נגן שמע" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></div>' : (article.video ? '<div class="video-wrap"><iframe src="' + esc(article.video) + '" title="' + esc(article.title) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe></div>' : ''));
         if (player) { if (media) player.innerHTML = media; else player.remove(); }
       } catch (err) { if (player) player.textContent = err.message; }
     }
@@ -359,10 +364,10 @@ async function renderPodcast() {
       return;
     }
     app.innerHTML = '<section class="page-head"><h1>פודקאסט COL</h1><p>' + items.length + ' פרקים מתוך הפיד המקורי.</p></section><div class="podcast-list">' + items.map((item) => {
-      const videoPlayer = item.video ? (/\.(?:mp4|webm)(?:\?|$)/i.test(item.video) ? '<video class="article-video" controls preload="metadata" src="' + esc(item.video) + '"></video>' : '<div class="video-wrap"><iframe src="' + esc(item.video) + '" title="' + esc(item.title) + '" allowfullscreen loading="lazy"></iframe></div>') : '';
-      const spotifyPlayer = item.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(item.audioEmbed) + '" title="האזנה ב־Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>' : '';
+      const videoPlayer = item.video ? (/\.(?:mp4|webm)(?:\?|$)/i.test(item.video) ? '<video class="article-video" controls preload="metadata" src="' + esc(item.video) + '"></video>' : '<div class="video-wrap"><iframe src="' + esc(item.video) + '" title="' + esc(item.title) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe></div>') : '';
+      const spotifyPlayer = item.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(item.audioEmbed) + '" title="נגן שמע" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>' : '';
       const audioPlayer = item.audio ? '<audio controls preload="metadata" src="' + esc(item.audio) + '"></audio>' : '';
-      const player = videoPlayer + spotifyPlayer + audioPlayer || '<a class="podcast-source-link" href="/article/' + item.id + '">לפתיחת הפרק באתר COL ←</a>';
+      const player = audioPlayer || spotifyPlayer || videoPlayer || '<a class="podcast-source-link" href="/article/' + item.id + '">לפתיחת הפרק באתר COL ←</a>';
       return '<article class="podcast-card">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<div><span class="tag-chip">' + esc(item.series) + '</span><h2>' + esc(item.title) + '</h2>' + (item.excerpt ? '<p>' + esc(clipText(item.excerpt, 220)) + '</p>' : '') + player + '<a href="' + '/article/' + item.id + '">לפרק המלא באתר ←</a></div></article>';
     }).join('') + '</div>';
     document.querySelectorAll('.podcast-card audio').forEach((audio) => {
