@@ -420,11 +420,18 @@ async function renderPodcast() {
       const spotifyPlayer = item.audioEmbed ? '<div class="audio-embed"><iframe src="' + esc(item.audioEmbed) + '" title="נגן שמע" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>' : '';
       const audioPlayer = item.audio ? '<audio controls preload="metadata" src="' + esc(item.audio) + '"></audio>' : '';
       const player = audioPlayer || spotifyPlayer || videoPlayer || '<a class="podcast-source-link" href="/article/' + item.id + '">לפתיחת הפרק באתר COL ←</a>';
-      return '<article class="podcast-card">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<div><span class="tag-chip">' + esc(item.series) + '</span><h2>' + esc(item.title) + '</h2>' + (item.excerpt ? '<p>' + esc(clipText(item.excerpt, 220)) + '</p>' : '') + player + '<a href="' + '/article/' + item.id + '">לפרק המלא באתר ←</a></div></article>';
+      const fallbackPlayer = audioPlayer && (spotifyPlayer || videoPlayer) ? '<div class="podcast-fallback" hidden>' + (spotifyPlayer || videoPlayer) + '</div>' : '';
+      return '<article class="podcast-card">' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<div><span class="tag-chip">' + esc(item.series) + '</span><h2>' + esc(item.title) + '</h2>' + (item.excerpt ? '<p>' + esc(clipText(item.excerpt, 220)) + '</p>' : '') + player + fallbackPlayer + '<a href="' + '/article/' + item.id + '">לפרק המלא באתר ←</a></div></article>';
     }).join('') + '</div>';
     document.querySelectorAll('.podcast-card audio').forEach((audio) => {
-      const removeBroken = () => { if (!Number.isFinite(audio.duration) || audio.duration <= 0) audio.remove(); };
-      audio.addEventListener('error', () => audio.remove(), { once: true });
+      const removeBroken = () => {
+        if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
+          audio.remove();
+          const fallback=audio.closest('.podcast-card')?.querySelector('.podcast-fallback');
+          if(fallback)fallback.hidden=false;
+        }
+      };
+      audio.addEventListener('error', removeBroken, { once: true });
       audio.addEventListener('loadedmetadata', removeBroken, { once: true });
     });
   } catch (err) { app.innerHTML = errorHTML(err.message); }
