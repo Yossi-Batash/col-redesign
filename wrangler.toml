@@ -6,9 +6,8 @@ pages_build_output_dir = "public"
 compatibility_date = "2026-12-10"
 compatibility_flags = ["nodejs_compat"]
 
-# Workers AI binding — used by functions/_lib/classify.js to classify fresh
-# articles into categories + kinds (free tier, llama-3-8b-instruct, small
-# batches, results cached per article in the edge cache).
+# Workers AI binding — used by functions/_lib/classify.js for one structured
+# classification request per endpoint using the active Llama 3.3 fast model.
 [ai]
 binding = "AI"
 
