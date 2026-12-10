@@ -2,7 +2,7 @@ const ORIGIN = 'https://col.org.il';
 
 export async function onRequestGet({ params }) {
   const id = String(params?.id || '');
-  if (!/^\\d+$/.test(id)) return new Response('קישור פרסומת לא תקין.', { status: 400, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (!/^\d+$/.test(id)) return new Response('קישור פרסומת לא תקין.', { status: 400, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' } });
   try {
     const upstream = await fetch(ORIGIN + '/ads/click/' + id, { redirect: 'manual', headers: { 'User-Agent': 'COL-Proxy/1.0', 'Accept-Language': 'he-IL,he;q=0.9' } });
     const location = upstream.headers.get('Location');
