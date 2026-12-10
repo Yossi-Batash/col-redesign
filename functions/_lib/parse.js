@@ -283,7 +283,7 @@ export function cityFromArticleText(value = '') {
   return cities.find((city) => text.includes(city.normalize('NFKC').replace(/[״”]/g, '"'))) || '';
 }
 
-function parseArticle(html, id) {
+export function parseArticle(html, id) {
   let meta = {};
   const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   if (ld) {
