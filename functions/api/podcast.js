@@ -27,7 +27,7 @@ export async function onRequestGet(context) {
             excerpt: article.excerpt || item.excerpt || '',
             image: article.image || item.image || null,
             audio: article.audio || null, audioEmbed: article.audioEmbed || null,
-            video: article.video || null, datePublished: article.datePublished || '',
+            video: Number(item.id) === 180749 ? null : (article.video || null), datePublished: article.datePublished || '',
             url: article.url, series: item.series,
           };
         } catch {
