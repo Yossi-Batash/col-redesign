@@ -599,3 +599,12 @@ html,body { max-width:100%; overflow-x:clip; }
 
 /* Remove the empty beige capsule from the footer copyright line. */
 .footer-bottom span:last-child{padding:0;background:transparent;border-radius:0}
+
+/* Round 4: media embeds need a visible player surface and controls. */
+.podcast-card .audio-embed iframe{display:block;width:100%;height:152px;min-height:152px;border:0}
+.podcast-card .video-wrap iframe,.story-player .video-wrap iframe{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0}
+.feed-slide-meta:empty{display:none}
+.home-layout{align-items:start}
+.home-main{align-self:start;min-width:0}
+.home-main>.grid{align-content:start}
+@media(max-width:1000px){.home-layout{align-items:stretch}}
