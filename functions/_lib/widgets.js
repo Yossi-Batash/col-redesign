@@ -98,7 +98,7 @@ export function parseHomepageDiary(html) {
   const heading=headings[headings.length-1],start=heading.index;
   const end=html.indexOf('שמחות אנ"ש',start);
   const block=html.slice(start,end>start?end:start+12000);
-  const customsAt=block.indexOf('לוח מנהגים');
+  const customsAt=block.indexOf('ימי חב״ד')>=0?block.indexOf('ימי חב״ד'):block.indexOf('לוח מנהגים');
   const memorialAt=block.indexOf('זכרון להולכים');
   const customsBlock=customsAt>=0?block.slice(customsAt,memorialAt>customsAt?memorialAt:block.length):'';
   const memorialBlock=memorialAt>=0?block.slice(memorialAt):'';
