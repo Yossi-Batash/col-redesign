@@ -237,7 +237,7 @@ async function renderArticle(id) {
       ${a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.title)}" referrerpolicy="no-referrer"><figcaption>${a.caption?esc(a.caption)+' · ':''}התוכן והתמונה: col.org.il</figcaption></figure>` : ''}
       <header class="article-head">
         ${a.tag ? `<span class="tag-chip">מדור: ${esc(a.tag)}</span>` : ''}<h1>${esc(a.title)}</h1>
-        <div class="article-meta"><span>${esc(a.author||'')}</span>${a.datePublished ? `<span>${IC.clock} ${fmtDate(a.datePublished)} • ${relTime(a.datePublished)}</span>` : ''}</div>
+        <div class="article-meta">${a.author?`<span>${esc(a.author)}</span>`:'' }${a.datePublished ? `<span>${IC.clock} ${fmtDate(a.datePublished)} • ${relTime(a.datePublished)}</span>` : ''}</div>
       </header>
       ${a.excerpt ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
       ${a.video ? `<div class="video-wrap"><iframe src="${esc(a.video)}" title="וידאו" allowfullscreen loading="lazy"></iframe></div>` : ''}
