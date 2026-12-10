@@ -426,8 +426,9 @@ async function renderPodcast() {
     document.querySelectorAll('.podcast-card audio').forEach((audio) => {
       const removeBroken = () => {
         if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
+          const card=audio.closest('.podcast-card');
           audio.remove();
-          const fallback=audio.closest('.podcast-card')?.querySelector('.podcast-fallback');
+          const fallback=card?.querySelector('.podcast-fallback');
           if(fallback)fallback.hidden=false;
         }
       };
