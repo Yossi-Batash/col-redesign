@@ -92,6 +92,16 @@ export function parseUpcomingWeddings(html) {
   return weddings;
 }
 
+export function parseHomepageDiary(html) {
+  const start=html.lastIndexOf('יומן חב״ד')>=0?html.lastIndexOf('יומן חב״ד'):html.lastIndexOf('יומן חב"ד');
+  if(start<0)return [];
+  const end=html.indexOf('סרטונים אחרונים',start);
+  const block=html.slice(start,end>start?end:start+12000);
+  const links=[...block.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>x.length>5&&!/לכל זכרון|ראשי|יומן חב״ד/.test(x));
+  const unique=[...new Set(links)];
+  return unique.length?[{key:'chabad',title:'ימי חב״ד',text:unique.join('\n\n')}]:[];
+}
+
 function cityFromText(text) {
   const known = ['קרית מלאכי','קריית מלאכי','כפר חב״ד','כפר חב"ד','ירושלים','צפת','לוד','רחובות','ראשון לציון','אלעד','ביתר','מגדל העמק','פתח תקוה','קריית גת','בית שמש','קראון הייטס','לונדון','פריז','מוסקבה','קייב','מלבורן','יוהנסבורג','מונטריאול','אנטוורפן','ניו יורק','מיאמי','לוס אנג׳לס','חיפה','באר שבע','תל אביב'];
   if (text.includes('קרית מלאכי') || text.includes('קריית מלאכי')) return 'קרית מלאכי';
