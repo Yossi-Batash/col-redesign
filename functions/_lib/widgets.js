@@ -78,13 +78,13 @@ export function parseUpcomingWeddings(html) {
   if (start < 0) return [];
   const end = html.indexOf('הכי נצפים', start);
   const block = html.slice(start, end > start ? end : start + 50000);
-  const flat = stripTags(block).replace(/\\s+/g, ' ').trim();
-  const re = /([א-ת״׳']{1,12}\\s+[א-ת״׳']{1,16})\\s+חתונה\\s+(היום|בעוד\\s+\\d+\\s+ימים)\\s+(חתונת.{5,350}?)(?=\\s+(?:בית|אוהל|אולם|היכל|הפרדס)|\\s+[א-ת״׳']{1,12}\\s+[א-ת״׳']{1,16}\\s+חתונה|$)\\s+((?:בית|אוהל|אולם|היכל|הפרדס)[^.]{0,100}?)(?=\\s+[א-ת״׳']{1,12}\\s+[א-ת״׳']{1,16}\\s+חתונה|$)/g;
+  const flat = stripTags(block).replace(/\s+/g, ' ').trim();
+  const re = /([א-ת״׳']{1,12}\s+[א-ת״׳']{1,16})\s+חתונה\s+(היום|בעוד\s+\d+\s+ימים)\s+(חתונת.{5,350}?)(?=\s+(?:בית|אוהל|אולם|היכל|הפרדס)|\s+[א-ת״׳']{1,12}\s+[א-ת״׳']{1,16}\s+חתונה|$)\s+((?:בית|אוהל|אולם|היכל|הפרדס)[^.]{0,100}?)(?=\s+[א-ת״׳']{1,12}\s+[א-ת״׳']{1,16}\s+חתונה|$)/g;
   const weddings = [], seen = new Set();
   let m;
   while ((m = re.exec(flat))) {
     const date = m[2].trim(), couple = m[3].trim(), hall = m[4].trim();
-    const key = couple.replace(/\\s+/g, ' ').replace(/[׳״']/g, '').trim();
+    const key = couple.replace(/\s+/g, ' ').replace(/[׳״']/g, '').trim();
     if (!key || seen.has(key)) continue;
     seen.add(key);
     weddings.push({ id:key, title:couple, couple, date, hall, city:'', url:'', addUrl:null });
