@@ -99,14 +99,14 @@ export function parseHomepageDiary(html) {
   const endCandidates=[html.indexOf('שמחות אנ״ש',start),html.indexOf('שמחות אנ"ש',start),html.indexOf('הכי נצפים',start)].filter(x=>x>start);
   const end=endCandidates.length?Math.min(...endCandidates):Math.min(html.length,start+18000);
   const block=html.slice(start,end);
-  const anchors=[...block.matchAll(/<a\\b[^>]*>([\\s\\S]*?)<\\/a>/gi)].map(m=>stripTags(m[1]).replace(/\\s+/g,' ').trim()).filter(x=>x.length>4);
+  const anchors=[...block.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>x.length>4);
   const customs=[...new Set(anchors.filter(x=>!/יומן חב[״"]ד|ימי חב[״"]ד|לוח מנהגים|ראשי|חדשות/.test(x)))];
-  const text=stripTags(block).replace(/\\s+/g,' ').trim();
-  const content=customs.length?customs.join('\\n\\n'):text.slice(0,6000);
+  const text=stripTags(block).replace(/\s+/g,' ').trim();
+  const content=customs.length?customs.join('\n\n'):text.slice(0,6000);
   const sections=[];
   if(content.length>8)sections.push({key:'chabad',title:'ימי חב״ד',text:content});
   const memorialAt=html.lastIndexOf('זכרון להולכים');
-  if(memorialAt>=0){const memorialEnd=html.indexOf('שמחות אנ״ש',memorialAt);const memorialBlock=html.slice(memorialAt,memorialEnd>memorialAt?memorialEnd:memorialAt+10000);const names=[...memorialBlock.matchAll(/<a\\b[^>]*>([\\s\\S]*?)<\\/a>/gi)].map(m=>stripTags(m[1])).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));if(names.length)sections.push({key:'memorial',title:'זכרון להולכים',text:[...new Set(names)].join('\\n\\n')});}
+  if(memorialAt>=0){const memorialEnd=html.indexOf('שמחות אנ״ש',memorialAt);const memorialBlock=html.slice(memorialAt,memorialEnd>memorialAt?memorialEnd:memorialAt+10000);const names=[...memorialBlock.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1])).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));if(names.length)sections.push({key:'memorial',title:'זכרון להולכים',text:[...new Set(names)].join('\n\n')});}
   return sections;
 }
 
