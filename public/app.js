@@ -353,13 +353,13 @@ async function renderMazalTov(){
  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
 async function renderShluchimStory(){
- setActiveNav('#/shluchim-story');app.innerHTML='<div class="state">טוען שלוחים סטורי…</div>';
- try{
-  const data=await api('/api/latest?page=1&fast=1'),items=(data.items||[]).filter(x=>(x.tag||'').trim().startsWith('שלוחים סטורי')),groups=new Map();
-  items.forEach(x=>{const text=(x.excerpt||x.title||'').trim(),city=(text.match(/^([^,–-]{2,35})\s*[-–]/)||[])[1]||'שלוחים ברחבי העולם';if(!groups.has(city))groups.set(city,[]);groups.get(city).push(x);});
-  app.innerHTML='<section class="page-head"><h1>שלוחים סטורי</h1><p>סיפורי שליחות מהקהילות ברחבי העולם.</p></section>'+(groups.size?[...groups].map(([city,list])=>'<section class="story-group"><div class="section-head"><h2>'+esc(city)+'</h2></div><div class="grid">'+list.map(cardHTML).join('')+'</div></section>').join(''):'<div class="state">אין כרגע סיפורי שלוחים בפיד.</div>');
-  observeReveals();
- }catch(err){app.innerHTML=errorHTML(err.message);}
+  setActiveNav('#/shluchim-story');app.innerHTML='<div class="state">טוען שלוחים סטורי…</div>';
+  try{
+   const data=await api('/api/latest?page=1&fast=1'),items=data.shluchimStory||[],groups=new Map();
+   items.forEach(x=>{if(!groups.has(x.city))groups.set(x.city,[]);groups.get(x.city).push(x);});
+   app.innerHTML='<section class="page-head"><h1>שלוחים סטורי</h1><p>פרקי הסדרה לפי ערי השליחות.</p></section>'+(groups.size?[...groups].map(([city,list])=>'<section class="story-group"><div class="section-head"><h2>'+esc(city)+'</h2></div><div class="story-episodes">'+list.map(x=>'<article class="story-episode"><strong>'+esc(x.title)+'</strong><span>פרק '+x.number+'</span></article>').join('')+'</div></section>').join(''):'<div class="state">לא נמצאו פרקי שלוחים סטורי בדף המקור.</div>');
+   observeReveals();
+  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
 async function renderDiary(){
  setActiveNav('#/diary');app.innerHTML='<div class="state">טוען יומן חב״ד…</div>';
