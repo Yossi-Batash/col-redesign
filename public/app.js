@@ -5,6 +5,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const nav = $('#mainNav');
 const strip = $('#catStrip');
+const footerCats = $('#footerCats');
 
 const esc = (s = '') =>
   s.replace(/קריית מלאכי/g, 'קרית מלאכי').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
@@ -509,6 +510,7 @@ async function initChrome() {
     SECTIONS = meta.sections || [];
     nav.innerHTML = '<a href="#/">ראשי</a><a href="#/feed">פיד</a>';
     if (strip) strip.innerHTML = '';
+    if (footerCats) footerCats.innerHTML = '<a href="#/podcast">פודקאסט</a><a href="#/diary">יומן חב״ד</a><a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a>';
 
     setActiveNav(location.hash || '#/');
   } catch { /* nav stays empty; pages still work via API */ }
