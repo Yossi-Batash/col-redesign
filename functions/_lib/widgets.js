@@ -51,12 +51,14 @@ function matchingDivs(html, token) {
 }
 
 export function parseBanners(html) {
-  const between = matchingDivs(html, 'banner_between_news_big').map((b) => bannerFromBlock(b, 'between')).find(Boolean) || null;
-  const global = matchingDivs(html, 'banner_global_top').flatMap((b) => {
+  const rootIndex = html.indexOf('bannerBlock');
+  const bannerHtml = rootIndex >= 0 ? divBlockAt(html, rootIndex) : html;
+  const between = matchingDivs(bannerHtml, 'banner_between_news_big').map((b) => bannerFromBlock(b, 'between')).find(Boolean) || null;
+  const global = matchingDivs(bannerHtml, 'banner_global_top').flatMap((b) => {
     const items = [...b.matchAll(/<a\b[\s\S]*?<\/a>/gi)].map((m) => bannerFromBlock(m[0], 'global')).filter(Boolean);
     return items.length ? items : [bannerFromBlock(b, 'global')].filter(Boolean);
   }).slice(0, 4);
-  const ear = matchingDivs(html, 'ear_banner').map((b) => bannerFromBlock(b, 'ear')).find(Boolean) || null;
+  const ear = matchingDivs(bannerHtml, 'ear_banner').map((b) => bannerFromBlock(b, 'ear')).find(Boolean) || null;
   const click = html.indexOf('/ads/click/11862') >= 0 ? html.indexOf('/ads/click/11862') : html.indexOf('11862');
   const whatsapp = click >= 0 ? bannerFromBlock(divBlockAt(html, click), 'whatsapp') : null;
   return { between, global, ear, whatsapp };
