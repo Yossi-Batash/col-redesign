@@ -301,7 +301,7 @@ function parseArticle(html, id) {
   const mediaSection = mediaEnd > 0 ? mediaBlock.slice(0, mediaEnd) : mediaBlock;
   const videoM = mediaSection.match(/<(?:iframe|video)[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
     || mediaSection.match(/<source[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+\.(?:mp4|webm)(?:\?[^"']*)?)["']/i)
-    || mediaSection.match(/<a\b[^>]*href=["'](https?:\/\/(?:www\.)?youtube\.com\/(?:embed\/|watch\?v=)[^"']+)["']/i);
+    || mediaSection.match(/<a\b[^>]*href=["'](https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/(?:embed\/|watch\?v=)[^"']+)["']/i);
   const audioM = mediaSection.match(/<(?:audio|source)[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i)
     || mediaSection.match(/<a\b[^>]*href=["'](https?:\/\/[^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/i)
     || html.match(/<meta\b[^>]*(?:property|name)=["']og:audio(?::url)?["'][^>]*content=["'](https?:\/\/[^"']+)["']/i);
@@ -311,7 +311,7 @@ function parseArticle(html, id) {
     const value = decodeEntities(raw).replace(/&amp;/g, '&');
     const spotify = value.match(/open\.spotify\.com\/(?:embed\/)?(episode|show|track)\/([A-Za-z0-9]+)/i);
     if (spotify) return 'https://open.spotify.com/embed/' + spotify[1] + '/' + spotify[2];
-    const youtube = value.match(/youtube\.com\/(?:embed\/|watch\?v=)([A-Za-z0-9_-]{6,})/i);
+    const youtube = value.match(/(?:youtube\.com|youtube-nocookie\.com)\/(?:embed\/|watch\?v=)([A-Za-z0-9_-]{6,})/i);
     if (youtube) return 'https://www.youtube.com/embed/' + youtube[1];
     return value;
   };
