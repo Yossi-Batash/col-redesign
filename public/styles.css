@@ -596,3 +596,6 @@ html,body { max-width:100%; overflow-x:clip; }
 .feed-slide h3,.feed-slide p{overflow-wrap:normal;word-break:normal}
 .sidebar-event{min-height:64px;line-height:1.45;overflow-wrap:anywhere}
 .podcast-source-link{display:inline-block;margin:8px 0;font-weight:700;color:var(--red)}
+
+/* Remove the empty beige capsule from the footer copyright line. */
+.footer-bottom span:last-child{padding:0;background:transparent;border-radius:0}
