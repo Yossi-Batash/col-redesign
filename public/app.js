@@ -75,6 +75,15 @@ function clipText(value='',limit=170){
   if(!chosen)return text;
   return text.slice(0,chosen.index+1).trimEnd()+(chosen.index+1<text.length?'…':'');
 }
+function mazalTextHTML(item){
+  let html=esc(String(item.text||''));
+  for(const phrase of item.emphasis||[]){
+    const safe=esc(phrase);
+    if(safe)html=html.replace(safe,'<strong>'+safe+'</strong>');
+  }
+  return html;
+}
+
 function newsTimestamp(item){
   const published=Date.parse(item.datePublished||'');if(Number.isFinite(published))return published;
   const label=String(item.dateText||'');
@@ -173,11 +182,14 @@ async function renderHome() {
   setActiveNav('#/');
   app.innerHTML = skeletonHTML(6);
   try {
-    const results = await Promise.allSettled([api('/api/latest?page=1&fast=1'), api('/api/feed'), api('/api/mazlat'), api('/api/events')]);
-    const latest = results[0].status === 'fulfilled' ? results[0].value : {items:[],sidebar:[],shluchimStory:[]};
-    const feed = results[1].status === 'fulfilled' ? results[1].value : {items:[]};
-    const mazal = results[2].status === 'fulfilled' ? results[2].value : {items:[]};
-    const events = results[3].status === 'fulfilled' ? results[3].value : {weddings:[],sections:[]};
+    const feedPromise = api('/api/feed').catch(() => ({items:[]}));
+    const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
+    const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
+    const results = await Promise.allSettled([api('/api/latest?page=1&fast=1')]);
+    const latest = results[0].status === 'fulfilled' ? results[0].value : {items:[],hero:null,sidebar:[],shluchimStory:[]};
+    const feed = {items:[]};
+    const mazal = {items:[]};
+    const events = {weddings:[],sections:[]};
     latestCache[1] = latest;
     const items = (latest.items || []).filter((item) => item && item.id != null).sort((a, b) => newsTimestamp(b) - newsTimestamp(a));
     if (!items.length) { app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
@@ -210,13 +222,6 @@ async function renderHome() {
     const isStoryDuplicate = (item) => story && (String(item.id) === String(story.id) || excludedStoryText.test([item.title,item.excerpt].join(' ')));
     const heroFeed = (feed.items || []).filter((item) => !excludedHeroIds.has(String(item.id)) && !isStoryDuplicate(item));
     let gridItems = items.filter((item) => !excludedHeroIds.has(String(item.id)) && !feedIds.has(String(item.id)) && !isStoryDuplicate(item));
-    if (gridItems.length < 12) {
-      try {
-        const pageTwo = await api('/api/latest?page=2');
-        const knownGrid = new Set([...items, ...(feed.items || [])].map((item) => String(item.id)));
-        gridItems = [...gridItems, ...(pageTwo.items || []).filter((item) => item && item.id != null && !knownGrid.has(String(item.id)) && !isStoryDuplicate(item))];
-      } catch { /* the first page remains usable if page two is unavailable */ }
-    }
     app.innerHTML =
       '<section class="home-hero" aria-label="הידיעה האחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
       '<div class="home-hero-copy"><span class="hero-kicker">הידיעה האחרונה</span><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
@@ -229,6 +234,41 @@ async function renderHome() {
       mediaWidget('סרטונים אחרונים', widgetItems('סרטונים')) +
       mediaWidget('היום בהיסטוריה', widgetItems('היום לפני')) + '</aside></div>';
     wireFeedCarousel();
+    // Secondary panels load after the first screen is interactive.
+    feedPromise.then((data) => {
+      const excluded = new Set([hero.id, latest.hero && latest.hero.id, feed.hero && feed.hero.id].filter((id) => id != null).map(String));
+      const storyPattern = /טומסק|קמינסקי|שלוחים\s*סטורי/i;
+      const slides = (data.items||[]).filter((item)=>item&&item.id!=null&&!excluded.has(String(item.id))&&!(story&& (String(item.id)===String(story.id)||storyPattern.test([item.title,item.excerpt].join(' ')))));
+      const section=$('.home-feed'); if(section)section.outerHTML=feedCarouselMarkup(slides);
+      const feedIds=new Set((data.items||[]).map((item)=>String(item.id)));
+      document.querySelectorAll('#homeGrid .news-card').forEach((card)=>{
+        const link=card.querySelector('a[href^="/article/"]'),match=link&&link.getAttribute('href').match(/\/article\/(\d+)/);
+        if(match&&feedIds.has(match[1]))card.remove();
+      });
+      wireFeedCarousel();
+    });
+    mazalPromise.then((data)=>{
+      const section=[...document.querySelectorAll('.home-sidebar .sidebar-widget')].find((node)=>node.querySelector('h3')?.textContent.trim()==='מזל טוב');
+      if(!section)return;
+      const list=(data.items||[]).slice(0,6);
+      section.innerHTML='<h3>מזל טוב</h3>'+(list.length?list.map((item)=>'<article class="sidebar-mazal">'+(item.image?'<img src="'+esc(item.image)+'" alt="" loading="lazy">':'')+'<p>'+mazalTextHTML({text:clipText(item.text,115),emphasis:item.emphasis})+'</p></article>').join(''):'<p class="source-note">אין כרגע ברכות זמינות במקור.</p>')+'<a href="#/mazal-tov">לכל הברכות ←</a>';
+    });
+    eventsPromise.then((data)=>{
+      const sections=[...document.querySelectorAll('.home-sidebar .sidebar-widget')];
+      const eventSection=sections.find((node)=>node.querySelector('h3')?.textContent.trim()==='לוח אירועים');
+      const diarySection=sections.find((node)=>node.querySelector('h3')?.textContent.trim()==='יומן חב״ד');
+      const weddings=(data.weddings||[]).slice(0,6), diary=(data.sections||[]).slice(0,3);
+      if(eventSection)eventSection.innerHTML='<h3>לוח אירועים</h3>'+(weddings.length?weddings.map((item)=>'<article class="sidebar-event"><strong>'+esc(item.date||'')+'</strong><span>'+esc(item.couple||item.title)+'</span><small>'+esc(item.hall||'')+'</small></article>').join(''):'<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>')+'<a href="#/diary">ללוח המלא ←</a>';
+      if(diarySection)diarySection.innerHTML='<h3>יומן חב״ד</h3>'+(diary.length?diary.map((item)=>'<article class="sidebar-diary"><strong>'+esc(item.title)+'</strong><p>'+esc(clipText(item.text,140))+'</p></article>').join(''):'<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>')+'<a href="#/diary">לפתיחת היומן ←</a>';
+    });
+    if (gridItems.length < 12) {
+      api('/api/latest?page=2').then((pageTwo)=>{
+        const known=new Set([...items,...(feed.items||[])].map((item)=>String(item.id)));
+        const extra=(pageTwo.items||[]).filter((item)=>item&&item.id!=null&&!known.has(String(item.id))&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item));
+        if(extra.length)$('#homeGrid')?.insertAdjacentHTML('beforeend',extra.map(cardHTML).join(''));
+        observeReveals();
+      }).catch(()=>{});
+    }
     if (story) {
       const player = $('#storyPlayer');
       try {
@@ -456,7 +496,7 @@ async function renderMazalTov(){
  try{
   const data=await api('/api/mazlat'),items=(data.items||[]).filter(x=>x.text&&x.text.length>24&&!x.text.includes('@media')&&!x.text.includes('ראשי רדיו')),cities=[...new Set(items.map(x=>x.city).filter(Boolean))].sort();
   app.innerHTML='<section class="page-head"><h1>מזל טוב <span class="count" id="mazalCount">'+items.length+' ברכות</span></h1><p>שמחות אנ״ש ועדכונים מהקהילות.</p></section><div class="widget-toolbar"><label>סינון לפי עיר<select id="mazalCity"><option value="">כל הערים</option>'+cities.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><div class="widget-tabs"><button class="active" data-type="all">הכל</button><button data-type="shidduch">בקשרי שידוכין</button><button data-type="born">נולדו</button></div></div><div class="mazal-grid" id="mazalGrid"></div><div class="load-more-wrap"><button class="btn" id="mazalMore" hidden>טען עוד</button></div><div class="state" id="mazalEmpty" hidden>לא נמצאו שמחות בסינון שבחרתם.</div><p class="source-note">המידע מוצג עם קישור למקור באתר COL.</p>';
-  let type='all',limit=20;const draw=()=>{const city=$('#mazalCity').value,visible=items.filter(x=>(type==='all'||x.type===type)&&(!city||x.city===city));$('#mazalGrid').innerHTML=visible.slice(0,limit).map(x=>'<article class="mazal-card">'+(x.image?'<img src="'+esc(x.image)+'" alt="" loading="lazy">':'')+'<div>'+(x.city?'<span class="mazal-city">'+esc(x.city)+'</span>':'')+'<p>'+esc(x.text)+'</p>'+('<small>תאריך: '+esc(x.dateText||'לא צוין במקור')+'</small>')+'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">למקור ב-COL ←</a></div></article>').join('');$('#mazalEmpty').hidden=visible.length>0;$('#mazalCount').textContent=visible.length+' ברכות';$('#mazalMore').hidden=visible.length<=limit;};
+  let type='all',limit=20;const draw=()=>{const city=$('#mazalCity').value,visible=items.filter(x=>(type==='all'||x.type===type)&&(!city||x.city===city));$('#mazalGrid').innerHTML=visible.slice(0,limit).map(x=>'<article class="mazal-card">'+(x.image?'<img src="'+esc(x.image)+'" alt="" loading="lazy">':'')+'<div>'+(x.city?'<span class="mazal-city">'+esc(x.city)+'</span>':'')+'<p>'+mazalTextHTML(x)+'</p>'+('<small>תאריך: '+esc(x.dateText||'לא צוין במקור')+'</small>')+'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">למקור ב-COL ←</a></div></article>').join('');$('#mazalEmpty').hidden=visible.length>0;$('#mazalCount').textContent=visible.length+' ברכות';$('#mazalMore').hidden=visible.length<=limit;};
   $('#mazalCity').addEventListener('change',()=>{limit=20;draw();});document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{type=b.dataset.type;limit=20;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));draw();}));$('#mazalMore').addEventListener('click',()=>{limit+=20;draw();});draw();
  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
