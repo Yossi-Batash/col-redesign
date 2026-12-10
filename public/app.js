@@ -264,8 +264,7 @@ async function renderHome() {
     if (gridItems.length < 20) {
       Promise.all([api('/api/latest?page=2'),api('/api/latest?page=3')]).then((pages)=>{
         const known=new Set(items.map((item)=>String(item.id)));
-        const extra=pages.flatMap((page)=>page.items||[]).filter((item)=>item&&item.id!=null&&!known.has(String(item.id))&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item));
-        extra.forEach((item)=>known.add(String(item.id)));
+        const extra=pages.flatMap((page)=>page.items||[]).filter((item)=>item&&item.id!=null&&!known.has(String(item.id))&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item)&&known.add(String(item.id)));
         if(extra.length)$('#homeGrid')?.insertAdjacentHTML('beforeend',extra.map(cardHTML).join(''));
         observeReveals();
       }).catch(()=>{});
