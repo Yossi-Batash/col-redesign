@@ -1,0 +1,36 @@
+name: Node syntax checks
+on:
+  push:
+    branches:
+      - main
+      - fix/col-round-1-cloudflare-ui-hebrew
+  pull_request:
+    branches:
+      - main
+jobs:
+  node-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check changed JavaScript files
+        run: |
+          for file in \
+            functions/_lib/fetch-col.js \
+            functions/_lib/classify.js \
+            functions/_lib/parse.js \
+            functions/_lib/widgets.js \
+            functions/api/latest.js \
+            functions/api/category.js \
+            functions/api/article.js \
+            functions/api/feed.js \
+            functions/api/sitemap.js \
+            functions/api/meta.js \
+            functions/api/mazlat.js \
+            functions/api/events.js \
+            'functions/api/ads/click/[id].js' \
+            public/app.js; do
+            node --check --input-type=module < "$file"
+          done
