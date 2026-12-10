@@ -129,7 +129,7 @@ export function parseEvents(html) {
     const title=h.title;
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
     if (sections.some((x)=>x.title===title)) continue;
-    sections.push({ key,title,text:plainSection(body),html:body.slice(0,16000) });
+    sections.push({ key,title,text:plainSection(body) });
   }
   const h1=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   const dateRibbon=[...html.matchAll(/<a\b[^>]*href="([^"]*(?:events|date)[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)]
