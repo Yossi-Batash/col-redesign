@@ -33,7 +33,7 @@ function bannerFromBlock(block, type) {
   const image = imageFrom(block);
   if (!image) return null;
   const href = linkFrom(block);
-    const idMatch = candidate.block.match(/(?:data-id|id)="(\d+)"/);
+  const idMatch = (href + ' ' + block).match(/ads\/click\/(\d+)/i) || (href + ' ' + block).match(/ad(?:s)?[_-]?id[=: ]+(\d+)/i);
   return { type, image, href: idMatch ? '/api/ads/click/' + idMatch[1] : href || image, adId: idMatch ? Number(idMatch[1]) : null };
 }
 
