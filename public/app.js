@@ -262,7 +262,7 @@ async function renderHome() {
     const heroFeed = (feed.items || []).filter((item) => !excludedHeroIds.has(String(item.id)) && !isStoryDuplicate(item));
     let gridItems = items.filter((item) => !excludedHeroIds.has(String(item.id)) && !feedIds.has(String(item.id)) && !isStoryDuplicate(item));
     app.innerHTML =
-      '<section class="home-hero" aria-label="הידיעה האחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
+      '<section class="home-hero" aria-label="כתבה ראשית">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
       '<div class="home-hero-copy"><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
       (hero.excerpt ? '<p>' + esc(clipText(hero.excerpt, 250)) + '</p>' : '') + '<a class="hero-read" href="/article/' + hero.id + '">לכתבה המלאה ←</a></div></section>' +
       feedCarouselMarkup(heroFeed) + '<div class="home-layout"><main class="home-main"><div class="section-head"><h2>כל החדשות</h2></div><div class="grid" id="homeGrid">' + gridItems.map(cardHTML).join('') + '</div><div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div></main>' +
