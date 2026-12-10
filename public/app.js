@@ -26,6 +26,7 @@ const IC = {
 };
 
 let CATEGORIES = [];
+let SECTIONS = [];
 let latestCache = {}; // page -> data
 let sitemapCache = null;
 
@@ -145,7 +146,8 @@ async function renderHome() {
     api('/api/latest?page=1').then(fresh=>{latestCache[1]=fresh;try{localStorage.setItem('col-home-cache',JSON.stringify(fresh));}catch{}}) .catch(()=>{});
     const items=(data.items||[]).filter((it)=>it&&it.id!=null);
     if(!items.length){app.innerHTML='<div class="state"><p>אין חדשות כרגע — נסו לרענן בעוד כמה דקות.</p></div>';return;}
-    const categories=CATEGORIES.map((c)=>`<a class="category-pill" href="#/category/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
+    const homeItems=[...CATEGORIES.map(c=>({...c,route:'category'})),...SECTIONS.slice(0,4).map(c=>({...c,route:'section'}))];
+    const categories=homeItems.map((c)=>`<a class="category-pill" href="#/${c.route}/${c.id}">${esc(c.name)} <span>←</span></a>`).join('');
     const sourceSidebar=(data.sidebar||[]).map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join('');
     const slides=items.slice(0,9);
     app.innerHTML=`
@@ -222,6 +224,17 @@ async function renderCategory(id) {
       });
     }
   } catch (err) { app.innerHTML = errorHTML(err.message); }
+}
+
+async function renderSection(id) {
+  const section=SECTIONS.find(x=>x.id===Number(id)),name=section?section.name:'מדור';
+  setActiveNav(\`#/section/\${id}\`);
+  app.innerHTML=\`<div class="page-head"><h1>\${esc(name)}</h1><p>טוען כתבות…</p></div>\`+skeletonHTML(8);
+  try{
+    const data=await api(\`/api/section?id=\${id}&page=1\`);
+    app.innerHTML=\`<div class="page-head"><h1>\${esc(data.name)} <span class="count">\${data.count} כתבות</span></h1><p>מתוך col.org.il — <a href="\${esc(data.source)}" target="_blank" rel="noopener">col.org.il ←</a></p></div><div class="grid category-grid" id="sectionGrid">\${data.items.map(cardHTML).join('')}</div>\${data.hasMore?'<div class="load-more-wrap"><button class="btn" id="sectionMore">טען עוד</button></div>':''}\`;
+    observeReveals();const more=$('#sectionMore');if(more){let page=1;const known=new Set(data.items.map(x=>String(x.id)));more.addEventListener('click',async e=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='טוען…';try{const next=await api(\`/api/section?id=\${id}&page=\${page+1}\`);page++;const unique=(next.items||[]).filter(x=>!known.has(String(x.id)));unique.forEach(x=>known.add(String(x.id)));if(unique.length)$('#sectionGrid').insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));if(!unique.length||!next.hasMore)btn.remove();}catch(err){toast(err.message);}if(btn.isConnected){btn.disabled=false;btn.textContent='טען עוד';}});}
+  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
 
 /* ---------- article page ---------- */
@@ -364,6 +377,7 @@ function route() {
   document.getElementById('progress').style.width = '0%';
   if (path === 'article') return param ? renderArticle(param) : renderHome();
   if (path === 'category') return param ? renderCategory(param) : renderHome();
+   if (path === 'section') return param ? renderSection(param) : renderHome();
   if (path === 'feed') return renderFeed();
   if (path === 'zmanim') return renderZmanim();
   if (path === 'mazal-tov') return renderMazalTov();
@@ -383,10 +397,11 @@ async function initChrome() {
   try {
     const meta = await api('/api/meta');
     CATEGORIES = meta.categories;
+    SECTIONS = meta.sections || [];
     const main = CATEGORIES.slice(0, 5);
     nav.innerHTML = `<a href="#/">ראשי</a>` + main.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/feed">הפיד</a>`;
-    strip.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
-    footerCats.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
+    strip.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + SECTIONS.slice(0,4).map((c) => `<a href="#/section/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
+    footerCats.innerHTML = CATEGORIES.map((c) => `<a href="#/category/${c.id}">${esc(c.name)}</a>`).join('') + SECTIONS.slice(0,4).map((c) => `<a href="#/section/${c.id}">${esc(c.name)}</a>`).join('') + `<a href="#/zmanim">זמני היום</a><a href="#/mazal-tov">מזל טוב</a><a href="#/shluchim-story">שלוחים סטורי</a><a href="#/diary">יומן חב״ד</a>`;
     setActiveNav(location.hash || '#/');
   } catch { /* nav stays empty; pages still work via API */ }
 
