@@ -133,7 +133,7 @@ function feedCarouselMarkup(items) {
       const city = item.city ? '<span>⌖ ' + esc(item.city) + '</span>' : '';
       const time = item.datePublished ? relTime(item.datePublished) : (/לפני|אתמול|עכשיו/.test(item.dateText || '') ? item.dateText : 'זמן הפרסום לא צוין');
       const image = item.image ? '<img src="' + esc(item.image) + '" alt="" loading="' + (index < 3 ? 'eager' : 'lazy') + '" referrerpolicy="no-referrer">' : '<div class="feed-image-fallback">COL</div>';
-      return '<article class="feed-slide"><a class="feed-slide-image" href="/article/' + item.id + '">' + image + '</a><div class="feed-slide-progress"><i></i></div><div class="feed-slide-meta"><span>⌖ ' + esc(city) + '</span><time>' + esc(time) + '</time></div><h3><a href="/article/' + item.id + '">' + esc(clipText(item.title, 105)) + '</a></h3><p>' + esc(clipText(item.excerpt || '', 150)) + '</p></article>';
+      return '<article class="feed-slide"><a class="feed-slide-image" href="/article/' + item.id + '">' + image + '</a><div class="feed-slide-progress"><i></i></div><div class="feed-slide-meta">' + city + '<time>' + esc(time) + '</time></div><h3><a href="/article/' + item.id + '">' + esc(clipText(item.title, 105)) + '</a></h3><p>' + esc(clipText(item.excerpt || '', 150)) + '</p></article>';
     }).join('') +
     '</div></div><div class="feed-carousel-dots" id="feedCarouselDots">' + Array.from({length:dots}, (_,i) => '<button type="button" data-feed-dot="' + i + '" class="' + (i === 0 ? 'active' : '') + '" aria-label="קבוצת פיד ' + (i+1) + '"></button>').join('') + '</div></div></section>';
 }
