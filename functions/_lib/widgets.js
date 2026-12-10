@@ -180,6 +180,7 @@ export function parseMazlat(html) {
       id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
       text, type, city: cityFromText(text), dateText: dateMatch ? dateMatch[0] : '',
       image: imageFrom(candidate.block), url: linkFrom(candidate.block) || ORIGIN + '/mazlat',
+      emphasis: [...candidate.block.matchAll(/<(?:strong|b)\\b[^>]*>([\\s\\S]*?)<\\/(?:strong|b)>/gi)].map((match) => stripTags(match[1]).trim()).filter((value) => value.length > 2 && text.includes(value)),
     });
     if (items.length >= 80) break;
   }
@@ -224,6 +225,13 @@ export function parseEvents(html) {
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
     if (sections.some((x)=>x.title===title)) continue;
     sections.push({ key,title,text:key==='memorial'?memorialParagraphs(body):plainSection(body) });
+  }
+  const sectionKeys=new Set();
+  for(let i=sections.length-1;i>=0;i-=1){
+    const normalized=sections[i].text.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/יום שישי/g,'יום שישי').replace(/\s+/g,' ').trim();
+    const key=normalized.slice(0,1200);
+    if(!key||sectionKeys.has(key))sections.splice(i,1);
+    else sectionKeys.add(key);
   }
   const h1=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   const dateRibbon=[...html.matchAll(/<a\b([^>]*href=["']([^"']*(?:events|date)[^"']*)["'][^>]*)>([\s\S]*?)<\/a>/gi)]
