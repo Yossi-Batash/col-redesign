@@ -227,6 +227,7 @@ async function renderArticle(id) {
       ${a.excerpt ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
       ${a.video ? `<div class="video-wrap"><iframe src="${esc(a.video)}" title="וידאו" allowfullscreen loading="lazy"></iframe></div>` : ''}
       <div class="article-body">${a.bodyHtml || ''}</div>
+      ${adHTML(a.banners?.whatsapp, "article-whatsapp-ad")}
       <div class="article-actions">
         <span class="lbl">שיתוף:</span>
         <button class="share-btn icon-only" id="copyLink" aria-label="העתקת קישור" title="העתקת קישור">${IC.link}</button>
