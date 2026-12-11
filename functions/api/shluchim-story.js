@@ -122,6 +122,9 @@ export async function onRequestGet(context) {
         item.videoContentType=verification?.contentType||'';
         item.videoError=verification?.error||(!verification?'HEAD verifier did not return a result':'');
         item.videoFinalUrl=verification?.finalUrl||item.videoCandidate;
+        delete item.videoCandidate;
+        delete item.videoError;
+        delete item.videoFinalUrl;
       }
       return jsonResponse({items,count:items.length,source:'https://col.org.il/main',expectedCount:27,
         videoVerifiedCount:items.filter(item=>item.videoVerified).length,
