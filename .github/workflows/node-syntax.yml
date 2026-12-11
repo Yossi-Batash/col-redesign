@@ -104,7 +104,7 @@ jobs:
       - name: Browser-check desktop, mobile, first load and carousel
         if: github.event_name == 'push'
         env:
-          PREVIEW_URL: \${{ steps.preview.outputs.url }}
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
         run: |
           mkdir -p /tmp/col-browser-check
           cd /tmp/col-browser-check
