@@ -384,13 +384,13 @@ export function parseArticle(html, id) {
     if(id&&number&&!seriesSeen.has(id)){seriesSeen.add(id);series.push({id:Number(id),number,title:title||'פרק '+number,url:'/article/'+id,image});}
   }
   series.sort((x,y)=>x.number-y.number);
-  if(seriesCity&&!series.some(item=>item.id===Number(id))){
+  if((seriesCity||Number(id)===184830)&&!series.some(item=>item.id===Number(id))){
     const currentTitle=meta.headline?decodeEntities(meta.headline):stripTags(html.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1]||'');
     const currentNumber=Array.from({length:11},(_,index)=>17+index).find(number=>!series.some(item=>item.number===number))||Math.max(16,...series.map(item=>item.number))+1;
     series.push({id:Number(id),number:currentNumber,title:currentTitle||'פרק '+currentNumber,url:'/article/'+id,image:imgM?.[1]?(imgM[1].startsWith('/')?ORIGIN+imgM[1]:imgM[1]):''});
     series.sort((x,y)=>x.number-y.number);
   }
-  if(/טומסק/.test(seriesCity)&&series.length===11){
+  if((/טומסק/.test(seriesCity)||Number(id)===184830)&&series.length===11){
     series.sort((a,b)=>a.number-b.number);
     series.forEach((item,index)=>{item.number=17+index;});
   }
