@@ -203,14 +203,10 @@ export function parseHomepageDiary(html) {
     const names=[...memorialBlock.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
     const unique=new Map();
     for(const name of names){
-      const marker=name.match(/ע[״"']ה/);
-      const prefix=(marker?name.slice(0,marker.index):name).replace(/\([^)]*\)/g,' ').replace(/\s*[\/·,-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד)\s*$/,' ');
-      const date=marker?name.slice(marker.index+marker[0].length).replace(/^\s*[·,–-]?\s*/,'').trim():'';
-      const clean=value=>String(value||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-      const core=clean(prefix);
-      if(!core||core==='|')continue;
-      const old=unique.get(core);
-      if(!old||name.length>old.length)unique.set(core,name);
+      const identity=diaryIdentity(name,'memorial');
+      if(!identity||identity==='|')continue;
+      const old=unique.get(identity);
+      if(!old||name.length>old.length)unique.set(identity,name);
     }
     if(unique.size)sections.push({key:'memorial',title:'זכרון להולכים',text:[...unique.values()].join('\n\n')});
    }
