@@ -17,12 +17,27 @@ function divBlockAt(html, index) {
 }
 
 function imageFrom(block) {
-  const lazy = block.match(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/i);
-  const normal = block.match(/<(?:img|source)\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i);
-  const raw = lazy ? lazy[1] : (normal ? normal[1] : '');
-  if (!raw) return null;
-  const src = raw.startsWith('//') ? 'https:' + raw : raw.startsWith('/') ? ORIGIN + raw : raw;
-  return /^https:\/\//.test(src) ? src : null;
+  const source=String(block||''),candidates=[];
+  for(const anchor of source.matchAll(/<a\b[^>]*href=["']([^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>/gi))candidates.push(anchor[1]);
+  for(const tag of source.matchAll(/<(?:img|source)\b[^>]*>/gi)){
+    const attrs=tag[0];
+    const value=attrs.match(/\b(?:data-src|data-lazy-src|data-original|src)=["']([^"']+)["']/i)?.[1];
+    if(value)candidates.push(value);
+  }
+  for(const match of source.matchAll(/(?:data-bg|data-background|background-image)\s*[:=]\s*["']?[^"']*?url\((?:["']?)([^)"']+)(?:["']?)\)/gi))candidates.push(match[1]);
+  const raw=candidates.find(value=>!/(?:share_arrow_close|share_arrow|sprite|placeholder|blank\.gif|logo)/i.test(value)&&!/^data:image/i.test(value));
+  if(!raw)return null;
+  const src=raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw;
+  return /^https?:\/\//i.test(src)?src:null;
+}
+
+
+function linkedImageNear(html,index,maxDistance=5000){
+  const matches=[...String(html||'').matchAll(/<a\b[^>]*href=["']([^"']*(?:media\.col\.org\.il|\/files\/uploads\/)[^"']+\.(?:jpe?g|png|webp)(?:[?#][^"']*)?)["'][^>]*>/gi)];
+  const nearest=matches.map(match=>({index:match.index,url:match[1]})).sort((a,b)=>Math.abs(a.index-index)-Math.abs(b.index-index))[0];
+  if(!nearest||Math.abs(nearest.index-index)>maxDistance)return null;
+  const raw=nearest.url,src=raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw;
+  return /^https?:\/\//i.test(src)?src:null;
 }
 
 function linkFrom(block) {
@@ -33,35 +48,50 @@ function linkFrom(block) {
 
 export function parseSidebar(html) {
   const definitions = [
-    { label: 'הכי נצפים', markers: ['הכי נצפים', 'הכי נצפות'] },
+    { label: 'הכי נצפים', markers: ['הכי נצפים', 'הכי נצפות', 'נצפה באתר', 'נצפו באתר'] },
     { label: 'סרטונים אחרונים', markers: ['סרטונים אחרונים', 'וידאו אחרונים'] },
     { label: 'היום בהיסטוריה', markers: ['היום בהיסטוריה', 'היום לפני'] },
   ];
   const out = [];
-  const allMarkers = definitions.flatMap(x => x.markers);
-  for (const definition of definitions) {
-    const positions = definition.markers.flatMap(marker => [...html.matchAll(new RegExp(marker, 'g'))].map(m => m.index));
-    let best = [];
-    for (const index of positions) {
-      const next = allMarkers.map(marker => html.indexOf(marker, index + definition.markers[0].length)).filter(x => x > index);
-      const end = Math.min(html.length, index + 18000, ...(next.length ? next : [html.length]));
-      const block = html.slice(index, end);
-      const matches = [...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
-      const usable = matches.map(match => {
-        const href = match[2].startsWith('/') ? ORIGIN + match[2] : match[2];
-        const id = href.match(/\/(?:news|video|watch)\/(\d+)/)?.[1];
-        const title = stripTags(match[3]).replace(/\s+/g, ' ').trim();
-        return id && title.length >= 6 ? { id, href, title, index: index + match.index } : null;
+  const boundaryMarkers=['הכי נצפים','יומן חב״ד','יומן חב"ד','סרטונים אחרונים','היום לפני','היום בהיסטוריה','לוח אירועים','זמני היום','COL פיד'];
+  const headings=[...html.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)]
+    .map(match=>({index:match.index,end:match.index+match[0].length,text:stripTags(match[1]).replace(/\s+/g,' ').trim()}));
+  const allMarkers=definitions.flatMap(item=>item.markers);
+  for(const definition of definitions){
+    let best=[],bestBlock='',bestStart=0;
+    const headingPositions=headings.filter(item=>definition.markers.some(marker=>item.text.includes(marker)));
+    const positions=headingPositions.length?headingPositions.map(item=>({start:item.end,headingIndex:item.index})):
+      definition.markers.flatMap(marker=>[...html.matchAll(new RegExp(marker,'g'))].map(match=>({start:match.index+marker.length,headingIndex:match.index})));
+    for(const position of positions){
+      const nextMarkerPositions=boundaryMarkers.map(marker=>html.indexOf(marker,position.start)).filter(index=>{
+        if(index<=position.start)return false;
+        const open=html.lastIndexOf('<a',index),close=html.lastIndexOf('</a>',index);
+        return open<=close;
+      });
+      const nextBoundary=nextMarkerPositions.length?Math.min(...nextMarkerPositions):html.length;
+      const end=Math.min(html.length,position.start+18000,nextBoundary);
+      const block=html.slice(position.start,end);
+      const matches=[...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+      const usable=matches.map(match=>{
+        const href=match[2].startsWith('/')?ORIGIN+match[2]:match[2];
+        const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1];
+        const title=stripTags(match[3]).replace(/\s+/g,' ').trim();
+        return id&&title.length>=6?{id,href,title,index:position.start+match.index}:null;
       }).filter(Boolean);
-      if (usable.length > best.length) best = usable;
+      if(usable.length>best.length){best=usable;bestBlock=block;bestStart=position.start;}
     }
-    const seen = new Set();
-    for (const item of best) {
-      if (seen.has(item.id)) continue;
+    const seen=new Set();
+    for(const item of best){
+      if(seen.has(item.id))continue;
       seen.add(item.id);
-      const context = html.slice(Math.max(0, item.index - 1600), Math.min(html.length, item.index + 2400));
-      out.push({ label: definition.label + ': ' + item.title, url: item.href, image: imageFrom(divBlockAt(html, item.index)) || imageFrom(context), id: Number(item.id) });
-      if (seen.size >= 8) break;
+      const anchorEnd=html.indexOf('</a>',item.index);
+      const anchorBlock=anchorEnd>item.index?html.slice(item.index,anchorEnd+4):'';
+      const contextBefore=html.slice(Math.max(0,item.index-1800),item.index);
+      const contextAfter=html.slice(item.index,Math.min(html.length,item.index+500));
+      out.push({label:definition.label+': '+item.title,url:item.href,
+        image:imageFrom(anchorBlock)||linkedImageNear(bestBlock,item.index-bestStart,2600)||imageFrom(divBlockAt(html,item.index))||imageFrom(contextBefore)||imageFrom(contextAfter),
+        id:Number(item.id)});
+      if(seen.size>=12)break;
     }
   }
   return out;
@@ -71,38 +101,49 @@ export function parseShluchimStory(html) {
   const markers = [...html.matchAll(/שלוחים\s*סטורי/gi)].map(match => match.index);
   let block = '';
   for (const index of markers) {
-    const tail = html.slice(index, Math.min(html.length, index + 65000));
-    const nearby = html.slice(index, Math.min(html.length, index + 2400));
-    if (/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*\d+/i.test(nearby)) { block = tail; break; }
+    const tail = html.slice(index, Math.min(html.length, index + 90000));
+    if (/(?:ענבי הגפן|זמני היום)/.test(tail)) {
+      const stop = [tail.indexOf('ענבי הגפן'), tail.indexOf('זמני היום')].filter(x => x > 0);
+      block = stop.length ? tail.slice(0, Math.min(...stop)) : tail;
+      break;
+    }
+    if (!block || tail.length > block.length) block = tail;
   }
-  const end = block.indexOf('ענבי הגפן');
-  if (end > 0) block = block.slice(0, end);
   const candidates = [], seen = new Set();
   const links = /<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/(?:news|article)\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi;
   let match;
   while ((match = links.exec(block))) {
     const id = Number(match[2]);
     if (!id || seen.has(id)) continue;
+    const title = stripTags(match[3]).replace(/\s+/g, ' ').trim();
+    const contextStart = Math.max(0, match.index - 1800);
+    const contextEnd = Math.min(block.length, links.lastIndex + 1800);
+    const context = block.slice(contextStart, contextEnd);
+    const contextText = stripTags(context).replace(/\s+/g, ' ');
+    const anchorTextOffset = stripTags(block.slice(contextStart, match.index)).replace(/\s+/g, ' ').length;
+    const episodes = [...contextText.matchAll(/(?:פרק\s*0?(\d{1,2})\s*(?:·|[-|•])?\s*(טומסק|נובוסיבירסק|אומסק)?|(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]?\s*פרק\s*0?(\d{1,2}))/gi)];
+    const episode = episodes.sort((a,b) => Math.abs(a.index-anchorTextOffset)-Math.abs(b.index-anchorTextOffset))[0];
+    const number = episode ? Number(episode[1] || episode[4]) : null;
+    const city = episode ? (episode[2] || episode[3] || '') : '';
+    const media = context.match(/<(?:video|source|iframe)\b[^>]*(?:src|data-src|data-video)=["']([^"']+)["']/i)
+      || context.match(/(?:content|url|file)["']?\s*[:=]\s*["']([^"']+\.(?:mp4|m3u8|webm)(?:\?[^"']*)?)/i);
+    const rawMedia = media ? media[1] : '';
+    const mediaUrl = rawMedia ? (rawMedia.startsWith('//') ? 'https:' + rawMedia : rawMedia.startsWith('/') ? ORIGIN + rawMedia : rawMedia) : '';
+    const localBlock = divBlockAt(block, match.index) || context;
+    const image = imageFrom(localBlock) || imageFrom(context);
     seen.add(id);
-    const contextStart=Math.max(0,match.index-7000),contextEnd=Math.min(block.length,links.lastIndex+7000);
-    const context=block.slice(contextStart,contextEnd);
-    const contextText=stripTags(context).replace(/\s+/g,' ');
-    const anchorTextOffset=stripTags(block.slice(contextStart,match.index)).replace(/\s+/g,' ').length;
-    const episodeMatches=[...contextText.matchAll(/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*0?(\d{1,2})/gi)];
-    const episode=episodeMatches.sort((a,b)=>Math.abs(a.index-anchorTextOffset)-Math.abs(b.index-anchorTextOffset))[0];
-    const city=episode?episode[1]:'';
-    const number=episode?Number(episode[2]):null;
-    const media = context.match(/<(?:video|source|iframe)\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
-    const mediaUrl = media ? (media[1].startsWith('//') ? 'https:' + media[1] : media[1].startsWith('/') ? ORIGIN + media[1] : media[1]) : '';
-    candidates.push({ id, city, number, title: stripTags(match[3]).replace(/\s+/g, ' ').trim(), image: imageFrom(localBlock) || imageFrom(context), video: mediaUrl, url: ORIGIN + '/news/' + id });
+    candidates.push({ id, city, number, title, image, video: mediaUrl, url: ORIGIN + '/news/' + id });
   }
   if (!candidates.length) {
     const parsed = parseList(html).items || [];
-    for (const item of parsed) if (/שלוחים\s*סטורי/i.test([item.tag,item.title,item.excerpt].join(' ')) && !seen.has(Number(item.id))) {
-      seen.add(Number(item.id)); candidates.push({id:item.id,city:'',number:null,title:item.title,image:item.image||null,video:'',url:item.url||ORIGIN+'/news/'+item.id});
+    for (const item of parsed) {
+      const title = [item.tag,item.title,item.excerpt].filter(Boolean).join(' ');
+      if (!item?.id || !/שלוחים\s*סטורי|טומסק|נובוסיבירסק|אומסק/i.test(title) || seen.has(Number(item.id))) continue;
+      seen.add(Number(item.id));
+      candidates.push({ id:Number(item.id), city:'', number:null, title:item.title, image:item.image||null, video:'', url:item.url||ORIGIN+'/news/'+item.id });
     }
   }
-  return candidates.sort((a,b)=>(b.number||0)-(a.number||0));
+  return candidates.sort((a,b)=>(b.number||0)-(a.number||0) || Number(b.id)-Number(a.id));
 }
 
 export function parseUpcomingWeddings(html) {
@@ -154,7 +195,16 @@ export function parseHomepageDiary(html) {
     const memorialEnd=html.indexOf('שמחות אנ״ש',memorialAt),memorialBlock=html.slice(memorialAt,memorialEnd>memorialAt?memorialEnd:memorialAt+10000);
     const names=[...memorialBlock.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
     const unique=new Map();
-    for(const name of names){const marker=name.match(/ע[״\"']ה/),prefix=(marker?name.slice(0,marker.index):name).replace(/\([^)]*\)/g,' ').replace(/\s*[\/·,-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות)\s*$/,' '),date=marker?name.slice(marker.index+marker[0].length).replace(/^\s*[·,–-]?\s*/,'').trim():'',clean=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase(),core=clean(prefix)+'|'+clean(date);if(!core||core==='|')continue;const old=unique.get(core);if(!old||name.length>old.length)unique.set(core,name);}
+    for(const name of names){
+      const marker=name.match(/ע[״"']ה/);
+      const prefix=(marker?name.slice(0,marker.index):name).replace(/\([^)]*\)/g,' ').replace(/\s*[\/·,-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד)\s*$/,' ');
+      const date=marker?name.slice(marker.index+marker[0].length).replace(/^\s*[·,–-]?\s*/,'').trim():'';
+      const clean=value=>String(value||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+      const core=clean(prefix);
+      if(!core||core==='|')continue;
+      const old=unique.get(core);
+      if(!old||name.length>old.length)unique.set(core,name);
+    }
     if(unique.size)sections.push({key:'memorial',title:'זכרון להולכים',text:[...unique.values()].join('\n\n')});
    }
   return sections;
@@ -181,36 +231,41 @@ function candidateBlocks(html, markers) {
     }
     if (!block) continue;
     const text = stripTags(block);
-    if (markers.some((marker) => text.includes(marker)) && text.length > 25 && text.length < 5000) found.push({ block, text });
+    if (markers.some((marker) => text.includes(marker)) && text.length > 25 && text.length < 5000) found.push({ block, text, index: m.index });
   }
   return found;
 }
 
 export function parseMazlat(html) {
-  const candidates = candidateBlocks(html, ['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.block.length-b.block.length);
-  const items = [];
-  const seen = new Set();
-  for (const candidate of candidates) {
-    if (/<(?:style|script|nav|header|footer)\b/i.test(candidate.block) || /@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text)) continue;
-    const text = candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g, ' ').replace(/\s+/g, ' ').trim();
-    if (text.length < 30 || text.length > 700) continue;
-    const normalized = text.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').slice(0,120);
-    if (seen.has(normalized)) continue;
+  const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.index-b.index);
+  const imageLinks=[...html.matchAll(/(?:https?:)?\/\/media\.col\.org\.il\/files\/uploads\/[^"'()<>\s]*mazal_[^"'()<>\s]+\.jpe?g(?:\?[^"'()<>\s]*)?/gi)]
+    .map(match=>({index:match.index,url:match[0].startsWith('//')?'https:'+match[0]:match[0]}))
+    .filter((item,index,all)=>all.findIndex(other=>other.url===item.url)===index)
+    .sort((x,y)=>x.index-y.index);
+  const items=[],seen=new Set(),usedImages=new Set();
+  for(const candidate of candidates){
+    if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
+    const text=candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g,' ').replace(/\s+/g,' ').trim();
+    if(text.length<30||text.length>700)continue;
+    const normalized=text.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ');
+    if(seen.has(normalized))continue;
     seen.add(normalized);
-    const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
-    const dateMatch = text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
-    const idMatch = candidate.block.match(/(?:data-id|id)="(\d+)"/);
-    const candidateAt=html.indexOf(candidate.block);
-    const nearby=candidateAt>=0?html.slice(Math.max(0,candidateAt-1800),Math.min(html.length,candidateAt+Math.max(candidate.block.length,1800))):candidate.block;
-    const linkedImage=nearby.match(/<a\b[^>]*href=["']((?:https?:)?\/\/media\.col\.org\.il[^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?|\/[^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>/i);
-    const image=imageFrom(candidate.block)||imageFrom(nearby)||(linkedImage?(linkedImage[1].startsWith('//')?'https:'+linkedImage[1]:linkedImage[1].startsWith('/')?ORIGIN+linkedImage[1]:linkedImage[1]):null);
+    const type=/בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text)?'shidduch':(/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text)?'born':'other');
+    const dateMatch=text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
+    const idMatch=candidate.block.match(/(?:data-id|id)=["'](\d+)["']/);
+    const at=Number.isFinite(candidate.index)?candidate.index:html.indexOf(candidate.block);
+    const linked=type==='shidduch'?imageLinks.filter(item=>!usedImages.has(item.url)).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0]:null;
+    const linkedImage=linked&&Math.abs(linked.index-at)<=14000?linked:null;
+    if(linkedImage)usedImages.add(linkedImage.url);
+    const inline=imageFrom(candidate.block);
+    const image=linkedImage?.url|| (type==='shidduch'&&inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
     items.push({
-      id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
-      text, type, city: cityFromText(text), dateText: dateMatch ? dateMatch[0] : '',
-      image, url: linkFrom(candidate.block) || ORIGIN + '/mazlat',
-      emphasis: [...candidate.block.matchAll(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi)].map((match) => stripTags(match[1]).trim()).filter((value) => value.length > 2 && text.includes(value)),
+      id:idMatch?idMatch[1]:'mazal-'+items.length+'-'+normalized.length,
+      text,type,city:cityFromText(text),dateText:dateMatch?dateMatch[0]:'',
+      image,url:linkFrom(candidate.block)||ORIGIN+'/mazlat',
+      emphasis:[...candidate.block.matchAll(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi)].map(match=>stripTags(match[1]).trim()).filter(value=>value.length>2&&text.includes(value)),
     });
-    if (items.length >= 80) break;
+    if(items.length>=80)break;
   }
   return items;
 }
@@ -230,10 +285,9 @@ function memorialParagraphs(html) {
   const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
   const byName=new Map();
   for(const name of names){
-    const canonical=name.replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').replace(/\s+/g,' ').trim();
-    const parts=canonical.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
-    const clean=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-    const key=parts?clean(parts[1])+'|'+clean(parts[2]):clean(canonical);
+    const parts=name.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
+    const clean=value=>String(value||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+    const key=parts?clean(parts[1]):clean(name);
     const previous=byName.get(key);
     if(!previous||name.length>previous.length)byName.set(key,name);
   }
@@ -253,7 +307,8 @@ export function parseEvents(html) {
     const body=html.slice(h.end,next?next.start:Math.min(html.length,h.end+18000));
     const title=h.title;
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
-    if (sections.some((x)=>x.title===title || (/יום שישי/.test(x.title) && /יום שישי/.test(title)))) continue;
+    const titleKey=title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+    if (sections.some((x)=>x.title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()===titleKey || (/יום שישי/.test(x.title) && /יום שישי/.test(title)))) continue;
     sections.push({ key,title,text:key==='memorial'?memorialParagraphs(body):plainSection(body) });
   }
   const sectionKeys=new Set();

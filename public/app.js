@@ -155,10 +155,11 @@ async function loadTicker() {
 }
 
 /* ---------- home ---------- */
-function feedItemImages(item){return [...new Set([...(item.gallery||[]),item.image].filter(Boolean))];}
+function feedItemImages(item){const clean=url=>String(url||'').split('#')[0].split('?')[0].toLowerCase();return [...new Map([...(item.gallery||[]),item.image].filter(Boolean).map(url=>[clean(url),url])).values()];}
 function feedSlotMarkup(item,slot,imageIndex=0){const images=feedItemImages(item),image=images[imageIndex]||item.image||'',segments=Array.from({length:images.length},(_,i)=>'<i class="'+(i<imageIndex?'seen':i===imageIndex?'active':'')+'"></i>').join(''),when=item.datePublished?relTime(item.datePublished):(String(item.dateText||'').match(/לפני|אתמול|עכשיו/)?item.dateText:(displayHebrewDate(item.dateText)||''));return '<article class="feed-slide"><a class="feed-slide-link" href="/article/'+item.id+'"><div class="feed-slide-image">'+(image?'<img src="'+esc(image)+'" alt="" loading="lazy">':'<span>COL</span>')+'</div><div class="feed-slide-progress">'+segments+'</div><div class="feed-slide-meta"><span>'+(item.city?'<b>📍 '+esc(item.city)+'</b>':'')+'</span><time>'+esc(when)+'</time></div><p>'+esc(item.excerpt||item.title||'')+'</p></a></article>';}
-function feedCarouselMarkup(items){const slides=(items||[]).filter(x=>x&&x.id!=null).slice(0,30);if(!slides.length)return '<section class="home-feed"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="state">לא נמצאו עדכונים כרגע.</div></section>';return '<section class="home-feed"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><button class="carousel-arrow feed-arrow feed-next" data-feed-next aria-label="הבא">‹</button><div class="feed-carousel-viewport" id="feedCarouselViewport"><div class="feed-carousel-track" id="feedCarouselTrack">'+[0,1,2].map(i=>feedSlotMarkup(slides[i]||slides[0],i)).join('')+'</div></div><button class="carousel-arrow feed-arrow feed-prev" data-feed-prev aria-label="הקודם">›</button><div class="feed-carousel-dots" id="feedCarouselDots">'+slides.map((_,i)=>'<button data-feed-dot="'+i+'" class="'+(i===0?'active':'')+'"></button>').join('')+'</div></div></section>';}
-function wireFeedCarousel(items){const track=$('#feedCarouselTrack'),viewport=$('#feedCarouselViewport'),dots=[...document.querySelectorAll('[data-feed-dot]')];if(!track||!viewport||!dots.length)return;window.__colFeedTimers?.forEach(clearInterval);const slides=(items||[]).filter(x=>x&&x.id!=null).slice(0,30);if(!slides.length)return;let base=0,indices=[0,1,2],images=[0,0,0],timers=[];const max=Math.max(0,slides.length-3),stop=()=>{timers.forEach(clearInterval);timers=[];},paint=i=>{const item=slides[indices[i]],holder=track.children[i];if(item&&holder)holder.outerHTML=feedSlotMarkup(item,i,images[i]);},start=()=>{stop();for(let i=0;i<3;i++)timers[i]=setInterval(()=>{const item=slides[indices[i]];if(!item)return;const gallery=feedItemImages(item);if(images[i]+1<gallery.length)images[i]++;else{indices[i]+=3;if(indices[i]>=slides.length)indices[i]=i;images[i]=0;}paint(i);},4200);},setBase=n=>{base=Math.max(0,Math.min(max,n));indices=[base,base+1,base+2];images=[0,0,0];for(let i=0;i<3;i++)paint(i);dots.forEach((d,i)=>d.classList.toggle('active',i===base));start();};$('[data-feed-prev]')?.addEventListener('click',()=>setBase(base-3));$('[data-feed-next]')?.addEventListener('click',()=>setBase(base+3));dots.forEach(d=>d.addEventListener('click',()=>setBase(Math.floor(+d.dataset.feedDot/3)*3)));let x=0,y=0,down=false,pointerId=null;viewport.addEventListener('pointerdown',ev=>{if(ev.pointerType==='mouse'&&ev.button!==0)return;x=ev.clientX;y=ev.clientY;down=true;pointerId=ev.pointerId;viewport.classList.add('is-dragging');try{viewport.setPointerCapture(ev.pointerId);}catch{}});viewport.addEventListener('pointerup',ev=>{if(!down)return;const dx=ev.clientX-x,dy=ev.clientY-y;down=false;pointerId=null;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy))setBase(base+(dx<0?3:-3));});viewport.addEventListener('pointercancel',()=>{down=false;pointerId=null;viewport.classList.remove('is-dragging');});setBase(0);window.__colFeedTimers=timers;window.addEventListener('pagehide',stop,{once:true});}
+function uniqueFeedSlides(items){const seen=new Set(),out=[];const key=url=>String(url||'').split('#')[0].split('?')[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\.(jpe?g|png|webp)$/i,'.$1').replace(/\/(?:thumb|thumbnail|small|blur|lowres|lazy)\//gi,'/').toLowerCase();const placeholder=url=>/(?:placeholder|no[-_]?image|blank|share_arrow|sprite|blurhash|loading|default[-_]?image|blur|lowres|lazy|transparent|pixel)/i.test(String(url||''))||/^data:image/i.test(String(url||''));for(const item of items||[]){if(!item||item.id==null)continue;const images=feedItemImages(item).filter(url=>!placeholder(url)&&!seen.has(key(url)));const primary=images[0]||'';if(primary){images.forEach(url=>seen.add(key(url)));out.push({...item,image:primary,gallery:images.slice(1)});}else if(!item.image&&!item.gallery?.length){out.push({...item,gallery:[]});}if(out.length>=30)break;}return out;}
+function feedCarouselMarkup(items){const slides=uniqueFeedSlides(items),visible=Math.min(3,slides.length);if(!slides.length)return '<section class="home-feed"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="state">לא נמצאו עדכונים כרגע.</div></section>';return '<section class="home-feed"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><button class="carousel-arrow feed-arrow feed-next" data-feed-next aria-label="הבא">‹</button><div class="feed-carousel-viewport" id="feedCarouselViewport"><div class="feed-carousel-track" id="feedCarouselTrack">'+Array.from({length:visible},(_,i)=>feedSlotMarkup(slides[i],i)).join('')+'</div></div><button class="carousel-arrow feed-arrow feed-prev" data-feed-prev aria-label="הקודם">›</button><div class="feed-carousel-dots" id="feedCarouselDots">'+slides.map((_,i)=>'<button data-feed-dot="'+i+'" class="'+(i===0?'active':'')+'"></button>').join('')+'</div></div></section>';}
+function wireFeedCarousel(items){const track=$('#feedCarouselTrack'),viewport=$('#feedCarouselViewport'),dots=[...document.querySelectorAll('[data-feed-dot]')];if(!track||!viewport||!dots.length)return;window.__colFeedTimers?.forEach(clearInterval);const slides=uniqueFeedSlides(items),visible=Math.min(3,slides.length);if(!slides.length)return;let base=0,indices=Array.from({length:visible},(_,i)=>i),images=Array(visible).fill(0),timers=[];const max=Math.max(0,slides.length-visible),stop=()=>{timers.forEach(clearInterval);timers=[];},paint=i=>{const item=slides[indices[i]],holder=track.children[i];if(item&&holder)holder.outerHTML=feedSlotMarkup(item,i,images[i]);},start=()=>{stop();for(let i=0;i<visible;i++)timers[i]=setInterval(()=>{const item=slides[indices[i]];if(!item)return;const gallery=feedItemImages(item);if(images[i]+1<gallery.length)images[i]++;else{const candidate=indices[i]+visible;if(candidate<slides.length)indices[i]=candidate;else if(max>0)indices[i]=i;images[i]=0;}paint(i);},4200);};const setBase=n=>{base=Math.max(0,Math.min(max,n));indices=Array.from({length:visible},(_,i)=>base+i);images=Array(visible).fill(0);for(let i=0;i<visible;i++)paint(i);dots.forEach((d,i)=>d.classList.toggle('active',i===base));start();};$('[data-feed-prev]')?.addEventListener('click',()=>setBase(base-3));$('[data-feed-next]')?.addEventListener('click',()=>setBase(base+3));dots.forEach(d=>d.addEventListener('click',()=>setBase(Math.floor(+d.dataset.feedDot/3)*3)));let x=0,y=0,down=false;viewport.addEventListener('pointerdown',ev=>{if(ev.pointerType==='mouse'&&ev.button!==0)return;x=ev.clientX;y=ev.clientY;down=true;viewport.classList.add('is-dragging');try{viewport.setPointerCapture(ev.pointerId);}catch{}});viewport.addEventListener('pointerup',ev=>{if(!down)return;const dx=ev.clientX-x,dy=ev.clientY-y;down=false;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy))setBase(base+(dx<0?3:-3));});viewport.addEventListener('pointercancel',()=>{down=false;viewport.classList.remove('is-dragging');});setBase(0);window.__colFeedTimers=timers;window.addEventListener('pagehide',stop,{once:true});}
 function storyPlayerMarkup(item,className='',withControls=true){
  let url=String(item.video||'');const cls=className?' class="'+className+'"':'';
  const yt=url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
@@ -176,21 +177,27 @@ function wireStoryHls(root=document){
   else if(window.Hls&&window.Hls.isSupported()){const hls=new window.Hls();hls.loadSource(src);hls.attachMedia(video);video.__colHls=hls;}
  });
 }
-function storyWidgetMarkup(items){const first=items[0];return '<section class="sidebar-widget story-widget" id="storyWidget"><div class="story-widget-head"><strong>שלוחים story</strong><span>טומסק · נובוסיבירסק · אומסק</span><b id="storyCounter">1/'+items.length+'</b></div><div class="story-stage" id="storyStage">'+(first?'<div class="story-card">'+(first.video?storyPlayerMarkup(first,'',false):first.image?'<img src="'+esc(first.image)+'" alt="">':'<div class="story-video-placeholder">שלוחים story</div>')+'<span class="story-city-tag">'+esc(first.city||'שלוחים סטורי')+' · פרק '+esc(String(first.number||items.length))+'</span><button class="story-sound">🔇</button><button class="story-full" data-story-full>⛶ צפייה בגדול</button></div>':'<div class="story-video-placeholder">הפרקים ייטענו בקרוב</div>')+'</div><div class="story-controls"><button data-story-prev>›</button><button data-story-next>‹</button></div><h3 id="storyTitle">'+esc(first?.title||'שלוחים סטורי')+'</h3><a id="storyArticle" href="'+esc(first?.url||'/feed?id=136389&type=tags')+'">לכתבה ‹</a><div class="story-dots" id="storyDots">'+items.map((_,i)=>'<i class="'+(i===0?'active':'')+'"></i>').join('')+'</div><a class="story-all" href="/feed?id=136389&type=tags">כל סרטוני שלוחים סטורי ‹</a></section>';}
-function wireStoryWidget(items){const root=$('#storyWidget');if(!root||!items.length)return;let index=0,startX=0;const render=()=>{const item=items[index],stage=$('#storyStage');if(!stage)return;const prev=items[(index+1)%items.length],next=items[(index+items.length-1)%items.length];stage.innerHTML='<div class="story-card story-card-side story-prev">'+(prev.image?'<img src="'+esc(prev.image)+'" alt="">':'')+'</div><div class="story-card story-card-side story-next">'+(next.image?'<img src="'+esc(next.image)+'" alt="">':'')+'</div><div class="story-card">'+(item.video?storyPlayerMarkup(item,'',false):item.image?'<img src="'+esc(item.image)+'" alt="">':'<div class="story-video-placeholder">שלוחים story</div>')+'<span class="story-city-tag">'+esc(item.city||'שלוחים סטורי')+' · פרק '+esc(String(item.number||index+1))+'</span><button class="story-sound">🔇</button><button class="story-full" data-story-full>⛶ צפייה בגדול</button></div>';$('#storyCounter').textContent=(index+1)+'/'+items.length;$('#storyTitle').textContent=item.title||'שלוחים סטורי';$('#storyArticle').href=item.url||'/article/'+item.id;$('#storyDots').innerHTML=items.map((_,i)=>'<i class="'+(i===index?'active':'')+'"></i>').join('');};const move=n=>{index=(index+n+items.length)%items.length;render();wireStoryHls(root);};root.querySelector('[data-story-prev]')?.addEventListener('click',()=>move(-1));root.querySelector('[data-story-next]')?.addEventListener('click',()=>move(1));root.addEventListener('pointerdown',e=>startX=e.clientX);root.addEventListener('pointerup',e=>{const dx=e.clientX-startX;if(Math.abs(dx)>35)move(dx<0?1:-1);});root.addEventListener('click',e=>{if(e.target.closest('.story-card')&&!e.target.closest('button')){location.hash='#/story/'+items[index].id;return;}if(e.target.closest('.story-sound')){const v=root.querySelector('video');if(v){v.muted=!v.muted;e.target.textContent=v.muted?'🔇':'🔊';if(v.paused)v.play().catch(()=>{});}return;}if(e.target.closest('[data-story-full]')){const item=items[index],modal=document.createElement('div');modal.className='story-modal';modal.innerHTML='<button class="story-modal-close">×</button>'+(item.video?storyPlayerMarkup(item,'',true):item.image?'<img src="'+esc(item.image)+'">':'')+'<a href="'+esc(item.url||'/article/'+item.id)+'">לכתבה ›</a>';document.body.append(modal);wireStoryHls(modal);modal.querySelector('.story-modal-close').onclick=()=>modal.remove();modal.addEventListener('click',ev=>{if(ev.target===modal)modal.remove();});}});render();}
+function storyWidgetMarkup(items){const first=items[0];return '<section class="sidebar-widget story-widget" id="storyWidget"><div class="story-widget-head"><strong>שלוחים story</strong><span>טומסק · נובוסיבירסק · אומסק</span><b id="storyCounter">1/'+items.length+'</b></div><div class="story-stage" id="storyStage">'+(first?'<div class="story-card">'+(first.video?storyPlayerMarkup(first,'',true):first.image?'<img src="'+esc(first.image)+'" alt="">':'<div class="story-video-placeholder">שלוחים story</div>')+'<span class="story-city-tag">'+esc(first.city||'שלוחים סטורי')+' · פרק '+esc(String(first.number||items.length))+'</span><button class="story-sound">🔇</button><button class="story-full" data-story-full>⛶ צפייה בגדול</button></div>':'<div class="story-video-placeholder">הפרקים ייטענו בקרוב</div>')+'</div><div class="story-controls"><button data-story-prev>›</button><button data-story-next>‹</button></div><h3 id="storyTitle">'+esc(first?.title||'שלוחים סטורי')+'</h3><a id="storyArticle" href="'+esc(first?.url||'/feed?id=136389&type=tags')+'">לכתבה ‹</a><div class="story-dots" id="storyDots">'+items.map((_,i)=>'<i class="'+(i===0?'active':'')+'"></i>').join('')+'</div><a class="story-all" href="/feed?id=136389&type=tags">כל סרטוני שלוחים סטורי ‹</a></section>';}
+function wireStoryWidget(items){const root=$('#storyWidget');if(!root||!items.length)return;let index=0,startX=0;const render=()=>{const item=items[index],stage=$('#storyStage');if(!stage)return;const prev=items[(index+1)%items.length],next=items[(index+items.length-1)%items.length];stage.innerHTML='<div class="story-card story-card-side story-prev">'+(prev.image?'<img src="'+esc(prev.image)+'" alt="">':'')+'</div><div class="story-card story-card-side story-next">'+(next.image?'<img src="'+esc(next.image)+'" alt="">':'')+'</div><div class="story-card">'+(item.video?storyPlayerMarkup(item,'',true):item.image?'<img src="'+esc(item.image)+'" alt="">':'<div class="story-video-placeholder">שלוחים story</div>')+'<span class="story-city-tag">'+esc(item.city||'שלוחים סטורי')+' · פרק '+esc(String(item.number||index+1))+'</span><button class="story-sound">🔇</button><button class="story-full" data-story-full>⛶ צפייה בגדול</button></div>';$('#storyCounter').textContent=(index+1)+'/'+items.length;$('#storyTitle').textContent=item.title||'שלוחים סטורי';$('#storyArticle').href=item.url||'/article/'+item.id;$('#storyDots').innerHTML=items.map((_,i)=>'<i class="'+(i===index?'active':'')+'"></i>').join('');};const move=n=>{index=(index+n+items.length)%items.length;render();wireStoryHls(root);};root.querySelector('[data-story-prev]')?.addEventListener('click',()=>move(-1));root.querySelector('[data-story-next]')?.addEventListener('click',()=>move(1));root.addEventListener('pointerdown',e=>startX=e.clientX);root.addEventListener('pointerup',e=>{const dx=e.clientX-startX;if(Math.abs(dx)>35)move(dx<0?1:-1);});root.addEventListener('click',e=>{if(e.target.closest('.story-card')&&!e.target.closest('button')){location.hash='#/story/'+items[index].id;return;}if(e.target.closest('.story-sound')){const v=root.querySelector('video');if(v){v.muted=!v.muted;e.target.textContent=v.muted?'🔇':'🔊';if(v.paused)v.play().catch(()=>{});}return;}if(e.target.closest('[data-story-full]')){const item=items[index],modal=document.createElement('div');modal.className='story-modal';modal.innerHTML='<button class="story-modal-close">×</button>'+(item.video?storyPlayerMarkup(item,'',true):item.image?'<img src="'+esc(item.image)+'">':'')+'<a href="'+esc(item.url||'/article/'+item.id)+'">לכתבה ›</a>';document.body.append(modal);wireStoryHls(modal);modal.querySelector('.story-modal-close').onclick=()=>modal.remove();modal.addEventListener('click',ev=>{if(ev.target===modal)modal.remove();});}});render();}
 
 async function renderHome() {
   setActiveNav('#/');
-  app.innerHTML = skeletonHTML(6);
+  app.innerHTML = '<section class="home-loading"><h1>חדשות חב״ד</h1><p>טוען את העדכונים האחרונים…</p></section>' + skeletonHTML(6);
   try {
+    const cacheKey='col-home-latest-v1';
+    let cachedLatest=null;
+    try{cachedLatest=JSON.parse(localStorage.getItem(cacheKey)||'null');}catch{}
+    const latestRequest=api('/api/latest?page=1&fast=1').then(data=>{try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch{}return data;});
+    const latest=cachedLatest||await latestRequest;
+    if(cachedLatest)latestRequest.then(fresh=>{const oldId=String(cachedLatest.items?.[0]?.id||'');const newId=String(fresh.items?.[0]?.id||'');if(newId&&newId!==oldId&&(location.hash===''||location.hash==='#/'))renderHome();}).catch(()=>{});
     const feedPromise = Promise.all([api('/api/feed?page=1'),api('/api/feed?page=2').catch(()=>({items:[]})),api('/api/feed?page=3').catch(()=>({items:[]}))]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,30)})).catch(()=>({items:[]}));
     const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
     const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
     const storyPromise = api('/api/shluchim-story').catch(() => ({items:[]}));
-    const [latest, feed, mazal, events, storyData] = await Promise.all([
-      api('/api/latest?page=1&fast=1'), feedPromise, mazalPromise, eventsPromise, storyPromise
-    ]);
-    latestCache[1] = latest;
+    const feed = {items:[]};
+    const mazal = {items:[]};
+    const events = {weddings:[],sections:[]};
+    const storyData = {items:[]};
     const items = (latest.items || []).filter((item) => item && item.id != null).sort((a, b) => newsTimestamp(b) - newsTimestamp(a));
     if (!items.length) { app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
     const hero = latest.hero && latest.hero.id != null ? latest.hero : items[0];
@@ -199,9 +206,9 @@ async function renderHome() {
     const mazalItems = (mazal.items || []).filter(item=>item.type==='shidduch'&&item.image).slice(0, 12);
     const weddings = (events.weddings || []).slice(0, 6);
     const sidebar = latest.sidebar || [];
-    const widgetItems = (prefix) => sidebar.filter((item) => {const label=String(item.label||'');return label.startsWith(prefix)|| (prefix==='סרטונים'&&label.startsWith('סרטונים אחרונים:')) || (prefix==='היום בהיסטוריה'&&label.startsWith('היום לפני:'));});
+    const widgetItems = (prefix) => sidebar.filter((item) => {const label=String(item.label||'');if(prefix==='סרטונים')return /סרטונים|וידאו/.test(label);if(prefix==='הכי נצפים')return /הכי נצפים|הכי נצפות/.test(label);if(prefix==='היום בהיסטוריה')return /היום בהיסטוריה|היום לפני/.test(label);return label.includes(prefix);});
     const mediaWidget = (title, list) => '<section class="sidebar-widget"><h3>' + title + '</h3>' +
-      list.slice(0, 6).map((item) => {
+      list.slice(0, 9).map((item) => {
         const articleId = String(item.url || '').match(/\/news\/(\d+)/);
         const href = articleId ? '/article/' + articleId[1] : item.url;
         return '<a class="sidebar-media-link" href="' + esc(href) + '"' + (articleId ? '' : ' target="_blank" rel="noopener"') + '>' + (item.image ? '<img src="' + esc(item.image) + '" alt="" loading="lazy">' : '') + '<span>' + esc(item.label.replace(/^(?:הכי נצפים|הכי נצפות|סרטונים אחרונים|וידאו אחרונים|היום בהיסטוריה|היום לפני):\s*/, '')) + '</span></a>';
@@ -261,6 +268,11 @@ async function renderHome() {
       if(eventSection)eventSection.innerHTML='<h3>לוח אירועים</h3>'+(weddings.length?weddings.map((item)=>'<article class="sidebar-event"><strong>'+esc(item.date||'')+'</strong><span>'+esc(item.couple||item.title)+'</span><small>'+esc(item.hall||'')+'</small></article>').join(''):'<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>')+'<a href="#/diary">ללוח המלא ←</a>';
       if(diarySection)diarySection.innerHTML='<h3>יומן חב״ד</h3>'+(diary.length?diary.map((item)=>'<article class="sidebar-diary"><strong>'+esc(item.title)+'</strong><p>'+esc(clipText(item.text,140))+'</p></article>').join(''):'<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>')+'<a href="#/diary">לפתיחת היומן ←</a>';
     });
+    storyPromise.then((data)=>{
+      const list=(data.items||[]).filter(item=>item&&item.id!=null&&item.number&&item.city).sort((a,b)=>b.number-a.number).slice(0,27);
+      const old=document.querySelector('#storyWidget');
+      if(old){old.outerHTML=storyWidgetMarkup(list);wireStoryWidget(list);}
+    });
 
     const known = new Set([...items, ...(feed.items || [])].map((item) => String(item.id)));
     let page = 1;
@@ -281,7 +293,55 @@ async function renderHome() {
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
 
-async function renderFeed(){setActiveNav('#/feed');app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';try{let page=1,loading=false,done=false;const first=await api('/api/feed?page=1'),items=(first.items||[]).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)),known=new Set(items.map(x=>String(x.id)));app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';const loadMore=async()=>{if(loading||done)return;loading=true;page++;try{const next=await api('/api/feed?page='+page),unique=(next.items||[]).filter(x=>x&&x.id!=null&&!known.has(String(x.id)));unique.forEach(x=>known.add(String(x.id)));unique.sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));if(unique.length)$('#feedNewsGrid')?.insertAdjacentHTML('beforeend',unique.map(feedPageCardHTML).join(''));if(!unique.length||!next.hasMore){done=true;$('#feedMoreSentinel')?.remove();}observeReveals();}catch(err){toast(err.message);}finally{loading=false;}};const sentinel=$('#feedMoreSentinel');if(sentinel&&'IntersectionObserver'in window){const io=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting))loadMore();},{rootMargin:'700px'});io.observe(sentinel);}observeReveals();}catch(err){app.innerHTML=errorHTML(err.message);}}
+async function renderFeed(){
+ setActiveNav('#/feed');
+ app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';
+ try{
+  let cachedFeed=null,cachedLatest=null;
+  try{cachedFeed=JSON.parse(localStorage.getItem('col-feed-page1-v1')||'null');cachedLatest=JSON.parse(localStorage.getItem('col-home-latest-v1')||'null');}catch{}
+  const firstFeedPromise=api('/api/feed?page=1').then(data=>{try{localStorage.setItem('col-feed-page1-v1',JSON.stringify(data));}catch{}return data;}).catch(()=>({items:[],hasMore:false}));
+  const latestPromise=api('/api/latest?page=1&fast=1').then(data=>{try{localStorage.setItem('col-home-latest-v1',JSON.stringify(data));}catch{}return data;}).catch(()=>null);
+  const latest=cachedLatest||await latestPromise||{items:[]};
+  let items=(cachedFeed?.items?.length?cachedFeed.items:(latest.items||[]).filter(item=>item&&item.id!=null&&String(item.id)!==String(latest.hero?.id??'')).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,15));
+  if(!items.length){const fallback=await firstFeedPromise;items=(fallback.items||[]).filter(item=>item&&item.id!=null);}
+  const known=new Set(items.map(item=>String(item.id)));
+  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';
+  if(!items.length){$('#feedNewsGrid')?.insertAdjacentHTML('beforeend','<div class="state">לא נמצאו כתבות כרגע. אפשר לנסות שוב בעוד רגע.</div>');}
+  let page=1,loading=true,done=Boolean(cachedFeed&&!cachedFeed.hasMore),usingFeed=Boolean(cachedFeed?.items?.length);
+  const loadMore=async()=>{
+   if(loading||done)return;
+   loading=true;page++;
+   try{
+    const next=usingFeed?await api('/api/feed?page='+page):await api('/api/latest?page='+page+'&fast=1');
+    const unique=(next.items||[]).filter(item=>item&&item.id!=null&&!known.has(String(item.id)));
+    unique.forEach(item=>known.add(String(item.id)));
+    unique.sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
+    if(unique.length)$('#feedNewsGrid')?.insertAdjacentHTML('beforeend',unique.map(feedPageCardHTML).join(''));
+    if(!unique.length||(usingFeed&&!next.hasMore)){done=true;$('#feedMoreSentinel')?.remove();}
+    observeReveals();
+   }catch(err){toast(err.message);}
+   finally{loading=false;}
+  };
+  const sentinel=$('#feedMoreSentinel');
+  if(sentinel&&'IntersectionObserver'in window){
+   const io=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))loadMore();},{rootMargin:'700px'});
+   io.observe(sentinel);
+  }
+  firstFeedPromise.then(first=>{
+   const feedItems=(first.items||[]).filter(item=>item&&item.id!=null).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
+   if(feedItems.length){
+    usingFeed=true;page=1;done=!first.hasMore;
+    feedItems.forEach(item=>known.add(String(item.id)));
+    const grid=$('#feedNewsGrid');if(grid)grid.innerHTML=feedItems.map(feedPageCardHTML).join('');
+    if(done)$('#feedMoreSentinel')?.remove();
+   }
+   loading=false;
+   if(!done&&sentinel?.isConnected&&sentinel.getBoundingClientRect().top<window.innerHeight+700)loadMore();
+   observeReveals();
+  });
+  observeReveals();
+ }catch(err){app.innerHTML=errorHTML(err.message);}
+}
 
 /* ---------- category page ---------- */
 async function renderCategory(id) {
@@ -592,7 +652,7 @@ async function initChrome() {
 let deferredInstallPrompt=null;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;const b=$('#installApp');if(b)b.hidden=false;});
 window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;const b=$('#installApp');if(b)b.hidden=true;});
-if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload());window.addEventListener('load',async()=>{try{const registration=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});await registration.update();}catch{}});}
+if('serviceWorker' in navigator){const hadController=Boolean(navigator.serviceWorker.controller);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)location.reload();});window.addEventListener('load',async()=>{try{const registration=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});await registration.update();}catch{}});}
 window.addEventListener('hashchange', route);
-initChrome().then(route);
+initChrome().then(route).catch(()=>route());
 document.addEventListener('click',async event=>{if(!event.target.closest('#installApp'))return;const b=$('#installApp');if(!deferredInstallPrompt){toast('אפשר להתקין דרך תפריט הדפדפן: הוספה למסך הבית');return;}deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;if(b)b.hidden=true;});

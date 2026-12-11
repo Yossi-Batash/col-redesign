@@ -1,17 +1,24 @@
-name: Node syntax checks
+name: Node syntax and Cloudflare preview smoke checks
 on:
+
   workflow_dispatch:
   push:
     branches:
       - main
       - fix/col-round-1-cloudflare-ui-hebrew
       - fix/col-round-3-production-audit
+      - fix/col-round-3-production-audit-pr8
   pull_request:
     branches:
       - main
+      - fix/col-round-3-production-audit
+permissions:
+  contents: read
+  checks: read
 jobs:
   node-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,12 +36,131 @@ jobs:
             functions/api/article.js \
             functions/api/feed.js \
             functions/api/sitemap.js \
+            functions/api/shluchim-story.js \
+            functions/api/shluchim-story-head.js \
             functions/api/meta.js \
             functions/api/mazlat.js \
             functions/api/events.js \
             functions/api/search/news.js \
             functions/api/search.js \
             functions/api/section.js \
-            public/app.js; do
+            public/app.js \
+            public/sw.js; do
             node --check --input-type=module < "$file"
           done
+
+      - name: Wait for Cloudflare Preview and smoke-test live APIs
+        id: preview
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          preview=""
+          for attempt in $(seq 1 90); do
+            checks=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" || echo '{}')
+            summary=$(printf '%s' "$checks" | node -e 'let d="";process.stdin.on("data",x=>d+=x).on("end",()=>{try{const a=JSON.parse(d).check_runs||[];const c=a.filter(x=>x.name==="Cloudflare Pages"&&x.status==="completed"&&x.conclusion==="success").sort((x,y)=>String(y.completed_at).localeCompare(String(x.completed_at)))[0];process.stdout.write(String(c?.output?.summary||""))}catch{}})')
+            preview=$(printf '%s' "$summary" | grep -oE 'https://[a-z0-9-]+\.col-new\.pages\.dev' | head -n1 || true)
+            if [ -n "$preview" ]; then break; fi
+            sleep 10
+          done
+          if [ -z "$preview" ]; then echo "No successful Cloudflare Preview URL found for $GITHUB_SHA"; exit 1; fi
+          echo "url=$preview" >> "$GITHUB_OUTPUT"
+          echo "Smoke testing $preview"
+          echo "GET /api/latest?page=1&fast=1"; curl -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
+          echo "GET /api/shluchim-story"; curl -fsSL "$preview/api/shluchim-story" -o /tmp/story.json
+          echo "GET /api/mazlat"; curl -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
+          echo "GET /api/feed?page=1"; curl -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
+          echo "GET /api/events"; curl -fsSL "$preview/api/events" -o /tmp/events.json
+          node <<'NODE'
+          const fs=require('node:fs');
+          const read=name=>JSON.parse(fs.readFileSync('/tmp/'+name+'.json','utf8'));
+          const fail=message=>{console.error('SMOKE FAILURE:',message);process.exitCode=1;};
+          const story=read('story'),maz=read('mazlat'),feed=read('feed'),events=read('events'),latest=read('latest');
+          const expected=Array.from({length:27},(_,i)=>27-i);
+          if(story.items?.length!==27||story.count!==27||story.items.some((item,i)=>item.number!==expected[i]))fail('story must contain exactly episodes 27 through 1');
+          const city=n=>n>=17?'טומסק':(n>=15?'נובוסיבירסק':(n>=9?'אומסק':'נובוסיבירסק'));
+          if(story.items?.some(item=>item.city!==city(item.number)))fail('story episode city mapping mismatch');
+          if(story.items?.some(item=>!item.video||!item.videoVerified||!String(item.videoContentType||'').startsWith('video/')))fail('one or more story URLs did not pass HEAD video Content-Type verification');
+          const shidduch=(maz.items||[]).filter(item=>item.type==='shidduch');
+          if((maz.items||[]).length!==48||shidduch.length!==45||shidduch.some(item=>!item.image||!/^https:\/\/media\.col\.org\.il\/files\/uploads\//.test(String(item.image))||! /\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(String(item.image))||/(?:share_arrow|sprite|placeholder|logo)/i.test(String(item.image))))fail('All 45 shidduch records must have real media thumbnails');
+          if((feed.items||[]).some(item=>String(item.id)==='184836'))fail('homepage hero 184836 leaked into feed');
+          if((feed.items||[]).filter(item=>item.city).length<11)fail('feed city coverage dropped below 11 items');
+          const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+          const titles=(events.sections||[]).map(item=>norm(item.title)).filter(Boolean);
+          if(new Set(titles).size!==titles.length)fail('duplicate diary section titles remain');
+          const memorial=(events.sections||[]).find(item=>item.key==='memorial');
+          if(memorial){const names=String(memorial.text||'').split(/\n+/).map(line=>norm(line.split(/ע[״"']ה/)[0])).filter(Boolean);if(new Set(names).size!==names.length)fail('duplicate memorial people remain');}
+          const sidebar=latest.sidebar||[];
+          for(const [name,re] of [['most viewed',/הכי נצפים|הכי נצפות/],['videos',/סרטונים אחרונים|וידאו אחרונים/],['history',/היום בהיסטוריה|היום לפני/]]){
+            const list=sidebar.filter(item=>re.test(item.label||''));
+            if(!list.length||list.some(item=>!item.image))fail('sidebar '+name+' items or thumbnails are missing');
+          }
+          console.log('STORY_FAILURES',JSON.stringify((story.items||[]).filter(item=>!item.videoVerified).slice(0,12).map(({number,id,video,videoCandidate,videoStatus,videoContentType,videoError,videoFinalUrl})=>({number,id,video,videoCandidate,videoStatus,videoContentType,videoError,videoFinalUrl}))));
+          console.log('MAZAL_DIAGNOSTICS',JSON.stringify({total:maz.items?.length,types:(maz.items||[]).reduce((a,x)=>(a[x.type]=(a[x.type]||0)+1,a),{}),missing:(maz.items||[]).filter(x=>!x.image).map(x=>({id:x.id,type:x.type,text:x.text})),badImages:(maz.items||[]).filter(x=>x.image&&!String(x.image).includes('mazal_')).map(x=>({id:x.id,image:x.image}))}));
+          console.log('SIDEBAR_DIAGNOSTICS',JSON.stringify(sidebar.map(({label,url,image})=>({label,url,image}))));
+          console.log(JSON.stringify({story:story.items.length,verifiedVideos:story.videoVerifiedCount,mazalItems:maz.items?.length,mazalImages:(maz.items||[]).filter(x=>x.image).length,shidduch:shidduch.length,feedItems:feed.items?.length,feedCities:feed.items?.filter(x=>x.city).length,sidebar:sidebar.length,eventsSections:events.sections?.length}));
+          NODE
+
+      - name: Browser-check desktop, mobile, first load and carousel
+        if: github.event_name == 'push'
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          mkdir -p /tmp/col-browser-check
+          cd /tmp/col-browser-check
+          npm init -y >/dev/null 2>&1
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+          node <<'NODE'
+          const { chromium } = require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+            const context=await browser.newContext({viewport:{width:1920,height:1080},serviceWorkers:'block'});
+            const page=await context.newPage();
+            const errors=[];
+            page.on('pageerror',error=>errors.push(error.message));
+            const started=Date.now();
+            await page.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('.home-layout',{timeout:15000});
+            await page.waitForFunction(()=>document.querySelectorAll('#homeGrid .news-card').length>0,{timeout:12000});
+            await page.waitForFunction(()=>document.querySelectorAll('#feedCarouselTrack .feed-slide').length>0,{timeout:10000});
+            const firstLoadMs=Date.now()-started;
+            const desktop=await page.evaluate(()=>{
+              const layout=document.querySelector('.home-layout'),main=document.querySelector('.home-main'),grid=document.querySelector('#homeGrid'),track=document.querySelector('#feedCarouselTrack');
+              const cards=[...(grid?.querySelectorAll('.news-card')||[])];
+              const firstTwo=cards.slice(0,2).map(node=>node.getBoundingClientRect());
+              const slides=[...(track?.querySelectorAll('.feed-slide')||[])];
+              const slideLinks=slides.map(node=>node.querySelector('a[href^="/article/"]')?.getAttribute('href')||'');
+              const slideImages=slides.map(node=>node.querySelector('img')?.src||'').filter(Boolean);
+              const widgets=[...document.querySelectorAll('.home-sidebar .sidebar-widget')].map(node=>({title:node.querySelector('h3')?.textContent.trim()||'',images:node.querySelectorAll('img').length}));
+              return {
+                layoutColumns:getComputedStyle(layout).gridTemplateColumns.split(' ').length,
+                mainWidth:main.getBoundingClientRect().width,
+                firstCardsSameRow:firstTwo.length===2&&Math.abs(firstTwo[0].top-firstTwo[1].top)<5,
+                gridColumns:firstTwo.length===2&&Math.abs(firstTwo[0].left-firstTwo[1].left)>5?2:1,
+                slideCount:slides.length,slideImageCount:slideImages.length,uniqueSlideLinks:new Set(slideLinks).size,uniqueSlideImages:new Set(slideImages).size,
+                mediaWidgets:widgets.filter(x=>/הכי נצפים|סרטונים אחרונים|היום בהיסטוריה/.test(x.title))
+              };
+            });
+            if(desktop.layoutColumns!==2||desktop.mainWidth<1000||desktop.gridColumns!==2)throw new Error('1920px desktop layout is not a full-width two-column grid: '+JSON.stringify(desktop));
+            if(desktop.slideCount<2)throw new Error('homepage feed carousel did not populate with multiple cards: '+JSON.stringify(desktop));
+            if(desktop.slideCount>1&&desktop.uniqueSlideLinks!==desktop.slideCount)throw new Error('feed carousel repeats an article: '+JSON.stringify(desktop));
+            if(desktop.slideImageCount>1&&desktop.uniqueSlideImages!==desktop.slideImageCount)throw new Error('feed carousel repeats an image/placeholder: '+JSON.stringify(desktop));
+            if(desktop.mediaWidgets.length!==3||desktop.mediaWidgets.some(x=>x.images<1))throw new Error('one or more sidebar media widgets have no image: '+JSON.stringify(desktop.mediaWidgets));
+            await page.setViewportSize({width:390,height:844});
+            await page.waitForTimeout(250);
+            const mobile=await page.evaluate(()=>{
+              const layout=document.querySelector('.home-layout'),grid=document.querySelector('#homeGrid'),cards=[...(grid?.querySelectorAll('.news-card')||[])];
+              const firstTwo=cards.slice(0,2).map(node=>node.getBoundingClientRect());
+              return {layoutColumns:getComputedStyle(layout).gridTemplateColumns.split(' ').length,gridColumns:firstTwo.length===2&&Math.abs(firstTwo[0].top-firstTwo[1].top)>5?1:2,scrollWidth:document.documentElement.scrollWidth};
+            });
+            if(mobile.layoutColumns!==1||mobile.gridColumns!==1||mobile.scrollWidth>391)throw new Error('390px mobile layout overflow or multi-column regression: '+JSON.stringify(mobile));
+            await page.goto(process.env.PREVIEW_URL+'#/feed',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForFunction(()=>document.querySelectorAll('#feedNewsGrid a[href^="/article/"]').length>0,{timeout:12000});
+            const feedCount=await page.locator('#feedNewsGrid a[href^="/article/"]').count();
+            if(!feedCount)throw new Error('/feed remained empty after first load');
+            if(errors.length)throw new Error('Browser JavaScript errors: '+errors.join(' | '));
+            console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,pageErrors:errors.length}));
+            await browser.close();
+          })().catch(error=>{console.error(error);process.exit(1);});
+          NODE
