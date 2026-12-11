@@ -167,12 +167,26 @@ export function parseSwiperFeedSlides(html) {
   while((match=slideRe.exec(source))!==null){
     const block=extractDivInner(source,match.index);
     if(!block)continue;
-    const links=[...block.matchAll(/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+    const links=[...block.matchAll(/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/(?:news|article)\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
     const link=links.find(x=>stripTags(x[3]).trim().length>5);
     if(!link)continue;
     const id=Number(link[2]);if(!id||seen.has(id))continue;
     const item=parseCard(block,id);
-    if(item&&!/מקודם|ממומן|פרסומת/.test(item.tag||'')){items.push(item);seen.add(id);}
+    if(!item||/מקודם|ממומן|פרסומת/.test(item.tag||''))continue;
+    // The site's Swiper keeps city inside the slide, but puts the relative
+    // timestamp and lazy thumbnail on adjacent wrapper nodes.
+    const contextStart=Math.max(0,match.index-1800),contextEnd=Math.min(source.length,match.index+block.length+1800);
+    const context=source.slice(contextStart,contextEnd);
+    const dateMatches=[...context.matchAll(/לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעות|ימים|שבועות)|אתמול/g)];
+    const nearestDate=dateMatches.map(value=>({index:value.index,text:value[0]})).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
+    const imageMatches=[...context.matchAll(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original|src)=["']([^"']+)["'][^>]*>/gi)];
+    const nearestImage=imageMatches.map(value=>({index:value.index,url:value[1]}))
+      .filter(value=>/media\.col\.org\.il|\/files\/uploads\//i.test(value.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(value.url))
+      .sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
+    let image=item.image||nearestImage?.url||'';
+    if(image.startsWith('//'))image='https:'+image;else if(image.startsWith('/'))image=ORIGIN+image;
+    items.push({...item,image:image||null,dateText:item.dateText||nearestDate?.text||''});
+    seen.add(id);
   }
   return items;
 }
