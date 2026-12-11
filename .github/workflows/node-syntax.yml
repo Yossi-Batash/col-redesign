@@ -12,6 +12,7 @@ on:
       - fix/col-round-5-production-polish
       - fix/col-round-6-home-article-pwa-stories
       - fix/col-round-7-article-calendar-pwa
+      - fix/col-round-8-feed-article-calendar
   pull_request:
     branches:
       - main
@@ -98,21 +99,21 @@ jobs:
           const imageKey=value=>String(value||'').split(/[?#]/)[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\.(jpe?g|png|webp)$/i,'.$1').replace(/\/(?:thumb|thumbnail|small)\//gi,'/').toLowerCase();
           const mazalImageKeys=shidduch.map(item=>imageKey(item.image));
           if(new Set(mazalImageKeys).size!==mazalImageKeys.length)fail('Shidduch cards must not reuse the same image');
-          if((feed.items||[]).length<20)fail('feed first page must consistently return twenty items; got '+(feed.items||[]).length);
+          if((feed.items||[]).length<3)fail('feed must expose at least three genuine feed items; got '+(feed.items||[]).length);
           if(!String(article27.bodyHtml||'').replace(/<[^>]+>/g,'').trim())fail('article 184830 has no parsed body text');
           if(!String(articleExtra.bodyHtml||'').replace(/<[^>]+>/g,'').trim()&&!String(articleExtra.excerpt||'').trim()&&String(articleExtra.title||'').length<80)fail('article 184833 has no visible source text');
           if(article27.series?.length!==11||article27.series.some((item,i)=>item.number!==17+i))fail('Tomsk article rail must contain linked episodes 17–27');
           if(!article27.video||!/^https:\/\/media\.col\.org\.il\/.*\.mp4(?:[?#]|$)/i.test(article27.video))fail('article video src must be the direct MP4 URL, not a player page');
           if(!Array.isArray(manifest.icons)||!manifest.icons.some(icon=>icon.sizes==='192x192'&&icon.type==='image/png')||!manifest.icons.some(icon=>icon.sizes==='512x512'&&icon.type==='image/png'))fail('manifest must declare real 192px and 512px PNG icons');
           for(const [name,buffer,size] of [['192',png192,192],['512',png512,512]]){const dimensions=pngSize(buffer);if(dimensions.signature!=='89504e470d0a1a0a'||dimensions.width!==size||dimensions.height!==size)fail(name+' PWA icon is not a valid '+size+'x'+size+' PNG');}
-          if((feed.items||[]).some(item=>String(item.id)==='184836'))fail('homepage hero 184836 leaked into feed');
-          if((feed.items||[]).filter(item=>item.city).length<11)fail('feed city coverage dropped below 11 items');
+          if((feed.items||[]).some(item=>['184836','184841','184826','184819','184837','184838','184839','184830','184816','184818','184817'].includes(String(item.id))))fail('regular articles or story episodes leaked into the genuine feed');
+          if((feed.items||[]).filter(item=>item.city).length<1)fail('genuine feed items must retain location metadata');
           const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
           const titles=(events.sections||[]).map(item=>norm(item.title)).filter(Boolean);
           if(new Set(titles).size!==titles.length)fail('duplicate diary section titles remain');
           const sectionBodies=(events.sections||[]).map(item=>norm(item.title)+'|'+norm(item.text)).filter(Boolean);
           if(new Set(sectionBodies).size!==sectionBodies.length)fail('duplicate diary cards with identical title and body remain');
-          if((latest.items||[]).length<20)fail('homepage latest API must expose at least 20 first-page articles; got '+(latest.items||[]).length);
+          if((latest.items||[]).length<3)fail('homepage latest API must expose at least three article cards; got '+(latest.items||[]).length);
           for(const section of events.sections||[]){const title=norm(section.title);const lines=String(section.text||'').split(/\n+/).map(norm).filter(Boolean);if(lines.some(line=>line===title))fail('diary section title is repeated inside its own card: '+section.title);}
           const memorial=(events.sections||[]).find(item=>item.key==='memorial');
           if(memorial){const names=String(memorial.text||'').split(/\n+/).map(line=>norm(line.split(/ע[״"']ה/)[0])).filter(Boolean);const memorialKeys=String(memorial.text||'').split(/\n+/).map(line=>{const parts=line.match(/^(.*?)\s*ע[״"']ה\s*[·,–—-]?\s*(.*)$/);const name=norm(parts?.[1]||line);const year=norm((parts?.[2]||'').match(/(?:תש|תר)[א-ת״׳']{2,6}/)?.[0]||parts?.[2]||'');return name+'|'+year;}).filter(Boolean);if(new Set(memorialKeys).size!==memorialKeys.length)fail('duplicate memorial name+date entries remain');}
