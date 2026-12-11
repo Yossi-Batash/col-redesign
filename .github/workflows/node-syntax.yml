@@ -354,7 +354,7 @@ jobs:
             await page.keyboard.press('End');
             await page.waitForFunction(()=>{const footer=document.querySelector('.site-footer');return footer&&footer.getBoundingClientRect().top<innerHeight+20;},null,{timeout:8000});
             const keyboardEnd=await page.evaluate(()=>({scrollY:window.scrollY,footerTop:document.querySelector('.site-footer')?.getBoundingClientRect().top??null}));
-            if(pageDownScroll<=keyboardStart||keyboardEnd.scrollY<pageDownScroll||keyboardEnd.footerTop===null||keyboardEnd.footerTop>innerHeight+20)throw new Error('PageDown and End must scroll the document and expose the footer: '+JSON.stringify({keyboardStart,pageDownScroll,keyboardEnd}));
+            if(pageDownScroll<=keyboardStart||keyboardEnd.scrollY<pageDownScroll||keyboardEnd.footerTop===null||keyboardEnd.footerTop>page.viewportSize().height+20)throw new Error('PageDown and End must scroll the document and expose the footer: '+JSON.stringify({keyboardStart,pageDownScroll,keyboardEnd}));
             await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story/184789',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
             await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
