@@ -214,7 +214,8 @@ async function renderHome() {
       mediaWidget('סרטונים אחרונים', widgetItems('סרטונים')) +
       mediaWidget('היום בהיסטוריה', widgetItems('היום לפני')) + '</aside></div>';
     wireFeedCarousel(heroFeed);
-    wireStoryWidget(storyItems);\n     wireMazalShidduch(mazalItems);
+    wireStoryWidget(storyItems);
+     wireMazalShidduch(mazalItems);
     wireSidebarZmanim();
     // Secondary panels load after the first screen is interactive.
     feedPromise.then((data) => {
@@ -433,7 +434,7 @@ function sidebarZmanimMarkup() {
 }
 function wireSidebarZmanim(){
  const select=$('#homeZmanCity'),result=$('#homeZmanResult');if(!select||!result)return;let city=cityByName(select.value),offset=0;
- const draw=()=>{const date=dateInZone(city.tz,offset),nowLabel=new Intl.DateTimeFormat('he-IL',{timeZone:city.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()),zoneLabel=new Intl.DateTimeFormat('en',{timeZone:city.tz,timeZoneName:'short'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName')?.value||'';$('#sidebarZmanimPlace').textContent=city.name+' · '+nowLabel+' · '+(/GMT\\+2|UTC\\+2/.test(zoneLabel)?'שעון חורף':'שעון קיץ');$('#homeZmanDate').textContent=hebrewDate(date);if(!window.KosherZmanim?.getZmanimJson){result.textContent='ספריית זמני היום לא נטענה.';return;}
+ const draw=()=>{const date=dateInZone(city.tz,offset),nowLabel=new Intl.DateTimeFormat('he-IL',{timeZone:city.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()),zoneLabel=new Intl.DateTimeFormat('en',{timeZone:city.tz,timeZoneName:'short'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName')?.value||'';$('#sidebarZmanimPlace').textContent=city.name+' · '+nowLabel+' · '+(zoneLabel.includes('GMT+2')||zoneLabel.includes('UTC+2')?'שעון חורף':'שעון קיץ');$('#homeZmanDate').textContent=hebrewDate(date);if(!window.KosherZmanim?.getZmanimJson){result.textContent='ספריית זמני היום לא נטענה.';return;}
  try{const get=day=>window.KosherZmanim.getZmanimJson({date:day,timeZoneId:city.tz,locationName:city.name,latitude:city.lat,longitude:city.lon,elevation:0,complexZmanim:true}),data=get(date),times=data.Zmanim||data.BasicZmanim||{},rows=[['הנץ החמה','Sunrise'],['שקיעה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];result.innerHTML=rows.map(r=>'<div><span>'+r[0]+'</span><strong>'+zmanTime(times[r[1]],city.tz)+'</strong></div>').join('');const day=date.getDay(),toFriday=day===5?0:(5-day+7)%7,shabbatDate=dateInZone(city.tz,offset+toFriday),shabbat=get(shabbatDate),st=shabbat.Zmanim||shabbat.BasicZmanim||{};result.insertAdjacentHTML('beforeend','<div class="sidebar-shabbat"><strong>השבת הקרובה</strong><span>הדלקת נרות · '+zmanTime(st.CandleLighting,city.tz)+'</span><span>צאת השבת · '+zmanTime(st.TzaisGeonim8Point5Degrees||st.Tzais,city.tz)+'</span></div>');}catch{result.textContent='לא ניתן לחשב זמני יום למיקום זה.';}};
  select.addEventListener('change',()=>{city=cityByName(select.value);draw();});
  document.querySelectorAll('[data-home-zman-day]').forEach(b=>b.addEventListener('click',()=>{offset=Number(b.dataset.homeZmanDay);document.querySelectorAll('[data-home-zman-day]').forEach(x=>x.classList.toggle('active',x===b));draw();}));draw();
