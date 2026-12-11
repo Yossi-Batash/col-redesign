@@ -145,6 +145,7 @@ jobs:
           const sidebar=latest.sidebar||[];
           const mostViewedItems=sidebar.filter(item=>/הכי נצפים|הכי נצפות/.test(item.label||''));
           if(sidebar.length<9||sidebar.slice(0,9).some(item=>!item.image))fail('homepage sidebar must expose nine media links with thumbnails; got '+sidebar.length);
+          if(sidebar.some(item=>!String(item.title||'').trim()))fail('sidebar entries must expose a separate extracted title field');
           for(const [name,re] of [['most viewed',/הכי נצפים|הכי נצפות/],['videos',/סרטונים אחרונים|וידאו אחרונים/],['history',/היום בהיסטוריה|היום לפני/]]){
             const list=sidebar.filter(item=>re.test(item.label||''));
             if(!list.length||list.some(item=>!item.image))fail('sidebar '+name+' items or thumbnails are missing');
@@ -217,6 +218,8 @@ jobs:
 
             if(desktop.mediaWidgets.length!==3||desktop.mediaWidgets.some(x=>x.images<1))throw new Error('one or more sidebar media widgets have no image: '+JSON.stringify(desktop.mediaWidgets));
             if(desktop.mostViewedLinks!==9)throw new Error('most viewed widget must render nine entries: '+desktop.mostViewedLinks);
+            const sidebarTitleCheck=await page.evaluate(async()=>{const data=await fetch('/api/latest?page=1&fresh=1').then(response=>response.json()),item=(data.sidebar||[]).find(entry=>String(entry.id)==='184843'),rendered=document.querySelector('.sidebar-media-link[data-sidebar-image-id="184843"] span')?.textContent.trim()||'';return {sourceTitle:item?.title||'',rendered};});
+            if(!sidebarTitleCheck.sourceTitle||sidebarTitleCheck.rendered!==sidebarTitleCheck.sourceTitle)throw new Error('sidebar link must render the extracted article heading, not its summary paragraph: '+JSON.stringify(sidebarTitleCheck));
             const mostViewedImages=await page.locator('.home-sidebar .sidebar-widget').filter({has:page.locator('h3', {hasText:'הכי נצפים'})}).locator('.sidebar-media-link img').count().catch(()=>0);
             if(mostViewedImages!==9)throw new Error('all nine most-viewed links must contain real image elements: '+mostViewedImages);
             const mostViewedRealImages=await page.locator('.home-sidebar .sidebar-widget').filter({has:page.locator('h3', {hasText:'הכי נצפים'})}).locator('.sidebar-media-link').evaluateAll(links=>links.every(link=>link.querySelector(':scope > img')?.tagName==='IMG'&&link.querySelector(':scope > img')?.getAttribute('src')));
