@@ -78,7 +78,7 @@ jobs:
           if(story.items?.some(item=>item.city!==city(item.number)))fail('story episode city mapping mismatch');
           if(story.items?.some(item=>!item.video||!item.videoVerified||!String(item.videoContentType||'').startsWith('video/')))fail('one or more story URLs did not pass HEAD video Content-Type verification');
           const shidduch=(maz.items||[]).filter(item=>item.type==='shidduch');
-          if((maz.items||[]).length!==48||(maz.items||[]).some(item=>!item.image||!String(item.image).includes('mazal_')))fail('Mazal Tov must return 48 real mazal_ images');
+          if((maz.items||[]).length!==48||shidduch.length!==45||shidduch.some(item=>!item.image||!String(item.image).includes('mazal_')))fail('All 45 shidduch records must have real mazal_ images');
           if((feed.items||[]).some(item=>String(item.id)==='184836'))fail('homepage hero 184836 leaked into feed');
           if((feed.items||[]).filter(item=>item.city).length<11)fail('feed city coverage dropped below 11 items');
           const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
@@ -91,7 +91,7 @@ jobs:
             const list=sidebar.filter(item=>re.test(item.label||''));
             if(!list.length||list.some(item=>!item.image))fail('sidebar '+name+' items or thumbnails are missing');
           }
-          console.log('STORY_FAILURES',JSON.stringify((story.items||[]).filter(item=>!item.videoVerified).slice(0,12).map(({number,id,video,videoStatus,videoContentType})=>({number,id,video,videoStatus,videoContentType}))));
+          console.log('STORY_FAILURES',JSON.stringify((story.items||[]).filter(item=>!item.videoVerified).slice(0,12).map(({number,id,video,videoCandidate,videoStatus,videoContentType})=>({number,id,video,videoCandidate,videoStatus,videoContentType}))));
           console.log('MAZAL_DIAGNOSTICS',JSON.stringify({total:maz.items?.length,types:(maz.items||[]).reduce((a,x)=>(a[x.type]=(a[x.type]||0)+1,a),{}),missing:(maz.items||[]).filter(x=>!x.image).map(x=>({id:x.id,type:x.type,text:x.text})),badImages:(maz.items||[]).filter(x=>x.image&&!String(x.image).includes('mazal_')).map(x=>({id:x.id,image:x.image}))}));
           console.log('SIDEBAR_DIAGNOSTICS',JSON.stringify(sidebar.map(({label,url,image})=>({label,url,image}))));
           console.log(JSON.stringify({story:story.items.length,verifiedVideos:story.videoVerifiedCount,mazalItems:maz.items?.length,mazalImages:(maz.items||[]).filter(x=>x.image).length,shidduch:shidduch.length,feedItems:feed.items?.length,feedCities:feed.items?.filter(x=>x.city).length,sidebar:sidebar.length,eventsSections:events.sections?.length}));
