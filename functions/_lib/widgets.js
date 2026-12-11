@@ -53,33 +53,39 @@ export function parseSidebar(html) {
     { label: 'היום בהיסטוריה', markers: ['היום בהיסטוריה', 'היום לפני'] },
   ];
   const out = [];
-  const allMarkers = definitions.flatMap(x => x.markers);
-  for (const definition of definitions) {
-    const positions = definition.markers.flatMap(marker => [...html.matchAll(new RegExp(marker, 'g'))].map(m => m.index));
-    let best = [];
-    for (const index of positions) {
-      const next = allMarkers.map(marker => html.indexOf(marker, index + definition.markers[0].length)).filter(x => x > index);
-      const end = Math.min(html.length, index + 18000, ...(next.length ? next : [html.length]));
-      const block = html.slice(index, end);
-      const matches = [...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
-      const usable = matches.map(match => {
-        const href = match[2].startsWith('/') ? ORIGIN + match[2] : match[2];
-        const id = href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1];
-        const title = stripTags(match[3]).replace(/\s+/g, ' ').trim();
-        return id && title.length >= 6 ? { id, href, title, index: index + match.index } : null;
+  const headings=[...html.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)]
+    .map(match=>({index:match.index,end:match.index+match[0].length,text:stripTags(match[1]).replace(/\s+/g,' ').trim()}));
+  const allMarkers=definitions.flatMap(item=>item.markers);
+  for(const definition of definitions){
+    let best=[];
+    const headingPositions=headings.filter(item=>definition.markers.some(marker=>item.text.includes(marker)));
+    const positions=headingPositions.length?headingPositions.map(item=>({start:item.end,headingIndex:item.index})):
+      definition.markers.flatMap(marker=>[...html.matchAll(new RegExp(marker,'g'))].map(match=>({start:match.index+marker.length,headingIndex:match.index})));
+    for(const position of positions){
+      const nextHeading=headings.find(item=>item.index>position.headingIndex);
+      const end=Math.min(html.length,position.start+18000,nextHeading?.index??html.length);
+      const block=html.slice(position.start,end);
+      const matches=[...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+      const usable=matches.map(match=>{
+        const href=match[2].startsWith('/')?ORIGIN+match[2]:match[2];
+        const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1];
+        const title=stripTags(match[3]).replace(/\s+/g,' ').trim();
+        return id&&title.length>=6?{id,href,title,index:position.start+match.index}:null;
       }).filter(Boolean);
-      if (usable.length > best.length) best = usable;
+      if(usable.length>best.length)best=usable;
     }
-    const seen = new Set();
-    for (const item of best) {
-      if (seen.has(item.id)) continue;
+    const seen=new Set();
+    for(const item of best){
+      if(seen.has(item.id))continue;
       seen.add(item.id);
       const anchorEnd=html.indexOf('</a>',item.index);
       const anchorBlock=anchorEnd>item.index?html.slice(item.index,anchorEnd+4):'';
-      const contextBefore = html.slice(Math.max(0, item.index - 1800), item.index);
-      const contextAfter = html.slice(item.index, Math.min(html.length, item.index + 500));
-      out.push({ label: definition.label + ': ' + item.title, url: item.href, image: imageFrom(divBlockAt(html,item.index)) || imageFrom(anchorBlock) || linkedImageNear(html,item.index,2600) || imageFrom(contextBefore) || imageFrom(contextAfter), id: Number(item.id) });
-      if (seen.size >= 12) break;
+      const contextBefore=html.slice(Math.max(0,item.index-1800),item.index);
+      const contextAfter=html.slice(item.index,Math.min(html.length,item.index+500));
+      out.push({label:definition.label+': '+item.title,url:item.href,
+        image:imageFrom(divBlockAt(html,item.index))||imageFrom(anchorBlock)||linkedImageNear(html,item.index,2600)||imageFrom(contextBefore)||imageFrom(contextAfter),
+        id:Number(item.id)});
+      if(seen.size>=12)break;
     }
   }
   return out;
