@@ -52,7 +52,8 @@ export function stripTags(s = '') {
 function sourceImage(block) {
   const lazy = block.match(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/i);
   const normal = block.match(/<(?:img|source)\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i);
-  const raw = lazy ? lazy[1] : (normal ? normal[1] : '');
+  const background=block.match(/background-image\\s*:\\s*url\\((?:&quot;|[\"']?)(https?:\\/\\/[^\"')&]+)(?:&quot;|[\"']?)\\)/i);
+  const raw = lazy ? lazy[1] : (normal ? normal[1] : (background ? decodeEntities(background[1]) : ''));
   if (!raw || /^(?:data:image|about:blank|#)/i.test(raw)) return null;
   const url = raw.startsWith('//') ? 'https:' + raw : (raw.startsWith('/') ? ORIGIN + raw : raw);
   return /^https?:\/\//i.test(url) ? url : null;
@@ -71,7 +72,7 @@ function parseCard(block, id) {
   const timeM = !dateM && block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:time|relative|ago)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const cityM = block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:city|location)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const flatLabel = stripTags(block).replace(/\s+/g, ' ');
-  const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–|·]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|לפני שעה|אתמול)/);
+  const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–|·]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעתיים|שעות|ימים|שבוע|שבועות)|אתמול)/);
   if (!titleM) return null;
   return {
     id: Number(id || titleM[2]),
@@ -177,7 +178,7 @@ export function parseSwiperFeedSlides(html) {
     // timestamp and lazy thumbnail on adjacent wrapper nodes.
     const contextStart=Math.max(0,match.index-1800),contextEnd=Math.min(source.length,match.index+block.length+1800);
     const context=source.slice(contextStart,contextEnd);
-    const dateMatches=[...context.matchAll(/לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעות|ימים|שבועות)|אתמול/g)];
+    const dateMatches=[...context.matchAll(/לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעתיים|שעות|ימים|שבוע|שבועות)|אתמול/g)];
     const nearestDate=dateMatches.map(value=>({index:value.index,text:value[0]})).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
     const imageMatches=[...context.matchAll(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original|src)=["']([^"']+)["'][^>]*>/gi)];
     const nearestImage=imageMatches.map(value=>({index:value.index,url:value[1]}))
