@@ -1,5 +1,6 @@
-name: Node syntax checks
+name: Node syntax and Cloudflare preview smoke checks
 on:
+
   workflow_dispatch:
   push:
     branches:
@@ -11,9 +12,13 @@ on:
     branches:
       - main
       - fix/col-round-3-production-audit
+permissions:
+  contents: read
+  checks: read
 jobs:
   node-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,3 +47,48 @@ jobs:
             public/sw.js; do
             node --check --input-type=module < "$file"
           done
+
+      - name: Wait for Cloudflare Preview and smoke-test live APIs
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          preview=""
+          for attempt in $(seq 1 90); do
+            checks=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" || echo '{}')
+            preview=$(printf '%s' "$checks" | node -e "let d='';process.stdin.on('data',x=>d+=x).on('end',()=>{try{const a=JSON.parse(d).check_runs||[];const c=a.filter(x=>x.name==='Cloudflare Pages'&&x.status==='completed'&&x.conclusion==='success').sort((x,y)=>String(y.completed_at).localeCompare(String(x.completed_at)))[0];const m=String(c?.output?.summary||'').match(/https:\\/\\/[a-z0-9-]+\\.col-new\\.pages\\.dev/);process.stdout.write(m?m[0]:'')}catch{}})")
+            if [ -n "$preview" ]; then break; fi
+            sleep 10
+          done
+          if [ -z "$preview" ]; then echo "No successful Cloudflare Preview URL found for $GITHUB_SHA"; exit 1; fi
+          echo "Smoke testing $preview"
+          curl -fsSL "$preview/api/shluchim-story" -o /tmp/story.json
+          curl -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
+          curl -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
+          curl -fsSL "$preview/api/events" -o /tmp/events.json
+          curl -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
+          node <<'NODE'
+          const fs=require('node:fs');
+          const read=name=>JSON.parse(fs.readFileSync('/tmp/'+name+'.json','utf8'));
+          const fail=message=>{console.error('SMOKE FAILURE:',message);process.exitCode=1;};
+          const story=read('story'),maz=read('mazlat'),feed=read('feed'),events=read('events'),latest=read('latest');
+          const expected=Array.from({length:27},(_,i)=>27-i);
+          if(story.items?.length!==27||story.count!==27||story.items.some((item,i)=>item.number!==expected[i]))fail('story must contain exactly episodes 27 through 1');
+          const city=n=>n>=17?'טומסק':(n>=15?'נובוסיבירסק':(n>=9?'אומסק':'נובוסיבירסק'));
+          if(story.items?.some(item=>item.city!==city(item.number)))fail('story episode city mapping mismatch');
+          if(story.items?.some(item=>!item.video||!item.videoVerified||!String(item.videoContentType||'').startsWith('video/')))fail('one or more story URLs did not pass HEAD video Content-Type verification');
+          const shidduch=(maz.items||[]).filter(item=>item.type==='shidduch');
+          if(shidduch.length!==48||shidduch.some(item=>!item.image||!String(item.image).includes('mazal_')))fail('Mazal Tov must return 48 real mazal_ images');
+          if((feed.items||[]).some(item=>String(item.id)==='184836'))fail('homepage hero 184836 leaked into feed');
+          if((feed.items||[]).filter(item=>item.city).length<11)fail('feed city coverage dropped below 11 items');
+          const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+          const titles=(events.sections||[]).map(item=>norm(item.title)).filter(Boolean);
+          if(new Set(titles).size!==titles.length)fail('duplicate diary section titles remain');
+          const memorial=(events.sections||[]).find(item=>item.key==='memorial');
+          if(memorial){const names=String(memorial.text||'').split(/\n+/).map(line=>norm(line.split(/ע[״"']ה/)[0])).filter(Boolean);if(new Set(names).size!==names.length)fail('duplicate memorial people remain');}
+          const sidebar=latest.sidebar||[];
+          for(const [name,re] of [['most viewed',/הכי נצפים|הכי נצפות/],['videos',/סרטונים אחרונים|וידאו אחרונים/],['history',/היום בהיסטוריה|היום לפני/]]){
+            const list=sidebar.filter(item=>re.test(item.label||''));
+            if(!list.length||list.some(item=>!item.image))fail('sidebar '+name+' items or thumbnails are missing');
+          }
+          console.log(JSON.stringify({story:story.items.length,verifiedVideos:story.videoVerifiedCount,mazalImages:shidduch.length,feedItems:feed.items?.length,feedCities:feed.items?.filter(x=>x.city).length,sidebar:sidebar.length,eventsSections:events.sections?.length}));
+          NODE
