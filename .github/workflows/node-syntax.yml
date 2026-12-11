@@ -184,8 +184,8 @@ jobs:
             if(desktop.mediaWidgets.length!==3||desktop.mediaWidgets.some(x=>x.images<1))throw new Error('one or more sidebar media widgets have no image: '+JSON.stringify(desktop.mediaWidgets));
             const mazalDots=await page.locator('.mazal-shidduch-widget [data-mazal-dot]').count();
             if(mazalDots!==45)throw new Error('all 45 shidduch cards must be reachable in the homepage widget: '+mazalDots);
-            await page.locator('.mazal-shidduch-widget [data-mazal-dot="44"]').click();
-            if(await page.locator('.mazal-shidduch-widget [data-mazal-dot].active').getAttribute('data-mazal-dot')!=='44')throw new Error('last shidduch card is not reachable by carousel navigation');
+            const lastMazal=await page.evaluate(()=>{const root=document.querySelector('.mazal-shidduch-widget'),next=root?.querySelector('[data-mazal-next]');for(let i=0;i<44;i++)next?.click();return root?.querySelector('[data-mazal-dot].active')?.getAttribute('data-mazal-dot');});
+            if(lastMazal!=='44')throw new Error('next/previous navigation cannot reach all 45 shidduch cards: '+lastMazal);
             await page.reload({waitUntil:'domcontentloaded'});
             await page.waitForFunction(()=>document.querySelector('.home-hero h1 a')?.getAttribute('href')?.startsWith('/article/'),{timeout:12000});
             const heroAfterRefresh=await page.locator('.home-hero h1 a').getAttribute('href');
