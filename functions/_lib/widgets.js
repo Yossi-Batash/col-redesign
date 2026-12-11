@@ -80,7 +80,7 @@ export function parseSidebar(html) {
         const matches=[...region.html.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
         const usable=matches.map(match=>{
           const href=match[2].startsWith('/')?ORIGIN+match[2]:match[2];
-          const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1]||href.match(/[?&]id=(\d+)/)?.[1];
+          const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1]||href.match(/[?&](?:id|video)=(\d+)/)?.[1];
           const titleNode=match[3].match(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i)
             ||match[3].match(/<[^>]*class=["'][^"']*(?:title|headline)[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i)
             ||match[3].match(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/i);
