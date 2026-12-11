@@ -27,13 +27,13 @@ export async function onRequestGet(context) {
           const subtitles = article.media?.find(x=>x.type==='subtitle')?.url || '';
           const bodyText=String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ');
           const titleText=String(article.title||item.title||'').trim();
-          const titleAt=bodyText.indexOf(titleText);
+          const titleAt=bodyText.lastIndexOf(titleText);
           const beforeTitle=titleAt>=0?bodyText.slice(Math.max(0,titleAt-260),titleAt):'';
           const nearbyEpisode=[...beforeTitle.matchAll(/פרק\s*0?(\d{1,2})/gi)].pop();
           const textMatch=(title+' '+article.title+' '+article.excerpt+' '+bodyText).match(/(?:טומסק|נובוסיבירסק|אומסק)\s*[·|•-]?\s*פרק\s*0?(\d{1,2})/i);
           const number=item.number||Number(nearbyEpisode?.[1]||textMatch?.[1]||((article.title+' '+article.excerpt+' '+item.title).match(/פרק\s*0?(\d{1,2})/i)?.[1]))||null;
           const cityMatch=(title+' '+article.title+' '+article.excerpt+' '+bodyText).match(/(טומסק|נובוסיבירסק|אומסק)/i);
-          const city=item.city||cityMatch?.[1]||(number>=17?'טומסק':number>=9?'אומסק':number>=1?'נובוסיבירסק':'');
+          const city=item.city||(number>=17?'טומסק':number>=9?'אומסק':number>=1?'נובוסיבירסק':cityMatch?.[1]||'');
           return {...item,number,city,title:article.title||item.title,excerpt:article.excerpt||'',image:item.image||article.image||article.gallery?.[0]||'',video,subtitles,gallery:article.gallery||[],url:'/article/'+item.id};
         } catch { return {...item,url:'/article/'+item.id}; }
       }));
