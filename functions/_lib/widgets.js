@@ -217,9 +217,9 @@ function candidateBlocks(html, markers) {
 
 export function parseMazlat(html) {
   const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.block.length-b.block.length);
-  const imageLinks=[...html.matchAll(/<a\b[^>]*href=["']([^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>([\s\S]*?)<\/a>/gi)]
-    .map(match=>({index:match.index,url:match[1].startsWith('//')?'https:'+match[1]:match[1].startsWith('/')?ORIGIN+match[1]:match[1]}))
-    .filter(item=>/^https?:\/\//i.test(item.url)&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(item.url));
+  const imageLinks=[...html.matchAll(/<a\\b([^>]*href=["']([^"']+)["'][^>]*)>([\\s\\S]*?)<\\/a>/gi)]
+    .map(match=>({index:match.index,url:match[2].startsWith('//')?'https:'+match[2]:match[2].startsWith('/')?ORIGIN+match[2]:match[2]}))
+    .filter(item=>/^https?:\\/\\//i.test(item.url)&&(/\\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(item.url)||/media\\.col\\.org\\.il\\/files\\/uploads/i.test(item.url))&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(item.url));
   const items=[],seen=new Set();
   for(const candidate of candidates){
     if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
@@ -232,9 +232,11 @@ export function parseMazlat(html) {
     const dateMatch=text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
     const idMatch=candidate.block.match(/(?:data-id|id)=["'](\d+)["']/);
     const at=html.indexOf(candidate.block);
-    const inBlock=imageLinks.filter(item=>at>=0&&item.index>=at&&item.index<=at+candidate.block.length);
-    const nearby=imageLinks.filter(item=>at>=0&&item.index>=at&&item.index<=at+candidate.block.length+1800);
-    const linked=(inBlock.length?inBlock:nearby).sort((x,y)=>Math.abs(x.index-(at+candidate.block.length))-Math.abs(y.index-(at+candidate.block.length)))[0];
+    const textAt=at>=0?at:html.indexOf(candidate.text.slice(0,Math.min(48,candidate.text.length)));
+    const blockEnd=textAt>=0?textAt+candidate.block.length:textAt;
+    const inBlock=imageLinks.find(item=>textAt>=0&&item.index>=textAt&&item.index<=blockEnd);
+    const nextImage=textAt>=0?imageLinks.find(item=>item.index>=blockEnd&&item.index<=blockEnd+6500):null;
+    const linked=inBlock||nextImage;
     const inline=imageFrom(candidate.block);
     const image=linked?.url|| (inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
     items.push({
