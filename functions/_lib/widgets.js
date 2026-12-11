@@ -297,23 +297,23 @@ function memorialParagraphs(html) {
 }
 
 export function dedupeDiaryText(title,text,key='other') {
-  const normalize=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\\([^)]*\\)/g,' ').replace(/\\s+/g,' ').trim().toLowerCase();
+  const normalize=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
   const titleKey=normalize(title),seen=new Set(),lines=[];
-  for(const raw of String(text||'').split(/\\n+/)){
+  for(const raw of String(text||'').split(/\n+/)){
     let line=raw.trim();
     if(!line)continue;
     const lineKey=normalize(line);
     if(!lineKey||lineKey===titleKey)continue;
     if(titleKey&&lineKey.startsWith(titleKey+' ')){
-      line=line.slice(String(line).search(/\\S/)+String(title).length).replace(/^\\s*[·,:–—-]?\\s*/,'').trim();
+      line=line.slice(String(line).search(/\S/)+String(title).length).replace(/^\s*[·,:–—-]?\s*/,'').trim();
       if(!line)continue;
     }
-    const memorial=line.match(/^(.*?)\\s*ע[״"']ה\\s*[·,–-]?\\s*(.*)$/);
+    const memorial=line.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
     const identity=key==='memorial'&&memorial?normalize(memorial[1]):normalize(line);
     if(!identity||seen.has(identity))continue;
     seen.add(identity);lines.push(line);
   }
-  return lines.join('\\n\\n');
+  return lines.join('\n\n');
 }
 
 export function parseEvents(html) {
