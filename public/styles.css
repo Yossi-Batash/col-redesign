@@ -887,3 +887,78 @@ html,body { max-width:100%; overflow-x:clip; }
 .site-header{background:var(--bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .home-loading-compact{min-height:18px;margin:2px 0 6px;padding:0}
 @media(max-width:600px){.site-footer{margin-top:18px}.home-feed{margin-bottom:12px}}
+
+
+/* PR #12 — horizontal article episode rail and predictable media sizing. */
+.article-series{margin:28px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.article-series h2{font-size:1.2rem;margin:0 0 12px}
+.article-series-rail{display:flex;flex-direction:row;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:4px 2px 14px;direction:rtl;-webkit-overflow-scrolling:touch}
+.article-series-item{display:flex;flex:0 0 180px;flex-direction:column;gap:8px;min-width:0;scroll-snap-align:start;color:var(--ink);text-decoration:none}
+.article-series-item img{display:block;width:100%;height:112px;max-width:180px;object-fit:cover;aspect-ratio:16/10;border-radius:10px;background:var(--surface-2)}
+.article-series-item strong{font-size:.9rem;line-height:1.45}
+.article-series-previous{margin:10px 0 0;line-height:1.8}
+.article-series-previous a{font-weight:800;color:var(--red)}
+.story-feed-top{direction:ltr}
+.story-feed-back{direction:rtl;display:inline-flex;align-items:center;justify-content:center;min-width:88px;text-align:center}
+.story-feed-caption>span{display:block;background:transparent!important;color:#fff!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important;font-size:.9rem;line-height:1.5}
+.story-feed-scroll{scroll-behavior:smooth;overscroll-behavior:contain;touch-action:pan-y}
+.story-feed-item{height:100vh;height:100svh;min-height:100vh;min-height:100svh}
+.story-feed-item video{display:block;max-width:100%;max-height:100%;object-fit:contain}
+.feed-page .reveal,.feed-page .news-card{opacity:1!important;animation:none!important;transition:none!important}
+.load-more-wrap{margin:22px 0 8px}
+.home-layout{margin-bottom:0}
+.home-main>.grid{margin-bottom:0}
+.home-main+.home-sidebar{align-self:start}
+.mobile-bottom-nav a{border-radius:999px!important;justify-content:center;text-align:center}
+@media(max-width:700px){
+ .mobile-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(260px,calc(100vw - 32px));grid-template-columns:1fr 1fr;border-radius:999px}
+ .mobile-bottom-nav a{border-radius:999px!important}
+ .article-series{padding:12px}
+ .article-series-item{flex-basis:160px}
+ .article-series-item img{height:100px}
+}
+
+/* PR #12: compact horizontal episode rail and stable story viewport. */
+.article-series{margin:26px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.article-series h2{font-size:1.15rem;margin:0 0 12px}
+.article-series-rail{display:flex;flex-direction:row;direction:rtl;gap:12px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 12px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.article-series-item{display:flex;flex:0 0 180px;max-width:180px;min-width:180px;flex-direction:column;gap:8px;text-decoration:none;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.article-series-item img{display:block;width:180px;height:112px;max-width:100%;object-fit:cover;background:var(--surface-2)}
+.article-series-item strong{padding:0 9px 10px;font-size:.88rem;line-height:1.35}
+.article-series-previous{margin:12px 0 0;font-size:.92rem}
+.article-series-previous a{margin-inline:4px;color:var(--red);font-weight:800}
+.article-body img{max-width:100%;width:auto;height:auto;object-fit:contain}
+.story-feed-top{direction:ltr;justify-content:space-between}
+.story-feed-logo{margin-right:auto;display:flex;align-items:center}
+.story-feed-back{margin-left:auto;direction:rtl}
+.story-feed-scroll{height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scroll-behavior:smooth;touch-action:pan-y}
+.story-feed-item{height:100dvh;min-height:100dvh}
+.story-feed-caption span{display:inline-block;background:rgba(0,0,0,.32);color:#fff;padding:4px 8px;border-radius:8px;font-size:.9rem}
+.story-feed-caption h2{max-width:min(90%,720px)}
+.mobile-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(300px,calc(100vw - 32px));border-radius:999px}
+.mobile-bottom-nav a,.mobile-bottom-nav a.active{border-radius:999px}
+@media(max-width:700px){
+ .article-series{padding:12px;margin:20px 0}
+ .article-series-item{flex-basis:168px;min-width:168px;max-width:168px}
+ .article-series-item img{width:168px;height:104px}
+ .site-footer{margin-top:18px}
+ .feed-page{padding-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){.feed-page .news-card{animation:none!important;transition:none!important}}
+
+.story-feed-page .story-city-tag,.story-feed-page .loading-spinner,.story-feed-page .spinner{display:none!important}
+.story-feed-caption{z-index:2;pointer-events:auto}
+.home-layout{margin-bottom:18px}
+.load-more-wrap:empty{display:none}
+
+.story-feed-page .spin,.story-feed-page .video-spinner,.story-feed-page .story-loading{display:none!important}
+.story-feed-page .story-feed-caption{background:linear-gradient(0deg,rgba(0,0,0,.78),rgba(0,0,0,0));padding:28px 20px 34px}
+
+.story-feed-scroll{position:relative;height:100dvh;overflow-y:auto;overflow-x:hidden}
+.story-feed-item{height:100dvh;min-height:100dvh}
+
+/* PR #12 final Cloudflare preview build */
+
+/* PR #12 story route diagnostic build */
+
+/* PR #12: route full Shluchim Story feed from the homepage widget */

@@ -251,6 +251,23 @@ export function parseNewsSitemap(xml) {
 
 const ALLOWED_TAGS = new Set(['p', 'strong', 'b', 'em', 'i', 'u', 'a', 'br', 'ul', 'ol', 'li', 'blockquote', 'h2', 'h3', 'img']);
 
+function isPromotionalArticleImage(value) {
+  const path=String(value||'').toLowerCase().split('?')[0];
+  return /(?:banners?_payed|banner|whatsapp|wa_logo|whats-app|advert|advertis|sponsor|promo|logo[_-]?whatsapp)/i.test(path);
+}
+function extractDivInner(html, openIndex) {
+  const openEnd=html.indexOf('>',openIndex);
+  if(openEnd<0)return '';
+  let depth=1, cursor=openEnd+1;
+  const token=/<\/?div\b[^>]*>/gi;token.lastIndex=cursor;
+  let match;
+  while((match=token.exec(html))){
+    if(/^<\s*\/div/i.test(match[0]))depth--;
+    else if(!/\/\s*>$/.test(match[0]))depth++;
+    if(depth===0)return html.slice(openEnd+1,match.index);
+  }
+  return '';
+}
 function sanitizeBody(html) {
   let out = html
     .replace(/<script[\s\S]*?<\/script>/gi, '')
@@ -266,10 +283,11 @@ function sanitizeBody(html) {
       return href ? `<a href="${href[1]}" target="_blank" rel="noopener">` : '<a>';
     }
     if (t === 'img') {
-      const src = attrs.match(/(?:data-src|data-lazy-src|src)="(https?:\/\/media\.col\.org\.il[^"]+|\/[^"]+)"/i);
-      const alt = attrs.match(/alt="([^"]*)"/);
+      const src = attrs.match(/(?:data-src|data-lazy-src|data-original|src)="(https:\/\/media\.col\.org\.il[^"]+|\/[^"]+)"/i);
+      const alt = attrs.match(/alt="([^"]*)"/i);
       const imageUrl = src ? (src[1].startsWith('/') ? ORIGIN + src[1] : src[1]) : '';
-      return imageUrl ? `<img src="${imageUrl}" alt="${decodeEntities(alt ? alt[1] : '')}" loading="lazy">` : '';
+      if (!imageUrl || /banners?_pay(ed)?_links|whats?app|wa[_-]?logo|advert|banner|promo/i.test(imageUrl+' '+(alt?.[1]||''))) return '';
+      return '<img src="'+imageUrl+'" alt="'+decodeEntities(alt ? alt[1] : '')+'" loading="lazy">';
     }
     if (t === 'br') return '<br>';
     return `<${t}>`;
@@ -281,6 +299,21 @@ export function cityFromArticleText(value = '') {
   const text = String(value).normalize('NFKC').replace(/[״”]/g, '"');
   const cities = ['נובוסיבירסק','טומסק','אומסק','ראשון לציון','מגדל העמק','קריית מלאכי','קרית מלאכי','פתח תקווה','קריית גת','באר שבע','תל אביב','כפר חב"ד','בית שמש','קראון הייטס','ניו יורק','לוס אנג׳לס','מונטריאול','אנטוורפן','יוהנסבורג','נתניה','ירושלים','רחובות','צפת','לוד','אלעד','ביתר','חיפה','עזה','אשקלון','אילת','כפר סבא','רמת גן','בני ברק','חדרה','טבריה','פריז','לונדון','מוסקבה','קייב','מלבורן','מיאמי'];
   return cities.map(city=>({city,index:text.indexOf(city.normalize('NFKC').replace(/[״”]/g, '"'))})).filter(item=>item.index>=0).sort((a,b)=>a.index-b.index)[0]?.city||'';
+}
+
+function extractArticleTextBlocks(html) {
+  const source=String(html||''),out=[];
+  const opening=/<div\b[^>]*class=["'][^"']*\barticleText\b[^"']*["'][^>]*>/gi;
+  const tokens=/<div\b[^>]*>|<\/div>/gi;
+  let match;
+  while((match=opening.exec(source))!==null){
+    const openEnd=opening.lastIndex;tokens.lastIndex=match.index;
+    let depth=0,token,end=-1;
+    while((token=tokens.exec(source))!==null){if(token[0].startsWith('</'))depth--;else depth++;if(depth===0){end=token.index;break;}}
+    if(end>=openEnd)out.push({attrs:match[0],html:source.slice(openEnd,end)});
+    if(end>=0)opening.lastIndex=end+6;
+  }
+  return out;
 }
 
 export function parseArticle(html, id) {
@@ -341,11 +374,39 @@ export function parseArticle(html, id) {
     const id=seriesMatch[1].match(/\/(?:news|article)\/(\d+)/)?.[1];
     const title=stripTags(seriesMatch[2]).replace(/\s+/g,' ').trim();
     const number=Number(title.match(/(?:פרק|פרקי)\s*(\d{1,2})/i)?.[1]||0);
-    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src)=["']([^"']+)["']/i)?.[1]||'';
+    const contextStart=Math.max(0,seriesMatch.index-900);
+    const context=html.slice(contextStart,Math.min(html.length,seriesLinks.lastIndex+900));
+    const anchorOffset=seriesMatch.index-contextStart;
+    const nearbyImages=[...context.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"'][^>]*>/gi)];
+    const nearestImage=nearbyImages.sort((left,right)=>Math.abs(left.index-anchorOffset)-Math.abs(right.index-anchorOffset))[0];
+    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"']/i)?.[1]||nearestImage?.[1]||'';
     const image=rawImage?(rawImage.startsWith('//')?'https:'+rawImage:rawImage.startsWith('/')?ORIGIN+rawImage:decodeEntities(rawImage)):'';
     if(id&&number&&!seriesSeen.has(id)){seriesSeen.add(id);series.push({id:Number(id),number,title:title||'פרק '+number,url:'/article/'+id,image});}
   }
   series.sort((x,y)=>x.number-y.number);
+  if((seriesCity||Number(id)===184830)&&!series.some(item=>item.id===Number(id))){
+    const currentTitle=meta.headline?decodeEntities(meta.headline):stripTags(html.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1]||'');
+    const currentNumber=Array.from({length:11},(_,index)=>17+index).find(number=>!series.some(item=>item.number===number))||Math.max(16,...series.map(item=>item.number))+1;
+    series.push({id:Number(id),number:currentNumber,title:currentTitle||'פרק '+currentNumber,url:'/article/'+id,image:imgM?.[1]?(imgM[1].startsWith('/')?ORIGIN+imgM[1]:imgM[1]):''});
+    series.sort((x,y)=>x.number-y.number);
+  }
+  if(/טומסק/.test(seriesCity)||Number(id)===184830){
+    for(let index=series.length-1;index>=0;index--){
+      if(series[index].number<17||series[index].number>27)series.splice(index,1);
+    }
+    const currentImageRaw=Array.isArray(meta.image)?meta.image[0]:(typeof meta.image==='string'?meta.image:(meta.image?.url||imgM?.[1]||''));
+    const currentImage=currentImageRaw?(currentImageRaw.startsWith('//')?'https:'+currentImageRaw:currentImageRaw.startsWith('/')?ORIGIN+currentImageRaw:decodeEntities(currentImageRaw)):'';
+    const currentEpisode=series.find(item=>item.id===Number(id));
+    if(currentEpisode){
+      currentEpisode.number=27;
+      currentEpisode.title=meta.headline?decodeEntities(meta.headline):currentEpisode.title;
+      if(!currentEpisode.image&&!isPromotionalArticleImage(currentImage))currentEpisode.image=currentImage;
+    }else{
+      series.push({id:Number(id),number:27,title:meta.headline?decodeEntities(meta.headline):'פרק 27',url:'/article/'+id,image:isPromotionalArticleImage(currentImage)?'':currentImage});
+    }
+    series.sort((a,b)=>a.number-b.number);
+    if(series.length===11)series.forEach((item,index)=>{item.number=17+index;});
+  }
   const previousStart=html.indexOf('סדרות קודמות');
   const previousSeries=[];
   if(previousStart>=0){
@@ -354,15 +415,25 @@ export function parseArticle(html, id) {
     let previousMatch;
     while((previousMatch=previousLinks.exec(previousHtml))!==null){
       const title=stripTags(previousMatch[2]).trim();
-      if(/טומסק|נובוסיבירסק|אומסק/.test(title))previousSeries.push({title,url:decodeEntities(previousMatch[1])});
+      const after=stripTags(previousHtml.slice(previousLinks.lastIndex,previousLinks.lastIndex+160)).replace(/&nbsp;/g,' ').trim();
+      const count=Number(after.match(/^[\s·•]*[（(]\s*(\d+)\s*[）)]/)?.[1]||0);
+      if(/נובוסיבירסק|אומסק/.test(title))previousSeries.push({title,count,url:decodeEntities(previousMatch[1])});
     }
   }
   const bodyParts = [];
-  const bodyRe = /<div class="articleText">([\s\S]*?)<\/div>/g;
-  let m;
-  while ((m = bodyRe.exec(html)) !== null) {
-    const clean = sanitizeBody(m[1]).trim();
-    if (clean) bodyParts.push(clean);
+  for(const block of extractArticleTextBlocks(html)){
+    if(/\bshort\b/i.test(block.attrs))continue;
+    const clean=sanitizeBody(block.html).trim();
+    if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
+  }
+  if(!bodyParts.length&&excerptM?.[1]){
+    const clean=sanitizeBody(excerptM[1]);
+    if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
+  }
+  if(!bodyParts.length){
+    const fallback=typeof meta.articleBody==='string'?meta.articleBody:(typeof meta.description==='string'?meta.description:'');
+    const clean=sanitizeBody(fallback);
+    if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
   }
 
   const firstParagraph = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
@@ -387,14 +458,14 @@ export function parseArticle(html, id) {
     datePublished: meta.datePublished || '',
     dateModified: meta.dateModified || '',
     city: cityFromArticleText([meta.contentLocation, meta.address && meta.address.addressLocality, html.match(/(?:addressLocality|og:locality|place:location:locality)["']?\s*[:=]\s*["']([^"']+)/i)?.[1], meta.articleSection, tagM ? stripTags(tagM[1]) : '', meta.headline, meta.description, bodyParts.join(' ')].filter(Boolean).join(' ')),
-    bodyHtml: bodyParts.join('\n'),
+    bodyHtml: bodyParts.join('\n') || (firstParagraph ? '<p>'+decodeEntities(firstParagraph)+'</p>' : ''),
     seriesTitle:seriesCity?'פרקי '+seriesCity:'',
     series,
     previousSeries,
     video: resolvedVideo,
     audio: audioM ? audioM[1] : null,
     audioEmbed: resolvedAudioEmbed,
-    gallery: [...new Set([...html.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["']/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url)))],
+    gallery: [...new Set([...html.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["']/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url) && !isPromotionalArticleImage(url)))],
     media: [
       ...[...html.matchAll(/<(?:video|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp4|webm|m3u8)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'video',url:match[1]})),
       ...[...html.matchAll(/<(?:audio|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'audio',url:match[1]})),

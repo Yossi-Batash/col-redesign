@@ -25,7 +25,7 @@ function imageFrom(block) {
     if(value)candidates.push(value);
   }
   for(const match of source.matchAll(/(?:data-bg|data-background|background-image)\s*[:=]\s*["']?[^"']*?url\((?:["']?)([^)"']+)(?:["']?)\)/gi))candidates.push(match[1]);
-  const raw=candidates.find(value=>!/(?:share_arrow_close|share_arrow|sprite|placeholder|blank\.gif|logo)/i.test(value)&&!/^data:image/i.test(value));
+  const raw=candidates.find(value=>!/(?:share_arrow_close|share_arrow|sprite|placeholder|blank\.gif|logo|banners?_payed|whats?app|wa[_-]?logo|advert|promo)/i.test(value)&&!/^data:image/i.test(value));
   if(!raw)return null;
   const src=raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw;
   return /^https?:\/\//i.test(src)?src:null;
@@ -352,8 +352,11 @@ export function parseEvents(html) {
     const title=h.title;
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
     const titleKey=title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-    if (sections.some((x)=>x.title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()===titleKey || (/יום שישי/.test(x.title) && /יום שישי/.test(title)))) continue;
-    sections.push({ key,title,text:dedupeDiaryText(title,key==='memorial'?memorialParagraphs(body):plainSection(body),key) });
+    const sectionText=dedupeDiaryText(title,key==='memorial'?memorialParagraphs(body):plainSection(body),key);
+    const bodyKey=sectionText.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+    const identity=titleKey+'|'+bodyKey;
+    if(!bodyKey||sections.some((x)=>x.identity===identity))continue;
+    sections.push({ key,title,text:sectionText,identity });
   }
   const sectionKeys=new Set();
   for(let i=sections.length-1;i>=0;i-=1){
@@ -365,7 +368,9 @@ export function parseEvents(html) {
   const h1=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   const dateRibbon=[...html.matchAll(/<a\b([^>]*href=["']([^"']*(?:events|date)[^"']*)["'][^>]*)>([\s\S]*?)<\/a>/gi)]
     .map((a)=>({url:a[2].startsWith('/')?ORIGIN+a[2]:a[2],label:stripTags(a[3]),today:/active|current|today/i.test(a[1])}))
-    .filter((x)=>/^[א-ת״׳]+/.test(x.label)&&x.label.length<30&&!/ראשי|חדשות|רדיו|חב[״"]ד בישראל/.test(x.label)).slice(0,16);
+    .filter((x)=>/^[א-ת״׳]+/.test(x.label)&&x.label.length<30&&!/ראשי|חדשות|רדיו|חב[״"]ד בישראל/.test(x.label))
+    .filter((item,index,all)=>all.findIndex(other=>other.label.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim()===item.label.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim())===index)
+    .slice(0,16);
   const weddingHeading=headings.find((x)=>/חתונות היום|חתונות/.test(x.title));
   const weddingNext=weddingHeading&&headings.slice(headings.indexOf(weddingHeading)+1).find((x)=>x.level<=weddingHeading.level);
   const weddingHtml=weddingHeading?html.slice(weddingHeading.end,weddingNext?weddingNext.start:Math.min(html.length,weddingHeading.end+8000)):html;
@@ -383,5 +388,5 @@ export function parseEvents(html) {
     const city=hallLine.split('·')[1]?.trim()||'';
     return {id:i,title:text,date,hall,couple,city,url:linkFrom(x.block)||ORIGIN+'/events',addUrl:null};
   }).filter((x)=>x&&x.title.length>5).slice(0,20);
-  return { title:'יומן חב״ד', day:h1?stripTags(h1[1]):'', dateRibbon, sections, weddings };
+  return { title:'יומן חב״ד', day:h1?stripTags(h1[1]):'', dateRibbon, sections:sections.map(({identity,...section})=>section), weddings };
 }

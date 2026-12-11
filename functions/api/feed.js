@@ -19,20 +19,35 @@ export async function onRequestGet(context) {
       const excludedHeroIds = new Set([184836, parsed.hero?.id, homeHeroId, heroMarkupId].filter(id => id != null).map(String));
       const sitemapItems = parseNewsSitemap(sitemap.html || '');
       const sitemapDates = new Map(sitemapItems.filter(item => item.id && item.dateText).map(item => [String(item.id), item.dateText]));
-      const firstPage = (parsed.items || []).filter(item => item && item.id != null && !excludedHeroIds.has(String(item.id)));
+      const combinedFirstPage = [...(parsed.items || []), ...(homeParsed.items || [])];
+      const firstPage = [...new Map(combinedFirstPage
+        .filter(item => item && item.id != null && !excludedHeroIds.has(String(item.id)))
+        .map(item => [String(item.id), item])).values()];
+      const firstPageIds = new Set(firstPage.map(item => String(item.id)));
+      for (const item of sitemapItems) {
+        if (firstPage.length >= 20) break;
+        if (item.id != null && !excludedHeroIds.has(String(item.id)) && !firstPageIds.has(String(item.id))) {
+          firstPage.push(item);
+          firstPageIds.add(String(item.id));
+        }
+      }
+      firstPage.splice(20);
       let items;
       let hasMore = false;
       if (page === 1) {
-        items = firstPage.slice(0, 15);
+        items = firstPage.slice(0, 20);
         hasMore = sitemapItems.length > items.length;
       } else {
         const seen = new Set(firstPage.map(item => String(item.id)));
         const archive = sitemapItems.filter(item => item.id != null && !seen.has(String(item.id)) && !excludedHeroIds.has(String(item.id)));
-        const offset = (page - 2) * 15;
-        items = archive.slice(offset, offset + 15);
+        const offset = (page - 2) * 20;
+        items = archive.slice(offset, offset + 20);
         hasMore = archive.length > offset + items.length;
       }
       const recovered = await Promise.all(items.map(async item => {
+        if (item.image && item.title) {
+          return { ...item, city: item.city || cityFromArticleText([item.title,item.excerpt].filter(Boolean).join(' ')) || '' };
+        }
         try {
           const { html: articleHtml } = await fetchCol('/news/' + item.id);
           const article = parseArticle(articleHtml, item.id);
