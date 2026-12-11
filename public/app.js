@@ -191,7 +191,7 @@ function wireFeedCarousel(items){
  dots.forEach(dot=>dot.addEventListener('click',()=>{setBase(Number(dot.dataset.feedDot)*3);}));
  let x=0,y=0,down=false;
  viewport.addEventListener('pointerdown',ev=>{if(ev.pointerType==='mouse'&&ev.button!==0)return;x=ev.clientX;y=ev.clientY;down=true;viewport.classList.add('is-dragging');try{viewport.setPointerCapture(ev.pointerId);}catch{}});
- viewport.addEventListener('pointerup',ev=>{if(!down)return;const dx=ev.clientX-x,dy=ev.clientY-y;down=false;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){setBase(base+(dx<0?1:-1));}});
+ viewport.addEventListener('pointerup',ev=>{if(!down)return;const dx=ev.clientX-x,dy=ev.clientY-y;down=false;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){setBase(base+(dx<0?3:-3));}});
  viewport.addEventListener('pointercancel',()=>{down=false;viewport.classList.remove('is-dragging');});
  render();start();
 }
