@@ -474,7 +474,7 @@ async function renderArticle(id) {
       ${a.gallery?.length ? '<div class="article-gallery">'+a.gallery.map(src=>'<img src="'+esc(src)+'" alt="" loading="lazy">').join('')+'</div>' : ''}
       ${a.media?.filter(m=>m.type==='pdf').map(m=>'<a class="article-pdf" href="'+esc(m.url)+'" target="_blank" rel="noopener">📄 '+esc(m.title||'פתיחת מסמך PDF')+'</a>').join('') || ''}
       <div class="article-body">${a.bodyHtml || ''}</div>
-      <div class="article-actions"><button class="share-btn native-share" id="shareArticle" type="button" data-share-id="\${a.id}">שיתוף</button></div>
+      <div class="article-actions"><button class="share-btn native-share" id="shareArticle" type="button" data-share-id="${a.id}">שיתוף</button></div>
       <p class="article-source-link"><a class="btn ghost orig-link" target="_blank" rel="noopener" href="${esc(a.url)}">לכתבה ב־col.org.il ←</a></p>
       <a class="btn ghost" href="#/">→ חזרה לכל החדשות</a>
     </article>
