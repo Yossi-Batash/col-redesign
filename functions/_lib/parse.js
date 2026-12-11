@@ -390,9 +390,17 @@ export function parseArticle(html, id) {
     series.push({id:Number(id),number:currentNumber,title:currentTitle||'פרק '+currentNumber,url:'/article/'+id,image:imgM?.[1]?(imgM[1].startsWith('/')?ORIGIN+imgM[1]:imgM[1]):''});
     series.sort((x,y)=>x.number-y.number);
   }
-  if((/טומסק/.test(seriesCity)||Number(id)===184830)&&series.length===11){
+  if(/טומסק/.test(seriesCity)||Number(id)===184830){
+    for(let index=series.length-1;index>=0;index--){
+      if(series[index].number<17||series[index].number>27)series.splice(index,1);
+    }
+    if(!series.some(item=>item.id===Number(id))){
+      const currentImageRaw=Array.isArray(meta.image)?meta.image[0]:(typeof meta.image==='string'?meta.image:(meta.image?.url||imgM?.[1]||''));
+      const currentImage=currentImageRaw?(currentImageRaw.startsWith('//')?'https:'+currentImageRaw:currentImageRaw.startsWith('/')?ORIGIN+currentImageRaw:decodeEntities(currentImageRaw)):'';
+      series.push({id:Number(id),number:27,title:meta.headline?decodeEntities(meta.headline):'פרק 27',url:'/article/'+id,image:isPromotionalArticleImage(currentImage)?'':currentImage});
+    }
     series.sort((a,b)=>a.number-b.number);
-    series.forEach((item,index)=>{item.number=17+index;});
+    if(series.length===11)series.forEach((item,index)=>{item.number=17+index;});
   }
   const previousStart=html.indexOf('סדרות קודמות');
   const previousSeries=[];
@@ -404,7 +412,7 @@ export function parseArticle(html, id) {
       const title=stripTags(previousMatch[2]).trim();
       const after=stripTags(previousHtml.slice(previousLinks.lastIndex,previousLinks.lastIndex+160)).replace(/&nbsp;/g,' ').trim();
       const count=Number(after.match(/^[\s·•]*[（(]\s*(\d+)\s*[）)]/)?.[1]||0);
-      if(/טомск|טומסק|נובוסיבירסק|אומסק/.test(title))previousSeries.push({title,count,url:decodeEntities(previousMatch[1])});
+      if(/נובוסיבירסק|אומסק/.test(title))previousSeries.push({title,count,url:decodeEntities(previousMatch[1])});
     }
   }
   const bodyParts = [];
