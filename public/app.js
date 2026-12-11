@@ -583,7 +583,7 @@ async function renderMazalTov(){
 async function renderShluchimStory(selectedId=''){
  setActiveNav('#/shluchim-story');app.innerHTML='<div class="state">טוען פרקי שלוחים סטורי…</div>';
  try{
-  const data=await api('/api/shluchim-story'),items=(data.items||[]).filter(item=>item.video||item.image).sort((x,y)=>Number(x.number||0)-Number(y.number||0));
+  const data=await api('/api/shluchim-story'),items=(data.items||[]).filter(item=>item.video||item.image).sort((x,y)=>Number(y.number||0)-Number(x.number||0));
   if(!items.length){app.innerHTML='<div class="state">לא נמצאו פרקים זמינים במקור.</div>';return;}
   const selected=items.findIndex(item=>String(item.id)===String(selectedId)),initial=selected>=0?selected:0;
   app.innerHTML='<section class="story-feed-page"><header class="story-feed-top"><a class="story-feed-logo" href="/" aria-label="דף הבית"><img src="https://col.org.il/files/website/img/col/logo_temp.jpg" alt="COL"></a><a class="story-feed-back" href="/">← חזרה</a></header><div class="story-feed-scroll" id="storyFeedScroll">'+items.map((item,index)=>'<article class="story-feed-item" data-story-index="'+index+'">'+(item.video&&/\.(?:mp4|webm)(?:[?#]|$)/i.test(item.video)?'<video src="'+esc(item.video)+'" muted playsinline loop preload="metadata"></video>':item.video?'<video data-hls-src="'+esc(item.video)+'" muted playsinline loop preload="metadata"></video>':(item.image?'<img src="'+esc(item.image)+'" alt="">':''))+'<div class="story-feed-caption"><span>'+esc(item.city||'שלוחים סטורי')+' · פרק '+esc(String(item.number||index+1))+'</span><h2>'+esc(item.title||'')+'</h2><a href="'+esc(item.url||'/article/'+item.id)+'">לכתבה המלאה ←</a></div></article>').join('')+'</div></section>';
