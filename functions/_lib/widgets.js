@@ -31,6 +31,15 @@ function imageFrom(block) {
   return /^https?:\/\//i.test(src)?src:null;
 }
 
+
+function linkedImageNear(html,index,maxDistance=5000){
+  const matches=[...String(html||'').matchAll(/<a\b[^>]*href=["']([^"']*(?:media\.col\.org\.il|\/files\/uploads\/)[^"']+\.(?:jpe?g|png|webp)(?:[?#][^"']*)?)["'][^>]*>/gi)];
+  const nearest=matches.map(match=>({index:match.index,url:match[1]})).sort((a,b)=>Math.abs(a.index-index)-Math.abs(b.index-index))[0];
+  if(!nearest||Math.abs(nearest.index-index)>maxDistance)return null;
+  const raw=nearest.url,src=raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw;
+  return /^https?:\/\//i.test(src)?src:null;
+}
+
 function linkFrom(block) {
   const m = block.match(/<a[^>]*href="([^"]+)"[^>]*>/i);
   if (!m) return '';
@@ -69,7 +78,7 @@ export function parseSidebar(html) {
       const anchorBlock=anchorEnd>item.index?html.slice(item.index,anchorEnd+4):'';
       const contextBefore = html.slice(Math.max(0, item.index - 1800), item.index);
       const contextAfter = html.slice(item.index, Math.min(html.length, item.index + 500));
-      out.push({ label: definition.label + ': ' + item.title, url: item.href, image: imageFrom(anchorBlock) || imageFrom(contextBefore) || imageFrom(contextAfter), id: Number(item.id) });
+      out.push({ label: definition.label + ': ' + item.title, url: item.href, image: imageFrom(divBlockAt(html,item.index)) || imageFrom(anchorBlock) || linkedImageNear(html,item.index,2600) || imageFrom(contextBefore) || imageFrom(contextAfter), id: Number(item.id) });
       if (seen.size >= 12) break;
     }
   }
@@ -179,7 +188,7 @@ export function parseHomepageDiary(html) {
       const prefix=(marker?name.slice(0,marker.index):name).replace(/\([^)]*\)/g,' ').replace(/\s*[\/·,-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד)\s*$/,' ');
       const date=marker?name.slice(marker.index+marker[0].length).replace(/^\s*[·,–-]?\s*/,'').trim():'';
       const clean=value=>String(value||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-      const core=clean(prefix)+'|'+clean(date);
+      const core=clean(prefix);
       if(!core||core==='|')continue;
       const old=unique.get(core);
       if(!old||name.length>old.length)unique.set(core,name);
@@ -210,17 +219,17 @@ function candidateBlocks(html, markers) {
     }
     if (!block) continue;
     const text = stripTags(block);
-    if (markers.some((marker) => text.includes(marker)) && text.length > 25 && text.length < 5000) found.push({ block, text });
+    if (markers.some((marker) => text.includes(marker)) && text.length > 25 && text.length < 5000) found.push({ block, text, index: m.index });
   }
   return found;
 }
 
 export function parseMazlat(html) {
   const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.block.length-b.block.length);
-  const imageLinks=[...html.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)]
-    .map(match=>({index:match.index,url:match[2].startsWith('//')?'https:'+match[2]:match[2].startsWith('/')?ORIGIN+match[2]:match[2]}))
-    .filter(item=>/^https?:\/\//i.test(item.url)&&(/\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(item.url)||/media\.col\.org\.il\/files\/uploads/i.test(item.url))&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(item.url));
-  const items=[],seen=new Set();
+  const imageLinks=[...html.matchAll(/<a\b[^>]*href=["']([^"']*media\.col\.org\.il\/files\/uploads\/default\/2026\/12\/mazal_[^"']+\.jpe?g(?:[?#][^"']*)?)["'][^>]*>/gi)]
+    .map(match=>({index:match.index,url:match[1].startsWith('//')?'https:'+match[1]:match[1].startsWith('/')?ORIGIN+match[1]:match[1]}))
+    .filter(item=>/^https?:\/\//i.test(item.url));
+  const items=[],seen=new Set(),usedImages=new Set();
   for(const candidate of candidates){
     if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
     const text=candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g,' ').replace(/\s+/g,' ').trim();
@@ -231,14 +240,12 @@ export function parseMazlat(html) {
     const type=/בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text)?'shidduch':(/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text)?'born':'other');
     const dateMatch=text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
     const idMatch=candidate.block.match(/(?:data-id|id)=["'](\d+)["']/);
-    const at=html.indexOf(candidate.block);
-    const textAt=at>=0?at:html.indexOf(candidate.text.slice(0,Math.min(48,candidate.text.length)));
-    const blockEnd=textAt>=0?textAt+candidate.block.length:textAt;
-    const inBlock=imageLinks.find(item=>textAt>=0&&item.index>=textAt&&item.index<=blockEnd);
-    const nextImage=textAt>=0?imageLinks.find(item=>item.index>=blockEnd&&item.index<=blockEnd+6500):null;
-    const linked=inBlock||nextImage;
+    const at=Number.isFinite(candidate.index)?candidate.index:html.indexOf(candidate.block);
+    const linked=imageLinks.filter(item=>!usedImages.has(item.url)).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0];
+    const linkedImage=linked&&Math.abs(linked.index-at)<=5200?linked:null;
+    if(linkedImage)usedImages.add(linkedImage.url);
     const inline=imageFrom(candidate.block);
-    const image=linked?.url|| (inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
+    const image=linkedImage?.url|| (inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
     items.push({
       id:idMatch?idMatch[1]:'mazal-'+items.length+'-'+normalized.length,
       text,type,city:cityFromText(text),dateText:dateMatch?dateMatch[0]:'',
