@@ -244,7 +244,7 @@ function wireStoryWidget(items){
  render();
 }
 async function renderHome() {
-  setActiveNav('#/');app.style.minHeight='68vh';
+  setActiveNav('#/');app.style.minHeight='';
   app.innerHTML = '<section class="home-loading home-loading-compact" role="status"><h1>חדשות חב״ד</h1><p>מעדכן את החדשות…</p></section>';
   try {
     const cacheKey='col-home-latest-v1';
@@ -350,7 +350,7 @@ async function renderHome() {
 
 async function renderFeed(){
  setActiveNav('#/feed');
- app.style.minHeight='68vh';app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div><div class="feed-loading-placeholder" role="status">טוען את פריטי הפיד…</div></div>';
+ app.style.minHeight='';app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div><div class="feed-loading-placeholder" role="status">טוען את פריטי הפיד…</div></div>';
  try{
   const first=await api('/api/feed?page=1&fresh=1').catch(()=>({items:[],hasMore:false}));
   let items=(first.items||[]).filter(item=>item&&item.id!=null),usingFeed=items.length>0;
