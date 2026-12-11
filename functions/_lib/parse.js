@@ -163,7 +163,7 @@ export function parseList(html) {
 // Extract every item from the actual homepage swiper rail, not only the first visible cards.
 export function parseSwiperFeedSlides(html) {
   const htmlSource=String(html||'');
-  const homeStart=htmlSource.search(/<div\\b[^>]*id=[\"']home_top_photos[\"']/i);
+  const homeStart=htmlSource.search(/<div\b[^>]*id=[\"']home_top_photos[\"']/i);
   const source=homeStart>=0?extractDivInner(htmlSource,homeStart):htmlSource;
   const items=[],seen=new Set();
   const slideRe=/<div\b[^>]*class=["'][^"']*\bswiper-slide\b[^"']*["'][^>]*>/gi;
