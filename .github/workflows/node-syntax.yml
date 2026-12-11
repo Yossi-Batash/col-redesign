@@ -6,9 +6,11 @@ on:
       - main
       - fix/col-round-1-cloudflare-ui-hebrew
       - fix/col-round-3-production-audit
+      - fix/col-round-3-production-audit-pr8
   pull_request:
     branches:
       - main
+      - fix/col-round-3-production-audit
 jobs:
   node-check:
     runs-on: ubuntu-latest
