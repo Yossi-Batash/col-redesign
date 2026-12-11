@@ -239,12 +239,12 @@ function candidateBlocks(html, markers) {
 
 export function parseMazlat(html) {
   const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.index-b.index);
+  const imageKey=value=>String(value||'').split(/[?#]/)[0].toLowerCase();
   const imageLinks=[...html.matchAll(/(?:https?:)?\/\/media\.col\.org\.il\/files\/uploads\/[^"'()<>\s]+\.(?:jpe?g|png|webp)(?:\?[^"'()<>\s]*)?/gi)]
     .map(match=>({index:match.index,url:match[0].startsWith('//')?'https:'+match[0]:match[0]}))
     .filter((item,index,all)=>all.findIndex(other=>imageKey(other.url)===imageKey(item.url))===index)
     .sort((x,y)=>x.index-y.index);
   const items=[],seen=new Set(),usedImages=new Set();
-  const imageKey=value=>String(value||'').split(/[?#]/)[0].toLowerCase();
   for(const candidate of candidates){
     if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
     const text=candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g,' ').replace(/\s+/g,' ').trim();
