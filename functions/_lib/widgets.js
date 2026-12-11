@@ -60,8 +60,9 @@ export function parseSidebar(html) {
   for(const definition of definitions){
     let best=[],bestBlock='',bestStart=0;
     const headingPositions=headings.filter(item=>definition.markers.some(marker=>item.text.includes(marker)));
-    const positions=headingPositions.length?headingPositions.map(item=>({start:item.end,headingIndex:item.index})):
-      definition.markers.flatMap(marker=>[...html.matchAll(new RegExp(marker,'g'))].map(match=>({start:match.index+marker.length,headingIndex:match.index})));
+    const headingStarts=headingPositions.map(item=>({start:item.end,headingIndex:item.index}));
+    const markerStarts=definition.markers.flatMap(marker=>[...html.matchAll(new RegExp(marker,'g'))].map(match=>({start:match.index+marker.length,headingIndex:match.index})));
+    const positions=[...new Map([...headingStarts,...markerStarts].map(item=>[item.headingIndex,item])).values()];
     for(const position of positions){
       const nextMarkerPositions=boundaryMarkers.map(marker=>html.indexOf(marker,position.start)).filter(index=>{
         if(index<=position.start)return false;
@@ -207,7 +208,7 @@ export function parseHomepageDiary(html) {
     }
     if(unique.size)sections.push({key:'memorial',title:'זכרון להולכים',text:[...unique.values()].join('\n\n')});
    }
-  return sections;
+  return sections.map(section=>({...section,text:dedupeDiaryText(section.title,section.text,section.key)}));
 }
 
 function cityFromText(text) {
@@ -243,6 +244,7 @@ export function parseMazlat(html) {
     .filter((item,index,all)=>all.findIndex(other=>other.url===item.url)===index)
     .sort((x,y)=>x.index-y.index);
   const items=[],seen=new Set(),usedImages=new Set();
+  const imageKey=value=>String(value||'').split(/[?#]/)[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\\.(jpe?g|png|webp)$/i,'.$1').replace(/\\/(?:thumb|thumbnail|small)\\//gi,'/').toLowerCase();
   for(const candidate of candidates){
     if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
     const text=candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g,' ').replace(/\s+/g,' ').trim();
@@ -254,11 +256,11 @@ export function parseMazlat(html) {
     const dateMatch=text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
     const idMatch=candidate.block.match(/(?:data-id|id)=["'](\d+)["']/);
     const at=Number.isFinite(candidate.index)?candidate.index:html.indexOf(candidate.block);
-    const linked=type==='shidduch'?imageLinks.filter(item=>!usedImages.has(item.url)).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0]:null;
+    const linked=type==='shidduch'?imageLinks.filter(item=>!usedImages.has(imageKey(item.url))).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0]:null;
     const linkedImage=linked&&Math.abs(linked.index-at)<=14000?linked:null;
-    if(linkedImage)usedImages.add(linkedImage.url);
     const inline=imageFrom(candidate.block);
-    const image=linkedImage?.url|| (type==='shidduch'&&inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
+    let image=linkedImage?.url|| (type==='shidduch'&&inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
+    if(type==='shidduch'&&image){const key=imageKey(image);if(usedImages.has(key))image=null;else usedImages.add(key);}
     items.push({
       id:idMatch?idMatch[1]:'mazal-'+items.length+'-'+normalized.length,
       text,type,city:cityFromText(text),dateText:dateMatch?dateMatch[0]:'',
@@ -294,6 +296,26 @@ function memorialParagraphs(html) {
   return [...byName.values()].join('\n\n') || plainSection(clean);
 }
 
+export function dedupeDiaryText(title,text,key='other') {
+  const normalize=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\\([^)]*\\)/g,' ').replace(/\\s+/g,' ').trim().toLowerCase();
+  const titleKey=normalize(title),seen=new Set(),lines=[];
+  for(const raw of String(text||'').split(/\\n+/)){
+    let line=raw.trim();
+    if(!line)continue;
+    const lineKey=normalize(line);
+    if(!lineKey||lineKey===titleKey)continue;
+    if(titleKey&&lineKey.startsWith(titleKey+' ')){
+      line=line.slice(String(line).search(/\\S/)+String(title).length).replace(/^\\s*[·,:–—-]?\\s*/,'').trim();
+      if(!line)continue;
+    }
+    const memorial=line.match(/^(.*?)\\s*ע[״"']ה\\s*[·,–-]?\\s*(.*)$/);
+    const identity=key==='memorial'&&memorial?normalize(memorial[1]):normalize(line);
+    if(!identity||seen.has(identity))continue;
+    seen.add(identity);lines.push(line);
+  }
+  return lines.join('\\n\\n');
+}
+
 export function parseEvents(html) {
   const headingRe = /<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
   const headings = [];
@@ -309,7 +331,7 @@ export function parseEvents(html) {
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
     const titleKey=title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
     if (sections.some((x)=>x.title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()===titleKey || (/יום שישי/.test(x.title) && /יום שישי/.test(title)))) continue;
-    sections.push({ key,title,text:key==='memorial'?memorialParagraphs(body):plainSection(body) });
+    sections.push({ key,title,text:dedupeDiaryText(title,key==='memorial'?memorialParagraphs(body):plainSection(body),key) });
   }
   const sectionKeys=new Set();
   for(let i=sections.length-1;i>=0;i-=1){

@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseEvents, parseUpcomingWeddings, parseHomepageDiary } from '../_lib/widgets.js';
+import { parseEvents, parseUpcomingWeddings, parseHomepageDiary, dedupeDiaryText } from '../_lib/widgets.js';
 
 export async function onRequestGet(context) {
   try {
@@ -21,12 +21,12 @@ export async function onRequestGet(context) {
               : clean(value);
             if(key&&!unique.has(key))unique.set(key,value);
           }
-          existing.text=[...unique.values()].join('\n\n');
+          existing.text=dedupeDiaryText(existing.title,[...unique.values()].join('\n\n'),existing.key);
         } else parsed.sections.push(section);
       }
       for(const section of parsed.sections){
         const seenParagraphs=new Set();
-        section.text=String(section.text||'').split(/\n+/).map(value=>value.trim()).filter(value=>{
+        section.text=dedupeDiaryText(section.title,String(section.text||''),section.key).split(/\n+/).map(value=>value.trim()).filter(value=>{
           if(!value)return false;
           const parts=value.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
           const clean=part=>String(part||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
