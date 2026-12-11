@@ -323,7 +323,7 @@ jobs:
             await page.waitForSelector('#mazalGrid',{timeout:12000});
             const footerRoute=await page.evaluate(()=>({pathname:location.pathname,hash:location.hash,heading:document.querySelector('.page-head h1')?.textContent||''}));
             if(footerRoute.pathname!=='/'||footerRoute.hash!=='#/mazal-tov'||!footerRoute.heading.includes('מזל טוב')||!footerRoute.heading.includes('48 ברכות')||!footerRoute.heading.includes('45 עם תמונה'))throw new Error('footer navigation or mazal source/image counts are incorrect: '+JSON.stringify(footerRoute));
-            const article184847=await page.evaluate(async()=>{const response=await fetch('/api/article?id=184847'),article=await response.json();return {status:response.status,title:article.title||'',bodyLength:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').trim().length,excerptLength:String(article.excerpt||'').trim().length,galleryCount:article.gallery?.length||0,image:!!article.image};});
+            const article184847=await page.evaluate(async()=>{const response=await fetch('/api/article?id=184847'),article=await response.json();return {status:response.status,title:article.title||'',bodyText:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(),bodyLength:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').trim().length,excerptLength:String(article.excerpt||'').trim().length,galleryCount:article.gallery?.length||0,image:!!article.image};});
             console.log('ARTICLE_184847_SOURCE_DIAGNOSTIC',JSON.stringify(article184847));
             await page.goto(process.env.PREVIEW_URL+'/#/podcast',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.podcast-list',{timeout:15000});
