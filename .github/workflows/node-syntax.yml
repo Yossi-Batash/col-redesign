@@ -101,7 +101,6 @@ jobs:
           if((feed.items||[]).length<20)fail('feed first page must consistently return twenty items; got '+(feed.items||[]).length);
           if(!String(article27.bodyHtml||'').replace(/<[^>]+>/g,'').trim())fail('article 184830 has no parsed body text');
           if(!String(articleExtra.bodyHtml||'').replace(/<[^>]+>/g,'').trim()&&!String(articleExtra.excerpt||'').trim()&&String(articleExtra.title||'').length<80)fail('article 184833 has no visible source text');
-          console.log('TOMSK_SERIES_DIAGNOSTICS',JSON.stringify({seriesTitle:article27.seriesTitle,series:article27.series?.map(({id,number,title,image})=>({id,number,title,image:!!image})),previousSeries:article27.previousSeries}));
           if(article27.series?.length!==11||article27.series.some((item,i)=>item.number!==17+i))fail('Tomsk article rail must contain linked episodes 17–27');
           if(!article27.video||!/^https:\/\/media\.col\.org\.il\/.*\.mp4(?:[?#]|$)/i.test(article27.video))fail('article video src must be the direct MP4 URL, not a player page');
           if(!Array.isArray(manifest.icons)||!manifest.icons.some(icon=>icon.sizes==='192x192'&&icon.type==='image/png')||!manifest.icons.some(icon=>icon.sizes==='512x512'&&icon.type==='image/png'))fail('manifest must declare real 192px and 512px PNG icons');
@@ -183,6 +182,15 @@ jobs:
             if(carouselEdges.some(state=>state.count!==state.links||state.images>1&&state.images!==state.count))throw new Error('feed carousel duplicates at a navigation edge: '+JSON.stringify(carouselEdges));
 
             if(desktop.mediaWidgets.length!==3||desktop.mediaWidgets.some(x=>x.images<1))throw new Error('one or more sidebar media widgets have no image: '+JSON.stringify(desktop.mediaWidgets));
+            const mazalDots=await page.locator('.mazal-shidduch-widget [data-mazal-dot]').count();
+            if(mazalDots!==45)throw new Error('all 45 shidduch cards must be reachable in the homepage widget: '+mazalDots);
+            await page.locator('.mazal-shidduch-widget [data-mazal-dot="44"]').click();
+            if(await page.locator('.mazal-shidduch-widget [data-mazal-dot].active').getAttribute('data-mazal-dot')!=='44')throw new Error('last shidduch card is not reachable by carousel navigation');
+            await page.reload({waitUntil:'domcontentloaded'});
+            await page.waitForFunction(()=>document.querySelector('.home-hero h1 a')?.getAttribute('href')?.startsWith('/article/'),{timeout:12000});
+            const heroAfterRefresh=await page.locator('.home-hero h1 a').getAttribute('href');
+            const latestHero=await page.evaluate(async()=>{const response=await fetch('/api/latest?page=1&fast=1&fresh=1');const data=await response.json();return '/article/'+(data.hero?.id??data.items?.[0]?.id);});
+            if(heroAfterRefresh!==latestHero)throw new Error('homepage hero is stale after one normal refresh: '+JSON.stringify({heroAfterRefresh,latestHero}));
             await page.setViewportSize({width:390,height:844});
             await page.waitForTimeout(250);
             const mobile=await page.evaluate(()=>{
@@ -238,13 +246,13 @@ jobs:
             const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||''};});
             if(storyBefore.count!==27||storyBefore.first!=='0'||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video)throw new Error('full-screen story feed order/header/video is incorrect: '+JSON.stringify(storyBefore));
             await page.mouse.move(900,400);await page.mouse.wheel(0,650);
-            await page.waitForFunction(()=>document.querySelector('#storyFeedScroll')?.scrollTop>50,null,{timeout:5000});
-            const storyAfter=await page.evaluate(()=>({scrollTop:document.querySelector('#storyFeedScroll')?.scrollTop,active:document.querySelector('.story-feed-item[style*=""]')?.dataset.storyIndex}));
-            if(storyAfter.scrollTop<=50)throw new Error('desktop wheel did not advance the vertical story feed');
+            await page.waitForFunction(()=>{const scroller=document.querySelector('#storyFeedScroll');return scroller&&scroller.scrollTop>scroller.clientHeight*.8;},null,{timeout:6000});
+            const storyAfter=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll');return {scrollTop:scroller?.scrollTop,clientHeight:scroller?.clientHeight,activeIndex:Math.round((scroller?.scrollTop||0)/(scroller?.clientHeight||1))};});
+            if(storyAfter.activeIndex!==1)throw new Error('desktop wheel did not advance to the next full-screen episode: '+JSON.stringify(storyAfter));
             await page.goto(process.env.PREVIEW_URL+'/#/article/184830',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.article-series-rail',{timeout:15000});
-            const series=await page.evaluate(()=>{const rail=document.querySelector('.article-series-rail'),cards=[...rail.querySelectorAll('a.article-series-item')],prev=document.querySelector('.article-series-previous')?.textContent||'';return {count:cards.length,width:Math.round(cards[0]?.getBoundingClientRect().width||0),flex:getComputedStyle(rail).flexDirection,allLinks:cards.every(x=>x.tagName==='A'&&x.href.includes('/article/')),previous:prev};});
-            if(series.count!==11||series.width<160||series.width>200||series.flex!=='row'||!series.allLinks||!series.previous.includes('נובוסיבירסק (10)')||!series.previous.includes('אומסק (6)'))throw new Error('article episode rail/previous series is incorrect: '+JSON.stringify(series));
+            const series=await page.evaluate(()=>{const rail=document.querySelector('.article-series-rail'),cards=[...rail.querySelectorAll('a.article-series-item')],prev=document.querySelector('.article-series-previous')?.textContent||'';return {count:cards.length,width:Math.round(cards[0]?.getBoundingClientRect().width||0),flex:getComputedStyle(rail).flexDirection,allLinks:cards.every(x=>x.tagName==='A'&&x.href.includes('/article/')),allImages:cards.every(x=>x.querySelector('img')?.getAttribute('src')),previous:prev};});
+            if(series.count!==11||series.width<160||series.width>200||series.flex!=='row'||!series.allLinks||!series.allImages||!series.previous.includes('נובוסיבירסק (10)')||!series.previous.includes('אומסק (6)'))throw new Error('article episode rail/previous series is incorrect: '+JSON.stringify(series));
             if(errors.length)throw new Error('Browser JavaScript errors: '+errors.join(' | '));
             console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,bottomNav,storyBefore,storyAfter,series,pageErrors:errors.length}));
             await browser.close();
