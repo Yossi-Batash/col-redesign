@@ -217,9 +217,9 @@ function candidateBlocks(html, markers) {
 
 export function parseMazlat(html) {
   const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.block.length-b.block.length);
-  const imageLinks=[...html.matchAll(/<a\\b([^>]*href=["']([^"']+)["'][^>]*)>([\\s\\S]*?)<\\/a>/gi)]
+  const imageLinks=[...html.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)]
     .map(match=>({index:match.index,url:match[2].startsWith('//')?'https:'+match[2]:match[2].startsWith('/')?ORIGIN+match[2]:match[2]}))
-    .filter(item=>/^https?:\\/\\//i.test(item.url)&&(/\\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(item.url)||/media\\.col\\.org\\.il\\/files\\/uploads/i.test(item.url))&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(item.url));
+    .filter(item=>/^https?:\/\//i.test(item.url)&&(/\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(item.url)||/media\.col\.org\.il\/files\/uploads/i.test(item.url))&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(item.url));
   const items=[],seen=new Set();
   for(const candidate of candidates){
     if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
