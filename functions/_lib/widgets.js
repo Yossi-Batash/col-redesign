@@ -55,7 +55,7 @@ export function parseSidebar(html) {
       const matches = [...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
       const usable = matches.map(match => {
         const href = match[2].startsWith('/') ? ORIGIN + match[2] : match[2];
-        const id = href.match(/\/(?:news|video|watch)\/(\d+)/)?.[1];
+        const id = href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1];
         const title = stripTags(match[3]).replace(/\s+/g, ' ').trim();
         return id && title.length >= 6 ? { id, href, title, index: index + match.index } : null;
       }).filter(Boolean);
