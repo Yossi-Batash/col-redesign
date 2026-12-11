@@ -37,7 +37,7 @@ export async function onRequestGet(context) {
       const enriched = new Map(recovered);
       items = items.map((item) => {
         const article = enriched.get(String(item.id)) || {};
-        return { ...item, image: item.image || article.image || null, gallery: item.gallery?.length ? item.gallery : (article.gallery || []), excerpt: item.excerpt || article.excerpt || '', datePublished: item.datePublished || article.datePublished || '', city: item.city || article.city || '' };
+        return { ...item, image: item.image || article.image || null, gallery: item.gallery?.length ? item.gallery : (article.gallery || []), excerpt: item.excerpt || article.excerpt || '', datePublished: item.datePublished || article.datePublished || item.dateText || '', city: item.city || article.city || '' };
       });
       return jsonResponse({ page, hero: null, items, count: items.length, hasMore, cached: false, source: 'https://col.org.il/feed' });
     }, 45);
