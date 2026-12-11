@@ -397,11 +397,13 @@ jobs:
             await productionPage.setViewportSize({width:1920,height:1080});
             await productionPage.goto('https://col-new.pages.dev',{waitUntil:'domcontentloaded',timeout:45000});
             await productionPage.waitForSelector('#feedCarouselTrack',{timeout:20000});
+            const serviceWorkerReady=await productionPage.evaluate(async()=>{if(!('serviceWorker'in navigator))return {supported:false};try{const registration=await Promise.race([navigator.serviceWorker.ready,new Promise(resolve=>setTimeout(()=>resolve(null),12000))]);return {supported:true,ready:!!registration,active:registration?.active?.scriptURL||'',state:registration?.active?.state||''};}catch(error){return {supported:true,error:String(error)};}});
+            if(serviceWorkerReady.ready){await productionPage.reload({waitUntil:'domcontentloaded',timeout:45000});await productionPage.waitForSelector('#feedCarouselTrack',{timeout:20000});}
             await productionPage.waitForTimeout(1200);
             const productionStart=await productionPage.evaluate(async()=>{const scripts=[...document.scripts].map(node=>node.src).filter(src=>src.includes('/app.js')),registrations='serviceWorker'in navigator?await navigator.serviceWorker.getRegistrations():[],sw=await fetch('/sw.js',{cache:'no-store'}).then(response=>response.text()).catch(()=>''),track=document.querySelector('#feedCarouselTrack');return {page:document.querySelector('#feedCarouselPage')?.textContent||'',ticks:Number(track?.dataset.carouselTickCount||0),interval:track?.dataset.carouselIntervalMs||'not-exposed',scriptUrls:scripts,controller:navigator.serviceWorker?.controller?.scriptURL||'',registrations:registrations.map(reg=>({scope:reg.scope,active:reg.active?.scriptURL||'',state:reg.active?.state||''})),serviceWorkerCache:sw.match(/const CACHE=['"]([^'"]+)/)?.[1]||'unknown'};});
             await productionPage.waitForTimeout(8500);
             const productionEnd=await productionPage.evaluate(()=>({page:document.querySelector('#feedCarouselPage')?.textContent||'',ticks:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselTickCount||0)}));
-            console.log('PRODUCTION_FEED_RUNTIME_DIAGNOSTIC',JSON.stringify({productionStart,productionEnd,steps:productionEnd.ticks-productionStart.ticks}));
+            console.log('PRODUCTION_FEED_RUNTIME_DIAGNOSTIC',JSON.stringify({serviceWorkerReady,productionStart,productionEnd,steps:productionEnd.ticks-productionStart.ticks}));
             await productionPage.close();
             console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,bottomNav,storyBefore,storyAfter,deepStoryFirstPaint,articleVideoSrc,series,pageErrors:errors.length}));
             await browser.close();
