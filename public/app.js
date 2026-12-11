@@ -182,18 +182,18 @@ function wireStoryWidget(items){const root=$('#storyWidget');if(!root||!items.le
 
 async function renderHome() {
   setActiveNav('#/');
-  app.innerHTML = skeletonHTML(6);
+  app.innerHTML = '<section class="home-loading"><h1>חדשות חב״ד</h1><p>טוען את העדכונים האחרונים…</p></section>' + skeletonHTML(6);
   try {
-    const feedPromise = Promise.all([api('/api/feed?page=1'),api('/api/feed?page=2').catch(()=>({items:[]})),api('/api/feed?page=3').catch(()=>({items:[]}))]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,30)})).catch(()=>({items:[]}));
-    const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
-    const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
-    const storyPromise = api('/api/shluchim-story').catch(() => ({items:[]}));
     const cacheKey='col-home-latest-v1';
     let cachedLatest=null;
     try{cachedLatest=JSON.parse(localStorage.getItem(cacheKey)||'null');}catch{}
     const latestRequest=api('/api/latest?page=1&fast=1').then(data=>{try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch{}return data;});
     const latest=cachedLatest||await latestRequest;
     if(cachedLatest)latestRequest.then(fresh=>{const oldId=String(cachedLatest.items?.[0]?.id||'');const newId=String(fresh.items?.[0]?.id||'');if(newId&&newId!==oldId&&(location.hash===''||location.hash==='#/'))renderHome();}).catch(()=>{});
+    const feedPromise = Promise.all([api('/api/feed?page=1'),api('/api/feed?page=2').catch(()=>({items:[]})),api('/api/feed?page=3').catch(()=>({items:[]}))]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,30)})).catch(()=>({items:[]}));
+    const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
+    const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
+    const storyPromise = api('/api/shluchim-story').catch(() => ({items:[]}));
     const feed = {items:[]};
     const mazal = {items:[]};
     const events = {weddings:[],sections:[]};
