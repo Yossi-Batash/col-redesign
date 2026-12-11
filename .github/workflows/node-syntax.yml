@@ -325,6 +325,16 @@ jobs:
             if(footerRoute.pathname!=='/'||footerRoute.hash!=='#/mazal-tov'||!footerRoute.heading.includes('מזל טוב')||!footerRoute.heading.includes('48 ברכות')||!footerRoute.heading.includes('45 עם תמונה'))throw new Error('footer navigation or mazal source/image counts are incorrect: '+JSON.stringify(footerRoute));
             const article184847=await page.evaluate(async()=>{const response=await fetch('/api/article?id=184847'),article=await response.json();return {status:response.status,title:article.title||'',bodyText:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(),bodyLength:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').trim().length,excerptLength:String(article.excerpt||'').trim().length,galleryCount:article.gallery?.length||0,image:!!article.image};});
             console.log('ARTICLE_184847_SOURCE_DIAGNOSTIC',JSON.stringify(article184847));
+            const originalArticlePage=await context.newPage();
+            let originalArticleDiagnostic={accessible:false};
+            try{
+              const sourceResponse=await originalArticlePage.goto('https://col.org.il/news/184847',{waitUntil:'domcontentloaded',timeout:15000});
+              originalArticleDiagnostic=await originalArticlePage.evaluate(()=>({title:document.querySelector('h1,h2,h3')?.textContent?.trim()||document.title,bodyText:(document.querySelector('.articleText:not(.short),.articleBody,.articleContent,[itemprop="articleBody"]')?.innerText||'').replace(/\s+/g,' ').trim(),paragraphs:[...document.querySelectorAll('p')].map(node=>node.innerText.replace(/\s+/g,' ').trim()).filter(text=>text.length>50).slice(0,5),imageCount:document.querySelectorAll('.articleImage img, .article-gallery img, img').length,bodyTextLength:(document.querySelector('.articleText:not(.short),.articleBody,.articleContent,[itemprop="articleBody"]')?.innerText||'').trim().length}));
+              originalArticleDiagnostic.accessible=Boolean(sourceResponse?.ok);
+              originalArticleDiagnostic.status=sourceResponse?.status||0;
+            }catch(error){originalArticleDiagnostic.error=String(error.message||error);}
+            console.log('ORIGINAL_184847_SOURCE',JSON.stringify(originalArticleDiagnostic));
+            await originalArticlePage.close();
             await page.goto(process.env.PREVIEW_URL+'/#/podcast',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.podcast-list',{timeout:15000});
             const spotify=await page.evaluate(()=>[...document.querySelectorAll('.audio-embed iframe[src*="spotify.com/embed"]')].map(frame=>({src:frame.src,height:Math.round(frame.getBoundingClientRect().height),width:Math.round(frame.getBoundingClientRect().width)})));
