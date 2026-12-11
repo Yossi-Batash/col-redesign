@@ -475,7 +475,9 @@ export function parseArticle(html, id) {
     }
   }
   const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
-  const articleTitleForBody = titleM ? stripTags(titleM[1]) : (meta.headline ? decodeEntities(meta.headline) : '');
+  const titleCandidates=[meta.headline,titleM?stripTags(titleM[1]):''].map(value=>decodeEntities(String(value||'')).replace(/\s+/g,' ').trim()).filter(Boolean);
+  const canonicalTitle=titleCandidates.sort((a,b)=>b.length-a.length)[0]||'';
+  const articleTitleForBody = canonicalTitle;
   const normalizeArticleText = value => String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
   const normalizedArticleTitle = normalizeArticleText(articleTitleForBody);
   const isDuplicateArticleTitle = value => {
@@ -509,7 +511,7 @@ export function parseArticle(html, id) {
   const resolvedCategory = categoryInfo.category ? categoryInfo : tagCategory;
   return {
     id: Number(id),
-    title: meta.headline ? decodeEntities(meta.headline) : titleM ? stripTags(titleM[1]) : '',
+    title: canonicalTitle,
     excerpt: articleExcerpt,
     image: Array.isArray(meta.image) ? meta.image[0] : (typeof meta.image === 'string' ? meta.image : (meta.image && meta.image.url ? meta.image.url : (imgM ? imgM[1] : null))),
     caption: capM ? stripTags(capM[1]) : '',
