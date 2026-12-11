@@ -26,12 +26,14 @@ export async function onRequestGet(context) {
       }
       for(const section of parsed.sections){
         const seenParagraphs=new Set();
-        section.text=String(section.text||'').split(/\\n+/).map(value=>value.trim()).filter(value=>{
+        section.text=String(section.text||'').split(/\n+/).map(value=>value.trim()).filter(value=>{
           if(!value)return false;
-          const key=value.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\\s+/g,' ').trim().toLowerCase();
+          const parts=value.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
+          const clean=part=>String(part||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+          const key=section.key==='memorial'&&parts?clean(parts[1])+'|'+clean(parts[2]):clean(value);
           if(!key||seenParagraphs.has(key))return false;
           seenParagraphs.add(key);return true;
-        }).join('\\n\\n');
+        }).join('\n\n');
       }
       const upcoming = parseUpcomingWeddings(homePage.html);
       const weddingKey = (w) => {
