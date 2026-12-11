@@ -1364,3 +1364,9 @@ body.home-loading-state #app{min-height:0!important}
 #storyWidget .story-episode-rail{align-items:flex-start!important}
 #storyWidget .story-episode-thumb{box-sizing:border-box!important;flex:0 0 180px!important;flex-shrink:0!important;width:180px!important;min-width:180px!important;max-width:180px!important}
 #storyWidget .story-episode-thumb img{box-sizing:border-box!important;display:block!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;height:112px!important;min-height:112px!important;max-height:112px!important;object-fit:cover!important}
+
+
+/* COL round 12: enforce consistent 180x112 story thumbnails in both rails. */
+.story-widget .story-episode-thumb img{box-sizing:border-box!important;display:block!important;width:180px!important;min-width:180px!important;max-width:180px!important;height:112px!important;min-height:112px!important;max-height:112px!important;aspect-ratio:auto!important;object-fit:cover!important;}
+.story-feed-page .story-episode-nav button img{box-sizing:border-box!important;display:block!important;width:180px!important;min-width:180px!important;max-width:180px!important;height:112px!important;min-height:112px!important;max-height:112px!important;aspect-ratio:auto!important;object-fit:cover!important;}
+.share-btn.card-share,.home-hero-copy .share-btn{box-sizing:border-box!important;display:inline-flex!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:max-content!important;align-items:center!important;justify-content:center!important;padding:7px 12px!important;border-radius:8px!important;white-space:nowrap!important;}
