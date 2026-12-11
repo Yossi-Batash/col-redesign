@@ -427,7 +427,7 @@ export function parseArticle(html, id) {
     const anchorOffset=seriesMatch.index-contextStart;
     const nearbyImages=[...context.matchAll(/<(?:img|source)\\b[^>]*(?:src|data-src|data-original|data-lazy-src)=[\"']([^\"']+)[\"'][^>]*>/gi)]
       .map(match=>({index:match.index,url:match[1]}))
-      .filter(match=>/^https?:|^\\/\\//i.test(match.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(match.url));
+      .filter(match=>(/^(?:https?:)?\\/\\//i.test(match.url))&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(match.url));
     const nearestImage=nearbyImages.sort((left,right)=>Math.abs(left.index-anchorOffset)-Math.abs(right.index-anchorOffset))[0];
     const backgrounds=[...context.matchAll(/(?:background(?:-image)?\\s*:\\s*url\\([\\\"']?([^\\\"')]+)[\\\"']?\\)|(?:data-bg|data-background|data-image)=[\\\"']([^\\\"']+)[\\\"'])/gi)]
       .map(match=>({index:match.index,url:match[1]||match[2]}))
