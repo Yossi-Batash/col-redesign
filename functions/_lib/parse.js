@@ -283,10 +283,11 @@ function sanitizeBody(html) {
       return href ? `<a href="${href[1]}" target="_blank" rel="noopener">` : '<a>';
     }
     if (t === 'img') {
-      const src = attrs.match(/(?:data-src|data-lazy-src|src)="(https?:\/\/media\.col\.org\.il[^"]+|\/[^"]+)"/i);
-      const alt = attrs.match(/alt="([^"]*)"/);
+      const src = attrs.match(/(?:data-src|data-lazy-src|data-original|src)="(https:\/\/media\.col\.org\.il[^"]+|\/[^"]+)"/i);
+      const alt = attrs.match(/alt="([^"]*)"/i);
       const imageUrl = src ? (src[1].startsWith('/') ? ORIGIN + src[1] : src[1]) : '';
-      return imageUrl && !isPromotionalArticleImage(imageUrl) ? `<img src="${imageUrl}" alt="${decodeEntities(alt ? alt[1] : '')}" loading="lazy">` : '';
+      if (!imageUrl || /banners?_pay(ed)?_links|whats?app|wa[_-]?logo|advert|banner|promo/i.test(imageUrl+' '+(alt?.[1]||''))) return '';
+      return '<img src="'+imageUrl+'" alt="'+decodeEntities(alt ? alt[1] : '')+'" loading="lazy">';
     }
     if (t === 'br') return '<br>';
     return `<${t}>`;
@@ -298,6 +299,21 @@ export function cityFromArticleText(value = '') {
   const text = String(value).normalize('NFKC').replace(/[״”]/g, '"');
   const cities = ['נובוסיבירסק','טומסק','אומסק','ראשון לציון','מגדל העמק','קריית מלאכי','קרית מלאכי','פתח תקווה','קריית גת','באר שבע','תל אביב','כפר חב"ד','בית שמש','קראון הייטס','ניו יורק','לוס אנג׳לס','מונטריאול','אנטוורפן','יוהנסבורג','נתניה','ירושלים','רחובות','צפת','לוד','אלעד','ביתר','חיפה','עזה','אשקלון','אילת','כפר סבא','רמת גן','בני ברק','חדרה','טבריה','פריז','לונדון','מוסקבה','קייב','מלבורן','מיאמי'];
   return cities.map(city=>({city,index:text.indexOf(city.normalize('NFKC').replace(/[״”]/g, '"'))})).filter(item=>item.index>=0).sort((a,b)=>a.index-b.index)[0]?.city||'';
+}
+
+function extractArticleTextBlocks(html) {
+  const source=String(html||''),out=[];
+  const opening=/<div\b[^>]*class=["'][^"']*\barticleText\b[^"']*["'][^>]*>/gi;
+  const tokens=/<div\b[^>]*>|<\/div>/gi;
+  let match;
+  while((match=opening.exec(source))!==null){
+    const openEnd=opening.lastIndex;tokens.lastIndex=match.index;
+    let depth=0,token,end=-1;
+    while((token=tokens.exec(source))!==null){if(token[0].startsWith('</'))depth--;else depth++;if(depth===0){end=token.index;break;}}
+    if(end>=openEnd)out.push({attrs:match[0],html:source.slice(openEnd,end)});
+    if(end>=0)opening.lastIndex=end+6;
+  }
+  return out;
 }
 
 export function parseArticle(html, id) {
@@ -388,21 +404,14 @@ export function parseArticle(html, id) {
     }
   }
   const bodyParts = [];
-  const bodyOpenRe = /<div\b([^>]*class=["'][^"']*\barticleText\b[^"']*["'][^>]*)>/gi;
-  let m;
-  while ((m = bodyOpenRe.exec(html)) !== null) {
-    const inner=extractDivInner(html,m.index);
-    if(!inner)continue;
-    const clean=sanitizeBody(inner).trim();
-    if(clean&&!bodyParts.includes(clean))bodyParts.push(clean);
-    bodyOpenRe.lastIndex=Math.max(bodyOpenRe.lastIndex,m.index+m[0].length+inner.length+6);
+  for(const block of extractArticleTextBlocks(html)){
+    if(/\bshort\b/i.test(block.attrs))continue;
+    const clean=sanitizeBody(block.html).trim();
+    if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
   }
-  if(!bodyParts.length&&excerptM?.[1]){
-    const fallback=sanitizeBody(excerptM[1]).trim();
-    if(fallback)bodyParts.push(fallback);
-  }
-  if(!bodyParts.length&&typeof meta.articleBody==='string'&&meta.articleBody.trim()){
-    bodyParts.push('<p>'+decodeEntities(meta.articleBody).replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>');
+  if(!bodyParts.length&&typeof meta.articleBody==='string'){
+    const clean=sanitizeBody(meta.articleBody);
+    if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
   }
 
   const firstParagraph = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
