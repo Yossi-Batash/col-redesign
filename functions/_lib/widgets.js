@@ -197,19 +197,27 @@ export function parseHomepageDiary(html) {
   const content=customs.length?customs.join('\n\n'):text.slice(0,6000);
   const sections=[];
   if(content.length>8)sections.push({key:'chabad',title:'ימי חב״ד',text:content});
-  const memorialAt=html.lastIndexOf('זכרון להולכים');
-  if(memorialAt>=0){
-    const memorialEnd=html.indexOf('שמחות אנ״ש',memorialAt),memorialBlock=html.slice(memorialAt,memorialEnd>memorialAt?memorialEnd:memorialAt+10000);
-    const names=[...memorialBlock.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
+  const memorialPositions=[...html.matchAll(/זכרון להולכים/g)].map(match=>match.index);
+  const memorialCandidates=memorialPositions.map(at=>{
+    const end=html.indexOf('שמחות אנ״ש',at);
+    const source=html.slice(at,end>at?end:at+15000);
+    const plain=stripTags(source).replace(/\s+/g,' ').trim();
+    const matches=[...plain.matchAll(/(?:מרת|הרה["״]ח(?:\s+הת['״׳]?)?|הרב|ר['״׳])\s*[^|·]{1,100}?ע[״"']ה(?:\s*(?:תש|תר)[א-ת״׳'"]{2,8})?/g)].map(value=>value[0].trim());
+    return {source,matches};
+  }).sort((a,b)=>b.matches.length-a.matches.length);
+  if(memorialCandidates.length){
+    const memorialBlock=memorialCandidates[0].source;
+    const anchors=[...memorialBlock.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
+    const candidates=[...anchors,...memorialCandidates[0].matches];
     const unique=new Map();
-    for(const name of names){
+    for(const name of candidates){
       const identity=diaryIdentity(name,'memorial');
       if(!identity||identity==='|')continue;
       const old=unique.get(identity);
       if(!old||name.length>old.length)unique.set(identity,name);
     }
     if(unique.size)sections.push({key:'memorial',title:'זכרון להולכים',text:[...unique.values()].join('\n\n')});
-   }
+  }
   return sections.map(section=>({...section,text:dedupeDiaryText(section.title,section.text,section.key)}));
 }
 
