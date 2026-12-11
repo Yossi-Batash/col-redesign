@@ -74,7 +74,7 @@ jobs:
           echo "GET /api/latest?page=1&fast=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
           echo "GET /api/shluchim-story"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/shluchim-story" -o /tmp/story.json
           echo "GET /api/mazlat"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
-          echo "GET /api/feed?page=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/feed?page=1&debug=1" -o /tmp/feed.json
+          echo "GET /api/feed?page=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
           echo "GET /api/events"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/events" -o /tmp/events.json
           echo "GET /api/article?id=184830"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184830&fresh=1" -o /tmp/article-184830.json
           echo "GET /api/article?id=184833"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184833&fresh=1" -o /tmp/article-184833.json
@@ -88,7 +88,6 @@ jobs:
           const story=read('story'),maz=read('mazlat'),feed=read('feed'),events=read('events'),latest=read('latest');
           const article27=read('article-184830'),articleExtra=read('article-184833'),manifest=read('manifest');
           console.log('FEED_DIAGNOSTICS',JSON.stringify((feed.items||[]).map(({id,title,excerpt,city,dateText})=>({id,title,excerpt,city,dateText}))));
-          console.log('FEED_PARSE_DEBUG',JSON.stringify(feed.debug||{}));
           console.log('ARTICLE_BODY_DIAGNOSTICS',JSON.stringify({article184830:String(article27.bodyHtml||'').replace(/<[^>]+>/g,'').trim().length,article184833:String(articleExtra.bodyHtml||'').replace(/<[^>]+>/g,'').trim().length,excerpt184833:String(articleExtra.excerpt||'').length}));
           const png192=fs.readFileSync('/tmp/icon-192.png'),png512=fs.readFileSync('/tmp/icon-512.png');
           const pngSize=buffer=>({width:buffer.readUInt32BE(16),height:buffer.readUInt32BE(20),signature:buffer.subarray(0,8).toString('hex')});
@@ -109,9 +108,15 @@ jobs:
           if(!article27.video||!/^https:\/\/media\.col\.org\.il\/.*\.mp4(?:[?#]|$)/i.test(article27.video))fail('article video src must be the direct MP4 URL, not a player page');
           if(!Array.isArray(manifest.icons)||!manifest.icons.some(icon=>icon.sizes==='192x192'&&icon.type==='image/png')||!manifest.icons.some(icon=>icon.sizes==='512x512'&&icon.type==='image/png'))fail('manifest must declare real 192px and 512px PNG icons');
           for(const [name,buffer,size] of [['192',png192,192],['512',png512,512]]){const dimensions=pngSize(buffer);if(dimensions.signature!=='89504e470d0a1a0a'||dimensions.width!==size||dimensions.height!==size)fail(name+' PWA icon is not a valid '+size+'x'+size+' PNG');}
-          if((feed.items||[]).length<20)fail('swiper feed parser returned fewer than twenty source slides: '+(feed.items||[]).length);
+          if((feed.items||[]).length<25||(feed.items||[]).length>30)fail('homepage feed rail should expose 25–30 real cards; got '+(feed.items||[]).length);
+          if((feed.items||[]).some(item=>!item.city||!item.dateText||!item.image))fail('every homepage feed card must include a location, relative time and thumbnail');
+          if((feed.items||[]).some(item=>String(item.id)==='184637'))fail('most-viewed article 184637 leaked into homepage feed');
           if((feed.items||[]).some(item=>['184841','184826','184819','184837','184838','184839','184830','184816','184818','184817'].includes(String(item.id))))fail('regular articles or story episodes leaked into the genuine feed');
           if((feed.items||[]).filter(item=>item.city).length<1)fail('genuine feed items must retain location metadata');
+          const eventLines=(events.sections||[]).flatMap(section=>String(section.text||'').split(/\n+/).map(value=>value.trim()).filter(Boolean));
+          const eventLineKeys=eventLines.map(value=>norm(value));
+          const repeatedEventLines=eventLineKeys.filter((value,index)=>eventLineKeys.indexOf(value)!==index);
+          console.log('EVENT_DIAGNOSTICS',JSON.stringify({sections:(events.sections||[]).map(section=>({title:section.title,text:section.text})),repeatedEventLines:[...new Set(repeatedEventLines)]}));
           const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
           const weddingKeys=(events.weddings||[]).map(item=>norm(item.couple||item.title)+'|'+norm([item.date,item.hall,item.city].join('|'))).filter(Boolean);
           if(new Set(weddingKeys).size!==weddingKeys.length)fail('duplicate weddings with identical title and body remain');
