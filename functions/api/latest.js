@@ -14,7 +14,14 @@ export async function onRequestGet(context) {
       const parsed=parseList(html),dates=new Map(parseNewsSitemap(sitemap.html||'').filter(x=>x.id&&x.dateText).map(x=>[String(x.id),x.dateText]));
       const items=parsed.items.map(item=>({...item,datePublished:item.datePublished||dates.get(String(item.id))||''})).sort((a,b)=>{const da=Date.parse(a.datePublished||'')||0,db=Date.parse(b.datePublished||'')||0;return db-da;});
       const sidebar=parseSidebar(homeHtml);
-      await Promise.all(sidebar.filter(item=>!item.image&&item.id).map(async item=>{try{const {html:articleHtml}=await fetchCol('/news/'+item.id);const article=parseArticle(articleHtml,item.id);item.image=article.image||article.gallery?.[0]||null;}catch{}}));
+      const sidebarArticleIds=[...new Set(sidebar.map(item=>item.id).filter(Boolean).map(String))];
+      const sidebarArticles=new Map(await Promise.all(sidebarArticleIds.map(async id=>{try{const {html:articleHtml}=await fetchCol('/news/'+id);return [id,parseArticle(articleHtml,id)];}catch{return [id,null];}})));
+      for(const item of sidebar){
+        const article=sidebarArticles.get(String(item.id));
+        if(!article)continue;
+        if(article.title){item.title=article.title;const prefix=String(item.label||'').split(':')[0];item.label=prefix+': '+article.title;}
+        if(!item.image)item.image=article.image||article.gallery?.[0]||null;
+      }
       const hero=parsed.hero?{...parsed.hero,datePublished:parsed.hero.datePublished||dates.get(String(parsed.hero.id))||''}:null;
       return jsonResponse({
         page, hero: hero || items[0] || null, items,
