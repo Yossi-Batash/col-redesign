@@ -188,9 +188,11 @@ async function renderHome() {
     const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
     const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
     const storyPromise = api('/api/shluchim-story').catch(() => ({items:[]}));
-    const [latest, feed, mazal, events, storyData] = await Promise.all([
-      api('/api/latest?page=1&fast=1'), feedPromise, mazalPromise, eventsPromise, storyPromise
-    ]);
+    const latest = await api('/api/latest?page=1&fast=1');
+    const feed = {items:[]};
+    const mazal = {items:[]};
+    const events = {weddings:[],sections:[]};
+    const storyData = {items:[]};
     latestCache[1] = latest;
     const items = (latest.items || []).filter((item) => item && item.id != null).sort((a, b) => newsTimestamp(b) - newsTimestamp(a));
     if (!items.length) { app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
@@ -261,6 +263,11 @@ async function renderHome() {
       const weddings=(data.weddings||[]).slice(0,6), diary=(data.sections||[]).slice(0,3);
       if(eventSection)eventSection.innerHTML='<h3>לוח אירועים</h3>'+(weddings.length?weddings.map((item)=>'<article class="sidebar-event"><strong>'+esc(item.date||'')+'</strong><span>'+esc(item.couple||item.title)+'</span><small>'+esc(item.hall||'')+'</small></article>').join(''):'<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>')+'<a href="#/diary">ללוח המלא ←</a>';
       if(diarySection)diarySection.innerHTML='<h3>יומן חב״ד</h3>'+(diary.length?diary.map((item)=>'<article class="sidebar-diary"><strong>'+esc(item.title)+'</strong><p>'+esc(clipText(item.text,140))+'</p></article>').join(''):'<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>')+'<a href="#/diary">לפתיחת היומן ←</a>';
+    });
+    storyPromise.then((data)=>{
+      const list=(data.items||[]).filter(item=>item&&item.id!=null&&item.number&&item.city).sort((a,b)=>b.number-a.number).slice(0,27);
+      const old=document.querySelector('#storyWidget');
+      if(old){old.outerHTML=storyWidgetMarkup(list);wireStoryWidget(list);}
     });
 
     const known = new Set([...items, ...(feed.items || [])].map((item) => String(item.id)));
