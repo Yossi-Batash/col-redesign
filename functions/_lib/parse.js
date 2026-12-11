@@ -427,7 +427,8 @@ export function parseArticle(html, id) {
     const anchorOffset=seriesMatch.index-contextStart;
     const nearbyImages=[...context.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"'][^>]*>/gi)];
     const nearestImage=nearbyImages.sort((left,right)=>Math.abs(left.index-anchorOffset)-Math.abs(right.index-anchorOffset))[0];
-    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"']/i)?.[1]||nearestImage?.[1]||'';
+    const backgroundImage=context.match(/background(?:-image)?\s*:\s*url\([\\\"']?([^\\\"')]+)[\\\"']?\)/i)?.[1]||context.match(/(?:data-bg|data-background|data-image)=[\\\"']([^\\\"']+)[\\\"']/i)?.[1]||'';
+    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"']/i)?.[1]||nearestImage?.[1]||backgroundImage;
     const image=rawImage?(rawImage.startsWith('//')?'https:'+rawImage:rawImage.startsWith('/')?ORIGIN+rawImage:decodeEntities(rawImage)):'';
     if(id&&number&&!seriesSeen.has(id)){seriesSeen.add(id);series.push({id:Number(id),number,title:title||'פרק '+number,url:'/article/'+id,image});}
   }
