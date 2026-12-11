@@ -1305,3 +1305,56 @@ body.home-loading-state #app{min-height:0!important}
  .story-widget .story-episode-thumb,.story-widget .story-episode-thumb img{flex-basis:124px!important;width:124px!important;min-width:124px!important;max-width:124px!important}
  .story-widget .story-episode-thumb img{height:78px!important;min-height:78px!important;max-height:78px!important}
 }
+
+
+/* Round 10 production fixes: stable pagination, media loading, readable titles and isolated hover pause. */
+#homeGrid+.load-more-wrap{position:relative;z-index:5;min-height:48px}
+#homeGrid+.load-more-wrap .btn{position:relative;z-index:6;pointer-events:auto}
+.feed-slide[data-gallery-paused="true"] .feed-slide-progress i.active{animation-play-state:paused!important}
+.feed-slide-image{position:relative;background:linear-gradient(110deg,var(--surface-2) 8%,color-mix(in srgb,var(--surface-2) 72%,var(--surface) 28%) 18%,var(--surface-2) 33%);background-size:220% 100%;animation:colImagePlaceholder 1.2s linear infinite}
+.feed-slide-image.is-loaded{animation:none;background:var(--surface-2)}
+.feed-slide-image:not(.is-loaded)::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.13),transparent);animation:colImagePlaceholder 1.2s linear infinite}
+@keyframes colImagePlaceholder{to{background-position-x:-220%}}
+.story-feed-top{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 14px;background:#111}
+.story-feed-counter{position:static!important;inset:auto!important;transform:none!important;flex:0 0 auto;direction:ltr;display:inline-flex;align-items:center;justify-content:center;padding:5px 9px;border-radius:999px;background:#0009;color:#fff;font-size:.82rem;font-weight:800;white-space:nowrap}
+.story-feed-view-large{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin:0;padding:7px 12px;border:1px solid #ffffff55;border-radius:999px;background:#fff;color:#111;font:800 .82rem var(--font);cursor:pointer;white-space:nowrap}
+.story-feed-view-large:hover{background:#eee}
+.story-episode-nav button{box-sizing:content-box;flex-basis:180px;width:180px;min-width:180px;padding:5px}
+.story-episode-nav img{width:180px!important;min-width:180px!important;max-width:180px!important;height:112px!important}
+.story-episode-nav button span,.story-episode-nav button strong,.story-feed-caption h2,.article-series-item strong,.article-head h1{display:block!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;max-height:none!important;overflow-wrap:break-word!important;word-break:normal!important}
+.article-head h1{line-height:1.35!important;text-wrap:pretty!important}
+.mazal-card p{display:block!important;-webkit-line-clamp:unset!important;-webkit-box-orient:initial!important;max-height:none!important;height:auto!important;overflow:visible!important;text-overflow:clip!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important}
+.sidebar-diary p{display:block;max-height:4.8em;overflow:hidden;line-height:1.6;overflow-wrap:break-word}
+.story-feed-item video,.story-feed-item>img{cursor:zoom-in}
+@media(max-width:700px){.story-feed-top{gap:6px;padding-inline:8px}.story-feed-logo img{max-width:90px}.story-feed-view-large{font-size:.75rem;padding:6px 8px}.story-feed-counter{font-size:.75rem;padding:4px 7px}}
+
+
+/* Prioritize and soften the first viewport's news-card image placeholders. */
+.news-card .thumb{background:linear-gradient(110deg,var(--surface-2) 8%,var(--surface) 18%,var(--surface-2) 33%);background-size:200% 100%;animation:colMediaSkeleton 1.25s linear infinite}
+.news-card .thumb img{display:block;background:var(--surface-2)}
+
+
+/* PR #15 follow-up: preserve complete Hebrew headlines and announcement copy. */
+.article-head,
+.article-head h1,
+.story-feed-caption,
+.story-feed-caption h2,
+.story-episode-nav button,
+.story-episode-nav button span,
+.story-episode-thumb strong,
+.article-series-item strong,
+.mazal-card p {
+  display:block!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  white-space:normal!important;
+  -webkit-line-clamp:unset!important;
+  -webkit-box-orient:initial!important;
+  overflow-wrap:normal!important;
+  word-break:normal!important;
+}
+.article-head h1,.story-feed-caption h2,.article-series-item strong,.story-episode-thumb strong,.mazal-card p {
+  line-height:1.55;
+}

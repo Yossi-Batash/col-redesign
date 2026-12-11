@@ -14,6 +14,7 @@ on:
       - fix/col-round-7-article-calendar-pwa
       - fix/col-round-8-feed-article-calendar
       - fix/col-round-9-production-audit
+      - fix/col-round-10-production-audit
   pull_request:
     branches:
       - main
@@ -144,6 +145,7 @@ jobs:
           const sidebar=latest.sidebar||[];
           const mostViewedItems=sidebar.filter(item=>/הכי נצפים|הכי נצפות/.test(item.label||''));
           if(sidebar.length<9||sidebar.slice(0,9).some(item=>!item.image))fail('homepage sidebar must expose nine media links with thumbnails; got '+sidebar.length);
+          if(sidebar.some(item=>!String(item.title||'').trim()))fail('sidebar entries must expose a separate extracted title field');
           for(const [name,re] of [['most viewed',/הכי נצפים|הכי נצפות/],['videos',/סרטונים אחרונים|וידאו אחרונים/],['history',/היום בהיסטוריה|היום לפני/]]){
             const list=sidebar.filter(item=>re.test(item.label||''));
             if(!list.length||list.some(item=>!item.image))fail('sidebar '+name+' items or thumbnails are missing');
@@ -178,6 +180,11 @@ jobs:
             const firstLoadMs=Date.now()-started;
             if(firstLoadMs>2000)throw new Error('homepage visible structure did not appear within 2 seconds on a clean context: '+firstLoadMs+'ms');
             await page.waitForFunction(()=>document.querySelectorAll('#homeGrid .news-card').length>0,{timeout:12000});
+            const homeBeforeMore=await page.locator('#homeGrid .news-card').count();
+            await page.locator('#loadMore').click();
+            await page.waitForFunction(before=>document.querySelectorAll('#homeGrid .news-card').length>before,homeBeforeMore,{timeout:12000});
+            const homeAfterMore=await page.locator('#homeGrid .news-card').count();
+            if(homeAfterMore<=homeBeforeMore)throw new Error('homepage load more did not append new news cards');
             await page.waitForFunction(()=>document.querySelectorAll('#feedCarouselTrack .feed-slide').length>0,{timeout:10000});
             const desktop=await page.evaluate(()=>{
               const layout=document.querySelector('.home-layout'),main=document.querySelector('.home-main'),grid=document.querySelector('#homeGrid'),track=document.querySelector('#feedCarouselTrack');
@@ -211,6 +218,7 @@ jobs:
 
             if(desktop.mediaWidgets.length!==3||desktop.mediaWidgets.some(x=>x.images<1))throw new Error('one or more sidebar media widgets have no image: '+JSON.stringify(desktop.mediaWidgets));
             if(desktop.mostViewedLinks!==9)throw new Error('most viewed widget must render nine entries: '+desktop.mostViewedLinks);
+            
             const mostViewedImages=await page.locator('.home-sidebar .sidebar-widget').filter({has:page.locator('h3', {hasText:'הכי נצפים'})}).locator('.sidebar-media-link img').count().catch(()=>0);
             if(mostViewedImages!==9)throw new Error('all nine most-viewed links must contain real image elements: '+mostViewedImages);
             const mostViewedRealImages=await page.locator('.home-sidebar .sidebar-widget').filter({has:page.locator('h3', {hasText:'הכי נצפים'})}).locator('.sidebar-media-link').evaluateAll(links=>links.every(link=>link.querySelector(':scope > img')?.tagName==='IMG'&&link.querySelector(':scope > img')?.getAttribute('src')));
@@ -238,21 +246,35 @@ jobs:
             });
             if(mobileCarousel.slides!==3||mobileCarousel.slideWidths.some(width=>width<55))throw new Error('mobile homepage feed carousel is not compact with 3 visible cards: '+JSON.stringify(mobileCarousel));
             await page.setViewportSize({width:1920,height:1080});
-            await page.locator('[data-feed-next]').click();await page.locator('[data-feed-prev]').click();
+            const counterBeforeManual=await page.locator('#feedCarouselPage').textContent();
+            await page.locator('[data-feed-next]').click();
+            const counterAfterNext=await page.locator('#feedCarouselPage').textContent();
+            await page.locator('[data-feed-prev]').click();
+            const counterAfterPrev=await page.locator('#feedCarouselPage').textContent();
+            if(counterAfterNext===counterBeforeManual||counterAfterPrev!==counterBeforeManual)throw new Error('feed carousel manual arrows did not advance and restore the counter: '+JSON.stringify({counterBeforeManual,counterAfterNext,counterAfterPrev}));
             const beforeProgress=await page.evaluate(()=>({cards:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.querySelector('a.feed-slide-link')?.getAttribute('href')||''),page:document.querySelector('#feedCarouselPage')?.textContent||''}));
+            const timingStart=await page.evaluate(()=>({page:document.querySelector('#feedCarouselPage')?.textContent||'',ticks:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselTickCount||0),time:performance.now()}));
+            await page.waitForTimeout(8500);
+            const timingEnd=await page.evaluate(()=>({page:document.querySelector('#feedCarouselPage')?.textContent||'',ticks:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselTickCount||0),time:performance.now()}));
+            const timingElapsed=timingEnd.time-timingStart.time,timingSteps=timingEnd.ticks-timingStart.ticks;
+            console.log('FEED_CAROUSEL_LIVE_TIMING',JSON.stringify({timingStart,timingEnd,timingElapsed,timingSteps,averageStepMs:timingSteps?Math.round(timingElapsed/timingSteps):null}));
+            if(timingSteps!==2||timingElapsed<8000||timingElapsed>9500||Number(timingEnd.page.split(' / ')[0])!==((Number(timingStart.page.split(' / ')[0])-1+2)%28)+1)throw new Error('live carousel counter must advance exactly twice over 8.5 seconds, about one step every four seconds: '+JSON.stringify({timingStart,timingEnd,timingElapsed,timingSteps}));
+            const sidebarSourcePage=await context.newPage();
+            let sidebarSourceDiagnostic={accessible:false};
+            try{await sidebarSourcePage.goto('https://col.org.il/news/184845',{waitUntil:'domcontentloaded',timeout:15000});sidebarSourceDiagnostic=await sidebarSourcePage.evaluate(()=>({documentTitle:document.title,headings:[...document.querySelectorAll('h1,h2,h3,h4')].slice(0,12).map(node=>({tag:node.tagName,text:node.textContent.trim()})),metaTitle:document.querySelector('meta[property="og:title"]')?.content||'',jsonHeadline:[...document.querySelectorAll('script[type="application/ld+json"]')].map(node=>{try{return JSON.parse(node.textContent).headline||''}catch{return ''}}).filter(Boolean),articleTitle:document.querySelector('.articleText.short,.articleTitle,.article-title')?.textContent.trim()||''}));sidebarSourceDiagnostic.accessible=true;}catch(error){sidebarSourceDiagnostic.error=String(error.message||error);}
+            const sidebarDataDiagnostic=await page.evaluate(async()=>{const [latest,feed]=await Promise.all([fetch('/api/latest?page=1').then(response=>response.json()),fetch('/api/feed?page=1').then(response=>response.json())]);return {latest:(latest.items||[]).filter(item=>['184845','184843'].includes(String(item.id))).map(item=>({id:item.id,title:item.title})),feed:(feed.items||[]).filter(item=>['184845','184843'].includes(String(item.id))).map(item=>({id:item.id,title:item.title}))};});console.log('SIDEBAR_SOURCE_TITLE_DIAGNOSTIC',JSON.stringify({source:sidebarSourceDiagnostic,api:sidebarDataDiagnostic}));await sidebarSourcePage.close();
+            const sidebarTitleCheck=await page.evaluate(async()=>{const [data,latest,feed]=await Promise.all([fetch('/api/latest?page=1&fresh=1').then(response=>response.json()),fetch('/api/latest?page=1').then(response=>response.json()),fetch('/api/feed?page=1').then(response=>response.json())]),entries=(data.sidebar||[]).filter(entry=>/הכי נצפים|סרטונים אחרונים/.test(entry.label||'')),records=[...(latest.items||[]),...(feed.items||[])],checks=entries.map(entry=>{const id=String(entry.id),record=records.find(item=>String(item.id)===id),expected=String(record?.title||entry.title||'');return {id,category:String(entry.label).split(':')[0],sourceTitle:expected,sidebarTitle:String(entry.title||''),rendered:document.querySelector('.sidebar-media-link[data-sidebar-image-id="'+id+'"] span')?.textContent.trim()||''};});return {count:checks.length,checks};});
+            if(sidebarTitleCheck.count<8||sidebarTitleCheck.checks.some(item=>!item.sourceTitle||item.rendered!==item.sourceTitle))throw new Error('every most-viewed and recent-video link must render the canonical feed/article headline: '+JSON.stringify(sidebarTitleCheck));
+            await page.locator('[data-feed-prev]').click();await page.locator('[data-feed-next]').click();
             const galleryBefore=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length})));
             await page.locator('#feedCarouselTrack .feed-slide').first().hover();
-            await page.waitForTimeout(3300);
-            const galleryAfter=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length,paused:card.dataset.galleryPaused==='true'})));
+            await page.waitForTimeout(3000);
+            const galleryAfter=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length,paused:card.dataset.galleryPaused==='true',progressState:getComputedStyle(card.querySelector('.feed-slide-progress i.active')).animationPlayState})));
             if(galleryBefore.length!==3||galleryAfter.some((card,i)=>card.id!==galleryBefore[i].id))throw new Error('feed carousel advanced before its four-second boundary: '+JSON.stringify({galleryBefore,galleryAfter}));
-            if(galleryAfter[0].image!==galleryBefore[0].image||galleryAfter[0].index!==galleryBefore[0].index||!galleryAfter[0].paused)throw new Error('hovering a feed card must pause only that card gallery: '+JSON.stringify({galleryBefore,galleryAfter}));
+            if(galleryAfter[0].image!==galleryBefore[0].image||galleryAfter[0].index!==galleryBefore[0].index||!galleryAfter[0].paused||galleryAfter[0].progressState!=='paused')throw new Error('hovering a feed card must pause only that card gallery and its progress animation: '+JSON.stringify({galleryBefore,galleryAfter}));
             if(galleryAfter.slice(1).some((card,i)=>card.image===galleryBefore[i+1].image||card.index===galleryBefore[i+1].index||card.progress!==1))throw new Error('non-hovered feed cards did not rotate independently: '+JSON.stringify({galleryBefore,galleryAfter}));
             if(new Set(galleryAfter.map(card=>card.image)).size!==3||new Set(galleryAfter.slice(1).map(card=>card.updated)).size!==2)throw new Error('visible feed galleries are duplicated or synchronized: '+JSON.stringify(galleryAfter));
-            const pageBeforeAdvance=await page.locator('#feedCarouselPage').textContent();
-            await page.mouse.move(1700,40);
-            await page.waitForTimeout(700);
-            const afterProgress=await page.evaluate(()=>({cards:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.querySelector('a.feed-slide-link')?.getAttribute('href')||''),page:document.querySelector('#feedCarouselPage')?.textContent||''}));
-            if(afterProgress.page.split(' / ')[1]!=='28'||!Number.isFinite(Number(afterProgress.page.split(' / ')[0]))||Number(afterProgress.page.split(' / ')[0])!==Number(pageBeforeAdvance.split(' / ')[0])+1)throw new Error('feed carousel and counter must advance once at approximately four seconds: '+JSON.stringify({pageBeforeAdvance,afterProgress}));
+            
             if(mobileCarousel.dots>1){
               await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,pointerType:'touch',clientX:310,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'touch',clientX:180,clientY:302}));});
               await page.waitForTimeout(150);
@@ -298,9 +320,18 @@ jobs:
             if(homeEpisodeThumbWidth!==124)throw new Error('homepage story episode thumbnail must render at 124px so two complete cards fit in the sidebar: '+homeEpisodeThumbWidth);
             await page.locator('#storyWidget .story-all').click();
             await page.waitForTimeout(5000);
+            const storyViewLarge=page.locator('.story-feed-view-large');
+            if(!(await storyViewLarge.isVisible()))throw new Error('story page view-large button disappeared after media load');
+            await storyViewLarge.click();await page.waitForSelector('.story-modal',{timeout:3000});
+            await page.locator('.story-modal-close').click();
+            await page.locator('#storyFeedScroll .story-feed-item').first().locator('video,img').first().click({force:true});
+            await page.waitForSelector('.story-modal',{timeout:3000});
+            await page.locator('.story-modal-close').click();
             if(!(await page.locator('#storyFeedScroll .story-feed-item').count()))throw new Error('full story route did not render: '+(await page.locator('#app').innerText().catch(()=>''))+' | pageErrors='+errors.join(' | '));
-            const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],nav=[...document.querySelectorAll('.story-episode-nav button')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,episode:cards[0]?.querySelector('.story-feed-caption>span')?.textContent||'',logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||'',navCount:nav.length,navWidth:Math.round(nav[0]?.getBoundingClientRect().width||0),navImages:nav.every(button=>button.querySelector('img')?.tagName==='IMG'&&button.querySelector('img')?.getAttribute('src'))};});
-            if(storyBefore.count!==27||storyBefore.first!=='0'||!storyBefore.episode.includes('פרק 27')||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video||storyBefore.navCount!==27||storyBefore.navWidth<170||storyBefore.navWidth>190||!storyBefore.navImages)throw new Error('full-screen story feed order/header/video/thumbnail navigation is incorrect: '+JSON.stringify(storyBefore));
+            const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],nav=[...document.querySelectorAll('.story-episode-nav button')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,episode:cards[0]?.querySelector('.story-feed-caption>span')?.textContent||'',logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||'',navCount:nav.length,navWidth:Math.round(nav[0]?.getBoundingClientRect().width||0),navImageWidth:Math.round(nav[0]?.querySelector('img')?.getBoundingClientRect().width||0),navImages:nav.every(button=>button.querySelector('img')?.tagName==='IMG'&&button.querySelector('img')?.getAttribute('src'))};});
+            if(storyBefore.count!==27||storyBefore.first!=='0'||!storyBefore.episode.includes('פרק 27')||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video||storyBefore.navCount!==27||storyBefore.navWidth<190||storyBefore.navWidth>200||storyBefore.navImageWidth!==180||!storyBefore.navImages)throw new Error('full-screen story feed order/header/video/thumbnail navigation is incorrect: '+JSON.stringify(storyBefore));
+            const episode15Title=await page.evaluate(async()=>{const data=await fetch('/api/shluchim-story').then(response=>response.json()),items=(data.items||[]).filter(item=>item.video||item.image).sort((a,b)=>Number(b.number||0)-Number(a.number||0)),index=items.findIndex(item=>Number(item.number)===15),card=document.querySelector('.story-feed-item[data-story-index="'+index+'"]'),heading=card?.querySelector('.story-feed-caption h2');return {source:items[index]?.title||'',rendered:heading?.textContent.trim()||'',height:heading?.clientHeight||0,scrollHeight:heading?.scrollHeight||0,lineClamp:heading?getComputedStyle(heading).webkitLineClamp:'missing'};});
+            if(!episode15Title.source||!episode15Title.source.includes('מלמדים את ההורים')||episode15Title.rendered!==episode15Title.source||episode15Title.scrollHeight>episode15Title.height+4||episode15Title.lineClamp!=='none')throw new Error('episode 15 headline must contain the complete phrase מלמדים את ההורים and remain unclipped: '+JSON.stringify(episode15Title));
             await page.mouse.move(900,400);await page.mouse.wheel(0,650);
             await page.waitForFunction(()=>{const scroller=document.querySelector('#storyFeedScroll');return scroller&&scroller.scrollTop>scroller.clientHeight*.8;},null,{timeout:6000});
             const storyAfter=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll');return {scrollTop:scroller?.scrollTop,clientHeight:scroller?.clientHeight,activeIndex:Math.round((scroller?.scrollTop||0)/(scroller?.clientHeight||1))};});
@@ -323,12 +354,15 @@ jobs:
             await page.waitForSelector('#mazalGrid',{timeout:12000});
             const footerRoute=await page.evaluate(()=>({pathname:location.pathname,hash:location.hash,heading:document.querySelector('.page-head h1')?.textContent||''}));
             if(footerRoute.pathname!=='/'||footerRoute.hash!=='#/mazal-tov'||!footerRoute.heading.includes('מזל טוב')||!footerRoute.heading.includes('48 ברכות')||!footerRoute.heading.includes('45 עם תמונה'))throw new Error('footer navigation or mazal source/image counts are incorrect: '+JSON.stringify(footerRoute));
+            const mazalFullText=await page.evaluate(async()=>{const data=await fetch('/api/mazlat').then(response=>response.json()),source=(data.items||[]).find(item=>String(item.text||'').includes('לוין')&&String(item.text||'').includes('מנחם')),card=[...document.querySelectorAll('#mazalGrid .mazal-card')].find(node=>node.querySelector('p')?.textContent.includes('לוין'));return {source:source?.text||'',rendered:card?.querySelector('p')?.textContent.trim()||'',sourceLength:source?.text?.length||0,renderedLength:card?.querySelector('p')?.textContent.trim().length||0};});
+            if(!mazalFullText.source||mazalFullText.rendered!==mazalFullText.source)throw new Error('mazal birth announcement must render its complete source text: '+JSON.stringify(mazalFullText));
             const article184847=await page.evaluate(async()=>{const response=await fetch('/api/article?id=184847'),article=await response.json();return {status:response.status,title:article.title||'',bodyText:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(),bodyLength:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').trim().length,excerptLength:String(article.excerpt||'').trim().length,galleryCount:article.gallery?.length||0,image:!!article.image};});
             console.log('ARTICLE_184847_SOURCE_DIAGNOSTIC',JSON.stringify(article184847));
             await page.goto(process.env.PREVIEW_URL+'/article/184847',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.article-wrap',{timeout:15000});
-            const article184847Ui=await page.evaluate(()=>({body:document.querySelector('.article-body')?.innerText.trim()||'',lead:document.querySelector('.article-wrap .lead')?.innerText.trim()||'',galleryImages:document.querySelectorAll('.article-gallery img').length,heading:document.querySelector('.article-head h1')?.textContent||''}));
-            if(article184847Ui.body||article184847Ui.lead||article184847Ui.galleryImages!==3)throw new Error('184847 should render as a source-faithful gallery article without a fabricated body: '+JSON.stringify(article184847Ui));
+            const article184847Ui=await page.evaluate(async()=>{const article=await fetch('/api/article?id=184847').then(response=>response.json());return {body:document.querySelector('.article-body')?.innerText.trim()||'',lead:document.querySelector('.article-wrap .lead')?.innerText.trim()||'',galleryImages:document.querySelectorAll('.article-gallery img').length,heading:document.querySelector('.article-head h1')?.textContent||'',sourceTitle:article.title||''};});
+            const articleHeadingLayout=await page.locator('.article-head h1').evaluate(node=>({text:node.textContent.trim(),height:node.clientHeight,scrollHeight:node.scrollHeight,lineClamp:getComputedStyle(node).webkitLineClamp,overflow:getComputedStyle(node).overflow}));
+            if(article184847Ui.body||article184847Ui.lead||article184847Ui.galleryImages!==3||article184847Ui.heading!==article184847Ui.sourceTitle||!article184847Ui.heading.includes('במסיבת חנוכה לדיפלומטים הישראלים בניו יורק')||articleHeadingLayout.scrollHeight>articleHeadingLayout.height+4||articleHeadingLayout.lineClamp!=='none')throw new Error('184847 should render the complete headline ending in the New York diplomats event, without clipping or a fabricated body: '+JSON.stringify({article184847Ui,articleHeadingLayout}));
             console.log('ARTICLE_184847_RENDERED_UI',JSON.stringify(article184847Ui));
             const originalArticlePage=await context.newPage();
             let originalArticleDiagnostic={accessible:false};
