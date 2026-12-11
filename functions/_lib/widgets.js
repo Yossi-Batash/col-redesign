@@ -203,14 +203,10 @@ export function parseHomepageDiary(html) {
     const names=[...memorialBlock.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
     const unique=new Map();
     for(const name of names){
-      const marker=name.match(/ע[״"']ה/);
-      const prefix=(marker?name.slice(0,marker.index):name).replace(/\([^)]*\)/g,' ').replace(/\s*[\/·,-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד)\s*$/,' ');
-      const date=marker?name.slice(marker.index+marker[0].length).replace(/^\s*[·,–-]?\s*/,'').trim():'';
-      const clean=value=>String(value||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-      const core=clean(prefix);
-      if(!core||core==='|')continue;
-      const old=unique.get(core);
-      if(!old||name.length>old.length)unique.set(core,name);
+      const identity=diaryIdentity(name,'memorial');
+      if(!identity||identity==='|')continue;
+      const old=unique.get(identity);
+      if(!old||name.length>old.length)unique.set(identity,name);
     }
     if(unique.size)sections.push({key:'memorial',title:'זכרון להולכים',text:[...unique.values()].join('\n\n')});
    }
@@ -290,22 +286,41 @@ function plainSection(html) {
   return text;
 }
 
+function normalizeDiaryPart(value) {
+  return String(value||'')
+    .replace(/\([^)]*\)/g,' ')
+    .replace(/\s*[·,–—/-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ')
+    .normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+}
+
+export function diaryIdentity(value,key='other') {
+  const line=String(value||'').trim();
+  if(key!=='memorial')return normalizeDiaryPart(line);
+  const match=line.match(/^(.*?)\s*ע[״"']ה\s*[·,–—-]?\s*(.*)$/);
+  if(!match)return normalizeDiaryPart(line);
+  const name=normalizeDiaryPart(match[1]);
+  const tail=normalizeDiaryPart(match[2]);
+  const year=(match[2].normalize('NFKC').replace(/[׳״'’]/g,'').match(/(?:תש|תר)[א-ת]{2,5}/)||[])[0]||tail;
+  return name+'|'+normalizeDiaryPart(year);
+}
+
 function memorialParagraphs(html) {
   const clean=html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'');
-  const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
-  const byName=new Map();
+  const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)]
+    .map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim())
+    .filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
+  const byIdentity=new Map();
   for(const name of names){
-    const parts=name.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
-    const clean=value=>String(value||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-    const key=parts?clean(parts[1]):clean(name);
-    const previous=byName.get(key);
-    if(!previous||name.length>previous.length)byName.set(key,name);
+    const identity=diaryIdentity(name,'memorial');
+    if(!identity||identity==='|')continue;
+    const previous=byIdentity.get(identity);
+    if(!previous||name.length>previous.length)byIdentity.set(identity,name);
   }
-  return [...byName.values()].join('\n\n') || plainSection(clean);
+  return [...byIdentity.values()].join('\n\n') || plainSection(clean);
 }
 
 export function dedupeDiaryText(title,text,key='other') {
-  const normalize=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+  const normalize=value=>normalizeDiaryPart(value);
   const titleKey=normalize(title),seen=new Set(),lines=[];
   for(const raw of String(text||'').split(/\n+/)){
     let line=raw.trim();
@@ -316,8 +331,7 @@ export function dedupeDiaryText(title,text,key='other') {
       line=line.slice(String(line).search(/\S/)+String(title).length).replace(/^\s*[·,:–—-]?\s*/,'').trim();
       if(!line)continue;
     }
-    const memorial=line.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
-    const identity=key==='memorial'&&memorial?normalize(memorial[1]):normalize(line);
+    const identity=diaryIdentity(line,key);
     if(!identity||seen.has(identity))continue;
     seen.add(identity);lines.push(line);
   }
