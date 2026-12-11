@@ -48,7 +48,7 @@ body {
 img { max-width: 100%; display: block; }
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; }
-.container { max-width: 1200px; margin: 0 auto; padding: 0 18px; }
+.container { width: min(100% - 36px, 1500px); max-width: 1500px; margin: 0 auto; padding: 0; }
 
 /* ---------- shared inline icons (SVG, currentColor) ---------- */
 .ic { width: 1.05em; height: 1.05em; flex: none; vertical-align: -.18em; }
@@ -741,3 +741,7 @@ html,body { max-width:100%; overflow-x:clip; }
 .sidebar-zmanim-widget .sidebar-shabbat strong{color:#087bb9}
 .story-widget iframe{display:block;width:100%;height:100%;min-height:240px;border:0;background:#000}
 @media(max-width:700px){.home-main>.grid{grid-template-columns:1fr;gap:16px}}
+
+/* Round 8: use available desktop width and prevent a stretched empty home grid. */
+@media(min-width:1200px){.home-layout{width:100%;grid-template-columns:minmax(0,1fr) 320px;gap:28px}.home-main{width:100%;min-width:0}.home-main>.grid{width:100%;align-content:start;grid-auto-rows:max-content}.home-sidebar{width:100%;min-width:0}}
+@media(max-width:600px){.container{width:calc(100% - 24px);padding:0}.home-layout,.home-main,.home-sidebar{min-width:0;width:100%}}
