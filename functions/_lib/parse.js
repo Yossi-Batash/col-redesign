@@ -398,8 +398,8 @@ export function parseArticle(html, id) {
     let previousMatch;
     while((previousMatch=previousLinks.exec(previousHtml))!==null){
       const title=stripTags(previousMatch[2]).trim();
-      const after=previousHtml.slice(previousLinks.lastIndex,previousLinks.lastIndex+40);
-      const count=Number(after.match(/^\s*\((\d+)\)/)?.[1]||0);
+      const after=stripTags(previousHtml.slice(previousLinks.lastIndex,previousLinks.lastIndex+160)).replace(/&nbsp;/g,' ').trim();
+      const count=Number(after.match(/^[\s·•]*[（(]\s*(\d+)\s*[）)]/)?.[1]||0);
       if(/טомск|טומסק|נובוסיבירסק|אומסק/.test(title))previousSeries.push({title,count,url:decodeEntities(previousMatch[1])});
     }
   }
