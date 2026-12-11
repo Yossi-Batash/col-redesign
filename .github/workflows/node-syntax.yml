@@ -49,6 +49,7 @@ jobs:
           done
 
       - name: Wait for Cloudflare Preview and smoke-test live APIs
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
