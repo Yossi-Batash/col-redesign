@@ -1092,3 +1092,5 @@ body.home-loading-state #app{min-height:0!important;background:transparent!impor
 }
 
 .home-feed .feed-slide p{display:block!important;-webkit-line-clamp:unset!important;max-height:none!important;overflow:visible!important;font-size:1rem!important;line-height:1.55!important}
+
+.feed-carousel-page{display:inline-flex;align-items:center;justify-content:center;min-width:48px;padding:3px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums;direction:ltr}
