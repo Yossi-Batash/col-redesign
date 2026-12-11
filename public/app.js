@@ -173,11 +173,11 @@ function wireFeedCarousel(items){
  const stop=()=>{timers.forEach(clearInterval);timers=[];};
  const paint=i=>{const item=slides[indices[i]],holder=track.children[i];if(item&&holder)holder.outerHTML=feedSlotMarkup(item,i,images[i]);};
  const setBase=n=>{
-   base=Math.max(0,Math.min(max,Math.round(n/3)*3));
+   base=Math.max(0,Math.min(max,Math.floor(n/3)*3));
    indices=Array.from({length:visible},(_,i)=>base+i);
    images=Array(visible).fill(0);
    for(let i=0;i<visible;i++)paint(i);
-   dots.forEach((dot,i)=>dot.classList.toggle('active',i===Math.floor(base/3)));
+   dots.forEach((dot,i)=>dot.classList.toggle('active',i===Math.ceil(base/3)));
    start();
  };
  const start=()=>{
