@@ -491,9 +491,16 @@ export function parseArticle(html, id) {
   }
 
   const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
+  const articleTitleForBody = titleM ? stripTags(titleM[1]) : (meta.headline ? decodeEntities(meta.headline) : '');
+  const normalizeArticleText = value => String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
+  const normalizedArticleTitle = normalizeArticleText(articleTitleForBody);
   const firstParagraph = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
     .map((match) => stripTags(match[1]))
-    .find((value) => value.length > 55 && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || (titleM ? stripTags(titleM[1]) : '');
+    .find((value) => {
+      const normalized=normalizeArticleText(value);
+      const isDuplicateTitle=normalizedArticleTitle&&(normalized===normalizedArticleTitle||normalized.startsWith(normalizedArticleTitle)||normalizedArticleTitle.startsWith(normalized));
+      return value.length>55&&!isDuplicateTitle&&!/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value);
+    }) || '';
   const categoryInfo = categoryFromMarkup(meta.articleSection || html.match(/<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category)["'][^>]*content=["']([^"']+)["']/i)?.[1] || '');
   const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   const tagCategory = categoryFromMarkup(tagM ? tagM[1] : '');
