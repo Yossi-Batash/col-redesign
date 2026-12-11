@@ -66,7 +66,7 @@ export function parseSidebar(html) {
       const nextHeading=headings.find(item=>item.index>position.headingIndex);
       const nextMarkerPositions=boundaryMarkers.map(marker=>html.indexOf(marker,position.start)).filter(index=>index>position.start);
       const nextBoundary=nextMarkerPositions.length?Math.min(...nextMarkerPositions):html.length;
-      const end=Math.min(html.length,position.start+18000,nextHeading?.index??html.length,nextBoundary);
+      const end=Math.min(html.length,position.start+18000,headingPositions.length?(nextHeading?.index??html.length):nextBoundary);
       const block=html.slice(position.start,end);
       const matches=[...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
       const usable=matches.map(match=>{
