@@ -43,11 +43,14 @@ export async function onRequestGet(context) {
         const name=normalize(w.couple || w.title).replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״\"]ד)\s*$/,' ').replace(/\s+/g,' ').trim(); return name;
       };
       const weddings = new Map();
+      const normalizeBody = value => String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
       for (const wedding of [...upcoming, ...(parsed.weddings || [])]) {
-        const key = weddingKey(wedding);
-        if (!key || key === '|') continue;
+        const titleKey = weddingKey(wedding);
+        if (!titleKey || titleKey === '|') continue;
+        const bodyKey = [wedding.date,wedding.hall,wedding.city].map(normalizeBody).filter(Boolean).join('|');
+        const key = titleKey+'|'+bodyKey;
         const previous = weddings.get(key);
-        if (!previous || (!previous.hall && wedding.hall) || (!previous.city && wedding.city) || (!previous.date && wedding.date) || (previous.title.length < wedding.title.length)) {
+        if (!previous || (!previous.hall && wedding.hall) || (!previous.city && wedding.city) || (!previous.date && wedding.date) || (String(previous.title||'').length < String(wedding.title||'').length)) {
           weddings.set(key, { ...previous, ...wedding, date: wedding.date || previous?.date || '', hall: wedding.hall || previous?.hall || '', city: wedding.city || previous?.city || '' });
         }
       }
