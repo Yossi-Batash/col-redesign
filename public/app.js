@@ -638,7 +638,7 @@ function route() {
   if (path === 'podcast') return renderPodcast();
   if (path === 'zmanim') return renderZmanim();
   if (path === 'mazal-tov') return renderMazalTov();
-  if (path === 'shluchim-story') return renderShluchimStory();
+  if (path === 'shluchim-story') return renderShluchimStory(param);
   if (path === 'story') return renderShluchimStory(param);
   if (path === 'diary') return renderDiary();
   if (path === 'search') {
