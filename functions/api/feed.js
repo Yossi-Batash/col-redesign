@@ -15,29 +15,28 @@ export async function onRequestGet(context) {
         .filter(item=>item&&item.id!=null)
         .map(item=>[String(item.id),item])).values()].slice(0,40);
       const hasMore = items.length===40;
-      const recovered = await Promise.all(items.map(async item => {
-        if (item.image && item.title) {
-          return [String(item.id), { ...item, city: item.city || cityFromArticleText([item.title,item.excerpt].filter(Boolean).join(' ')) || '' }];
-        }
+      const recovered = await mapLimit(items, 6, async item => {
         try {
           const { html: articleHtml } = await fetchCol('/news/' + item.id);
           const article = parseArticle(articleHtml, item.id);
+          const primary=article.image||null;
+          const gallery=[...new Set((article.gallery||[]).filter(url=>url&&url!==primary))];
           return [String(item.id), {
-            image: article.image || null,
-            gallery: article.gallery || [],
+            image: primary,
+            gallery,
             excerpt: article.excerpt || '',
             datePublished: article.datePublished || item.dateText || '',
             city: article.city || cityFromArticleText([item.title, item.excerpt, article.excerpt, article.bodyHtml].join(' ').replace(/<[^>]+>/g,' ')) || '',
           }];
         } catch { return [String(item.id), {}]; }
-      }));
+      });
       const enriched = new Map(recovered);
       items = items.map(item => {
         const article = enriched.get(String(item.id)) || {};
         return {
           ...item,
           image: item.image || article.image || null,
-          gallery: item.gallery?.length ? item.gallery : (article.gallery || []),
+          gallery: [...new Set([...(item.gallery||[]),...(article.gallery||[])].filter(url=>url&&url!==(item.image||article.image)))],
           excerpt: item.excerpt || article.excerpt || '',
           datePublished: item.datePublished || article.datePublished || item.dateText || '',
           city: item.city || article.city || cityFromArticleText([item.title, item.excerpt, article.excerpt, article.bodyHtml].join(' ').replace(/<[^>]+>/g,' ')) || '',
