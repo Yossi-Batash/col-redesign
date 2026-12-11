@@ -37,6 +37,7 @@ jobs:
             functions/api/feed.js \
             functions/api/sitemap.js \
             functions/api/shluchim-story.js \
+            functions/api/shluchim-story-head.js \
             functions/api/meta.js \
             functions/api/mazlat.js \
             functions/api/events.js \
