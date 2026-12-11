@@ -97,18 +97,32 @@ export async function onRequestGet(context) {
           const article=parseArticle(html,item.id);
           const directVideo=article.media?.find(media=>media.type==='video')?.url||'';
           const video=normalizeMediaUrl(directVideo)||normalizeMediaUrl(article.video)||videoFromHtml(html);
-          const verification=await verifyVideoFile(video,item.id);
           return {
             ...item,title:article.title||item.title||'שלוחים סטורי · פרק '+item.number,
             excerpt:article.excerpt||'',image:article.image||article.gallery?.[0]||null,
-            video:verification.ok?video:'',videoCandidate:video,videoVerified:verification.ok,
-            videoStatus:verification.status,videoContentType:verification.contentType,videoError:verification.error,videoFinalUrl:verification.finalUrl,
+            video:'',videoCandidate:video,videoVerified:false,
             city:cityForEpisode(item.number),url:'/article/'+item.id,
           };
         }catch{
           return {...item,city:cityForEpisode(item.number),video:'',videoVerified:false,url:'/article/'+item.id};
         }
       });
+      let verificationResults=[];
+      try{
+        const verifyUrl=new URL('/api/shluchim-story-head',context.request.url);
+        const response=await fetch(verifyUrl.toString(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:items.map(item=>({id:item.id,number:item.number,video:item.videoCandidate}))})});
+        if(response.ok){const payload=await response.json();verificationResults=Array.isArray(payload.results)?payload.results:[];}
+      }catch(error){console.error('COL story HEAD verifier request failed:',error);}
+      const verifiedById=new Map(verificationResults.map(item=>[String(item.id),item]));
+      for(const item of items){
+        const verification=verifiedById.get(String(item.id));
+        item.video=verification?.ok?item.videoCandidate:'';
+        item.videoVerified=Boolean(verification?.ok);
+        item.videoStatus=verification?.status??0;
+        item.videoContentType=verification?.contentType||'';
+        item.videoError=verification?.error||(!verification?'HEAD verifier did not return a result':'');
+        item.videoFinalUrl=verification?.finalUrl||item.videoCandidate;
+      }
       return jsonResponse({items,count:items.length,source:'https://col.org.il/main',expectedCount:27,
         videoVerifiedCount:items.filter(item=>item.videoVerified).length,
         seriesCounts:{tomsk:items.filter(x=>x.city==='טומסק').length,novosibirsk:items.filter(x=>x.city==='נובוסיבירסק').length,omsk:items.filter(x=>x.city==='אומסק').length}});
@@ -132,25 +146,4 @@ async function mapLimit(items,limit,mapper){
   return results;
 }
 
-async function verifyVideoFile(url,articleId){
-  if(!url||!/^https?:\/\//i.test(url))return {ok:false,status:0,contentType:'',error:'invalid media URL'};
-  try{
-    const headers={'User-Agent':'Mozilla/5.0 (compatible; COLPreview/1.0)','Referer':'https://col.org.il/news/'+articleId,'Origin':'https://col.org.il','Accept':'video/*,*/*;q=0.9'};
-    let current=url;
-    for(let attempt=0;attempt<6;attempt++){
-      const response=await fetch(current,{method:'HEAD',redirect:'manual',headers});
-      if([301,302,303,307,308].includes(response.status)){
-        const location=response.headers.get('location');
-        if(!location)return {ok:false,status:response.status,contentType:'',error:'redirect without Location',finalUrl:current};
-        current=new URL(location,current).href;
-        continue;
-      }
-      const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-      const ok=response.ok&&contentType.startsWith('video/');
-      return {ok,status:response.status,contentType,finalUrl:current,error:ok?'':'HTTP '+response.status+' '+contentType};
-    }
-    return {ok:false,status:0,contentType:'',error:'too many redirects',finalUrl:current};
-  }catch(error){
-    return {ok:false,status:0,contentType:'',error:String(error?.message||error),finalUrl:url};
-  }
-}
+
