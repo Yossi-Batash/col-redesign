@@ -437,7 +437,7 @@ export function parseArticle(html, id) {
     datePublished: meta.datePublished || '',
     dateModified: meta.dateModified || '',
     city: cityFromArticleText([meta.contentLocation, meta.address && meta.address.addressLocality, html.match(/(?:addressLocality|og:locality|place:location:locality)["']?\s*[:=]\s*["']([^"']+)/i)?.[1], meta.articleSection, tagM ? stripTags(tagM[1]) : '', meta.headline, meta.description, bodyParts.join(' ')].filter(Boolean).join(' ')),
-    bodyHtml: bodyParts.join('\\n') || (firstParagraph ? '<p>'+decodeEntities(firstParagraph)+'</p>' : ''),
+    bodyHtml: bodyParts.join('\n') || (firstParagraph ? '<p>'+decodeEntities(firstParagraph)+'</p>' : ''),
     seriesTitle:seriesCity?'פרקי '+seriesCity:'',
     series,
     previousSeries,
