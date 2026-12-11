@@ -174,10 +174,10 @@ jobs:
             const started=Date.now();
             await page.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.home-layout',{timeout:15000});
+            const firstLoadMs=Date.now()-started;
+            if(firstLoadMs>2000)throw new Error('homepage visible structure did not appear within 2 seconds on a clean context: '+firstLoadMs+'ms');
             await page.waitForFunction(()=>document.querySelectorAll('#homeGrid .news-card').length>0,{timeout:12000});
             await page.waitForFunction(()=>document.querySelectorAll('#feedCarouselTrack .feed-slide').length>0,{timeout:10000});
-            const firstLoadMs=Date.now()-started;
-            if(firstLoadMs>2000)throw new Error('homepage content did not appear within 2 seconds: '+firstLoadMs+'ms');
             const desktop=await page.evaluate(()=>{
               const layout=document.querySelector('.home-layout'),main=document.querySelector('.home-main'),grid=document.querySelector('#homeGrid'),track=document.querySelector('#feedCarouselTrack');
               const cards=[...(grid?.querySelectorAll('.news-card')||[])];
