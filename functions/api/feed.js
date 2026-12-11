@@ -45,6 +45,9 @@ export async function onRequestGet(context) {
         hasMore = archive.length > offset + items.length;
       }
       const recovered = await Promise.all(items.map(async item => {
+        if (item.image && item.title) {
+          return { ...item, city: item.city || cityFromArticleText([item.title,item.excerpt].filter(Boolean).join(' ')) || '' };
+        }
         try {
           const { html: articleHtml } = await fetchCol('/news/' + item.id);
           const article = parseArticle(articleHtml, item.id);
