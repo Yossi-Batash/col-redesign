@@ -244,7 +244,7 @@ export function parseMazlat(html) {
     .filter((item,index,all)=>all.findIndex(other=>other.url===item.url)===index)
     .sort((x,y)=>x.index-y.index);
   const items=[],seen=new Set(),usedImages=new Set();
-  const imageKey=value=>String(value||'').split(/[?#]/)[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\\.(jpe?g|png|webp)$/i,'.$1').replace(/\\/(?:thumb|thumbnail|small)\\//gi,'/').toLowerCase();
+  const imageKey=value=>String(value||'').split(/[?#]/)[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\.(jpe?g|png|webp)$/i,'.$1').replace(/\/(?:thumb|thumbnail|small)\//gi,'/').toLowerCase();
   for(const candidate of candidates){
     if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
     const text=candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g,' ').replace(/\s+/g,' ').trim();
