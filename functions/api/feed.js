@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList, parseFlashList, parseArticle, cityFromArticleText } from '../_lib/parse.js';
+import { parseList, parseFlashList, parseSwiperFeedSlides, parseArticle, cityFromArticleText } from '../_lib/parse.js';
 
 export async function onRequestGet(context) {
   try {
@@ -8,7 +8,7 @@ export async function onRequestGet(context) {
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
       const { html } = await fetchCol(page>1?'/feed?page='+page:'/feed');
       const parsed = parseList(html);
-      const railItems = parseFlashList(html);
+      const railItems = parseSwiperFeedSlides(html);
       let items = [...new Map([...(railItems.length ? railItems : parsed.items||[])]
         .filter(item=>item&&item.id!=null)
         .map(item=>[String(item.id),item])).values()].slice(0,40);
