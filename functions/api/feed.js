@@ -13,8 +13,8 @@ export async function onRequestGet(context) {
       ]);
       const parsed = parseList(html);
       const homeParsed = parseList(home.html || '');
-      const heroMarkup = (home.html || '').match(/<div\\b[^>]*>/gi)?.find(tag => /\\bclass=["'][^"']*\\bitem\\s+wgr\\b/i.test(tag) && /\\bdata-id=["']\\d+/i.test(tag));
-      const heroMarkupId = heroMarkup?.match(/\\bdata-id=["'](\\d+)/i)?.[1] ?? null;
+      const heroMarkup = (home.html || '').match(/<div\b[^>]*>/gi)?.find(tag => /\bclass=["'][^"']*\bitem\s+wgr\b/i.test(tag) && /\bdata-id=["']\d+/i.test(tag));
+      const heroMarkupId = heroMarkup?.match(/\bdata-id=["'](\d+)/i)?.[1] ?? null;
       const homeHeroId = homeParsed.hero?.id ?? heroMarkupId ?? null;
       const excludedHeroIds = new Set([parsed.hero?.id, homeHeroId, heroMarkupId].filter(id => id != null).map(String));
       const sitemapItems = parseNewsSitemap(sitemap.html || '');
