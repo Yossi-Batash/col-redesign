@@ -12,8 +12,10 @@ export async function onRequestGet(context) {
         fetchCol('/main').catch(() => ({ html: '' })),
       ]);
       const parsed = parseList(html);
-      const homeHeroId = parseList(home.html || '').hero?.id;
-      const excludedHeroIds = new Set([parsed.hero?.id, homeHeroId].filter(id => id != null).map(String));
+      const homeParsed = parseList(home.html || '');
+      const heroMarkupId = (home.html || '').match(/<div\\b[^>]*class=["'][^"']*\\bitem\\s+wgr[^"']*["'][^>]*data-id=["'](\\d+)/i)?.[1];
+      const homeHeroId = homeParsed.hero?.id ?? heroMarkupId ?? null;
+      const excludedHeroIds = new Set([parsed.hero?.id, homeHeroId, heroMarkupId].filter(id => id != null).map(String));
       const sitemapItems = parseNewsSitemap(sitemap.html || '');
       const sitemapDates = new Map(sitemapItems.filter(item => item.id && item.dateText).map(item => [String(item.id), item.dateText]));
       const firstPage = (parsed.items || []).filter(item => item && item.id != null && !excludedHeroIds.has(String(item.id)));
@@ -38,7 +40,7 @@ export async function onRequestGet(context) {
             gallery: article.gallery || [],
             excerpt: article.excerpt || '',
             datePublished: article.datePublished || sitemapDates.get(String(item.id)) || item.dateText || '',
-            city: article.city || cityFromArticleText([item.title, item.excerpt].join(' ')) || '',
+            city: article.city || cityFromArticleText([item.title, item.excerpt, article.excerpt, article.bodyHtml].join(' ').replace(/<[^>]+>/g,' ')) || '',
           }];
         } catch { return [String(item.id), {}]; }
       }));
@@ -51,7 +53,7 @@ export async function onRequestGet(context) {
           gallery: item.gallery?.length ? item.gallery : (article.gallery || []),
           excerpt: item.excerpt || article.excerpt || '',
           datePublished: item.datePublished || article.datePublished || sitemapDates.get(String(item.id)) || item.dateText || '',
-          city: item.city || article.city || cityFromArticleText([item.title, item.excerpt].join(' ')) || '',
+          city: item.city || article.city || cityFromArticleText([item.title, item.excerpt, article.excerpt, article.bodyHtml].join(' ').replace(/<[^>]+>/g,' ')) || '',
         };
       });
       return jsonResponse({ page, hero: null, items, count: items.length, hasMore, cached: false, source: 'https://col.org.il/feed' });
