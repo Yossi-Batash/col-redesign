@@ -13,11 +13,13 @@ export async function onRequestGet(context) {
       const homeHtml=homeFallback?.html||html;
       const parsed=parseList(html),dates=new Map(parseNewsSitemap(sitemap.html||'').filter(x=>x.id&&x.dateText).map(x=>[String(x.id),x.dateText]));
       const items=parsed.items.map(item=>({...item,datePublished:item.datePublished||dates.get(String(item.id))||''})).sort((a,b)=>{const da=Date.parse(a.datePublished||'')||0,db=Date.parse(b.datePublished||'')||0;return db-da;});
+      const sidebar=parseSidebar(homeHtml);
+      await Promise.all(sidebar.filter(item=>!item.image&&item.id).map(async item=>{try{const {html:articleHtml}=await fetchCol('/news/'+item.id);const article=parseArticle(articleHtml,item.id);item.image=article.image||article.gallery?.[0]||null;}catch{}}));
       const hero=parsed.hero?{...parsed.hero,datePublished:parsed.hero.datePublished||dates.get(String(parsed.hero.id))||''}:null;
       return jsonResponse({
         page, hero: hero || items[0] || null, items,
         count: parsed.items.length, cached: false,
-        sidebar: parseSidebar(homeHtml), shluchimStory: parseShluchimStory(homeHtml),
+        sidebar, shluchimStory: parseShluchimStory(homeHtml),
         source: 'https://col.org.il',
       });
     }, 45);
