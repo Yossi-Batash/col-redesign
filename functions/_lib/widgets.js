@@ -308,7 +308,8 @@ function memorialParagraphs(html) {
   const clean=html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'');
   const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)]
     .map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim())
-    .filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
+    .filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x))
+    .flatMap(value=>value.split(/[,;·]\s*(?=[^,;·]{1,100}ע[״"']ה)/).map(part=>part.trim()).filter(part=>/ע[״"']ה/.test(part)));
   const byIdentity=new Map();
   for(const name of names){
     const identity=diaryIdentity(name,'memorial');
