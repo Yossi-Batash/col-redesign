@@ -141,8 +141,8 @@ jobs:
           const memorial=(events.sections||[]).find(item=>item.key==='memorial');
           if(memorial){const names=String(memorial.text||'').split(/\n+/).map(line=>norm(line.split(/ע[״"']ה/)[0])).filter(Boolean);const memorialKeys=String(memorial.text||'').split(/\n+/).map(line=>{const parts=line.match(/^(.*?)\s*ע[״"']ה\s*[·,–—-]?\s*(.*)$/);const name=norm(parts?.[1]||line);const year=norm((parts?.[2]||'').match(/(?:תש|תר)[א-ת״׳']{2,6}/)?.[0]||parts?.[2]||'');return name+'|'+year;}).filter(Boolean);if(new Set(memorialKeys).size!==memorialKeys.length)fail('duplicate memorial name+date entries remain');}
           const sidebar=latest.sidebar||[];
-          const mostViewed=sidebar.filter(item=>/הכי נצפים|הכי נצפות/.test(item.label||''));
-          if(mostViewed.length!==9||mostViewed.some(item=>!item.image))fail('most-viewed sidebar must render nine items with thumbnails; got '+mostViewed.length);
+          const mostViewedItems=sidebar.filter(item=>/הכי נצפים|הכי נצפות/.test(item.label||''));
+          if(mostViewedItems.length!==9||mostViewedItems.some(item=>!item.image))fail('most-viewed sidebar must render nine items with thumbnails; got '+mostViewedItems.length);
           for(const [name,re] of [['most viewed',/הכי נצפים|הכי נצפות/],['videos',/סרטונים אחרונים|וידאו אחרונים/],['history',/היום בהיסטוריה|היום לפני/]]){
             const list=sidebar.filter(item=>re.test(item.label||''));
             if(!list.length||list.some(item=>!item.image))fail('sidebar '+name+' items or thumbnails are missing');
