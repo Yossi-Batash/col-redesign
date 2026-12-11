@@ -296,7 +296,7 @@ async function renderFeed(){
   const firstFeedPromise=api('/api/feed?page=1').catch(()=>({items:[],hasMore:false}));
   let latest={items:[]};
   try{latest=await api('/api/latest?page=1&fast=1');}catch{}
-  let items=(latest.items||[]).filter(item=>item&&item.id!=null).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,15);
+  let items=(latest.items||[]).filter(item=>item&&item.id!=null&&String(item.id)!==String(latest.hero?.id??'')).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,15);
   if(!items.length){const fallback=await firstFeedPromise;items=(fallback.items||[]).filter(item=>item&&item.id!=null);}
   const known=new Set(items.map(item=>String(item.id)));
   app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';
