@@ -33,34 +33,35 @@ function linkFrom(block) {
 
 export function parseSidebar(html) {
   const definitions = [
-    { label: 'הכי נצפים', markers: ['הכי נצפים'] },
-    { label: 'סרטונים אחרונים', markers: ['סרטונים אחרונים'] },
+    { label: 'הכי נצפים', markers: ['הכי נצפים', 'הכי נצפות'] },
+    { label: 'סרטונים אחרונים', markers: ['סרטונים אחרונים', 'וידאו אחרונים'] },
     { label: 'היום בהיסטוריה', markers: ['היום בהיסטוריה', 'היום לפני'] },
   ];
   const out = [];
+  const allMarkers = definitions.flatMap(x => x.markers);
   for (const definition of definitions) {
-    let index = -1;
-    for (const marker of definition.markers) index = Math.max(index, html.lastIndexOf(marker));
-    if (index < 0) continue;
-    const after = html.slice(index, Math.min(html.length, index + 28000));
-    const headingClose = after.indexOf('>');
-    const from = headingClose >= 0 ? index + headingClose + 1 : index + definition.markers[0].length;
-    let to = Math.min(html.length, from + 22000);
-    const nextMarkers=['הכי נצפים','סרטונים אחרונים','היום בהיסטוריה','היום לפני','יומן חב״ד','זכרון להולכים','ענבי הגפן','שמחות אנ״ש'];
-    for(const marker of nextMarkers){const at=html.indexOf(marker,from);if(at>from)to=Math.min(to,at);}
-    const block = html.slice(from, to);
-    const re = /<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi;
-    const seen = new Set(); let match, count = 0;
-    while ((match = re.exec(block)) && count < 10) {
-      const href = match[2].startsWith('/') ? ORIGIN + match[2] : match[2];
-      const id = href.match(/\/(?:news|video|watch)\/(\d+)/)?.[1] || '';
-      const title = stripTags(match[3]).replace(/\s+/g, ' ').trim();
-      if (!id || title.length < 8 || seen.has(id)) continue;
-      seen.add(id);
-      const absoluteIndex = from + match.index;
-      const context = html.slice(Math.max(0, absoluteIndex - 1800), Math.min(html.length, absoluteIndex + match[0].length + 1800));
-      out.push({ label: definition.label + ': ' + title, url: href, image: imageFrom(divBlockAt(html, absoluteIndex)) || imageFrom(context), id: Number(id) });
-      count++;
+    const positions = definition.markers.flatMap(marker => [...html.matchAll(new RegExp(marker, 'g'))].map(m => m.index));
+    let best = [];
+    for (const index of positions) {
+      const next = allMarkers.map(marker => html.indexOf(marker, index + definition.markers[0].length)).filter(x => x > index);
+      const end = Math.min(html.length, index + 18000, ...(next.length ? next : [html.length]));
+      const block = html.slice(index, end);
+      const matches = [...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+      const usable = matches.map(match => {
+        const href = match[2].startsWith('/') ? ORIGIN + match[2] : match[2];
+        const id = href.match(/\/(?:news|video|watch)\/(\d+)/)?.[1];
+        const title = stripTags(match[3]).replace(/\s+/g, ' ').trim();
+        return id && title.length >= 6 ? { id, href, title, index: index + match.index } : null;
+      }).filter(Boolean);
+      if (usable.length > best.length) best = usable;
+    }
+    const seen = new Set();
+    for (const item of best) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      const context = html.slice(Math.max(0, item.index - 1600), Math.min(html.length, item.index + 2400));
+      out.push({ label: definition.label + ': ' + item.title, url: item.href, image: imageFrom(divBlockAt(html, item.index)) || imageFrom(context), id: Number(item.id) });
+      if (seen.size >= 8) break;
     }
   }
   return out;
@@ -240,7 +241,7 @@ export function parseEvents(html) {
     const body=html.slice(h.end,next?next.start:Math.min(html.length,h.end+18000));
     const title=h.title;
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
-    if (sections.some((x)=>x.title===title)) continue;
+    if (sections.some((x)=>x.title===title || (/יום שישי/.test(x.title) && /יום שישי/.test(title)))) continue;
     sections.push({ key,title,text:key==='memorial'?memorialParagraphs(body):plainSection(body) });
   }
   const sectionKeys=new Set();

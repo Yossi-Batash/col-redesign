@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList, parseNewsSitemap } from '../_lib/parse.js';
+import { parseList, parseNewsSitemap, parseArticle } from '../_lib/parse.js';
 import { parseSidebar, parseShluchimStory } from '../_lib/widgets.js';
 
 export async function onRequestGet(context) {
