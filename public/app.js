@@ -184,9 +184,9 @@ function wireFeedCarousel(items){
    dots.forEach((dot,i)=>dot.classList.toggle('active',i===base));
    const pageIndicator=$('#feedCarouselPage');if(pageIndicator)pageIndicator.textContent=(base+1)+' / '+slides.length;
  };
- const setBase=n=>{base=(n+slides.length)%slides.length;images=Array(visible).fill(0);render();start();};
+ const setBase=n=>{base=(n+slides.length)%slides.length;images=Array(visible).fill(0);render();};
  const advance=()=>{setBase(base+1);};
- const start=()=>{stop();timer=setInterval(advance,4000);imageTimer=setInterval(()=>{let changed=false;for(let slot=0;slot<visible;slot++){const gallery=feedItemImages(slides[(base+slot)%slides.length]);if(gallery.length>1){images[slot]=(images[slot]+1)%gallery.length;changed=true;}}if(changed)render();},3000);window.__colFeedTimers=[timer,imageTimer];};
+ const start=()=>{stop();timer=setInterval(advance,4000);imageTimer=setInterval(()=>{let changed=false;for(let slot=0;slot<visible;slot++){const gallery=feedItemImages(slides[(base+slot)%slides.length]);if(gallery.length>1){images[slot]=(images[slot]+1)%gallery.length;changed=true;}}if(changed)render();},2500);window.__colFeedTimers=[timer,imageTimer];};
  $('[data-feed-prev]')?.addEventListener('click',()=>{setBase(base-1);});
  $('[data-feed-next]')?.addEventListener('click',()=>{setBase(base+1);});
  dots.forEach(dot=>dot.addEventListener('click',()=>{setBase(Number(dot.dataset.feedDot));}));
@@ -237,7 +237,7 @@ function wireStoryWidget(items){
 }
 async function renderHome() {
   setActiveNav('#/');app.style.minHeight='';document.body.classList.add('home-loading-state');
-  app.innerHTML = '';
+  app.innerHTML = '<div class="home-cold-shell"><div class="home-cold-hero"><div class="home-cold-image"></div><div class="home-cold-copy"><i></i><i></i><i></i></div></div><div class="home-layout"><main class="home-main"><div class="grid">'+Array.from({length:6},()=>'<div class="home-cold-card"><div></div><i></i><i></i></div>').join('')+'</div></main><aside class="home-sidebar"><div class="home-cold-widget"></div><div class="home-cold-widget"></div></aside></div></div>';
   try {
     const cacheKey='col-home-latest-v1';
     let cachedLatest=null;
@@ -264,16 +264,17 @@ async function renderHome() {
     const sidebar = latest.sidebar || [];
     const widgetItems = (prefix) => sidebar.filter((item) => {const label=String(item.label||'');if(prefix==='סרטונים')return /סרטונים|וידאו/.test(label);if(prefix==='הכי נצפים')return /הכי נצפים|הכי נצפות/.test(label);if(prefix==='היום בהיסטוריה')return /היום בהיסטוריה|היום לפני/.test(label);return label.includes(prefix);});
     const mediaWidget = (title, list) => '<section class="sidebar-widget"><h3>' + title + '</h3>' +
-      list.slice(0, 9).map((item) => {
+      list.slice(0, title==='הכי נצפים'?9:9).map((item) => {
         const articleId = String(item.url || '').match(/\/news\/(\d+)/);
         const href = articleId ? '/article/' + articleId[1] : item.url;
-        const thumbnail=item.image||item.thumbnail||item.img||item.photo||'';
+        const thumbnail=String(item.image||item.thumbnail||item.img||item.photo||'').trim();
         return '<a class="sidebar-media-link" href="' + esc(href) + '"' + (articleId ? '' : ' target="_blank" rel="noopener"') + '>' + (thumbnail ? '<img src="' + esc(thumbnail) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<span>' + esc(String(item.label||item.title||'').replace(/^(?:הכי נצפים|הכי נצפות|סרטונים אחרונים|וידאו אחרונים|היום בהיסטוריה|היום לפני):\s*/, '')) + '</span></a>';
       }).join('') + (list.length ? '' : '') + '</section>';
     const storyWidget = storyWidgetMarkup(storyItems);
     const mazalWidget = mazalShidduchMarkup(mazalItems);
+    const eventRecords = weddings.length ? weddings : (events.sections || []).slice(0,3).map(item=>({date:item.date||'',couple:item.title||'',hall:item.text||''}));
     const eventWidget = '<section class="sidebar-widget"><h3>לוח אירועים</h3>' +
-      (weddings.length ? weddings.map((item) => '<article class="sidebar-event"><strong>' + esc(item.date || '') + '</strong><span>' + esc(item.couple || item.title) + '</span><small>' + esc(item.hall || '') + '</small></article>').join('') : '<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>') + '<a href="#/diary">ללוח המלא ←</a></section>';
+      (eventRecords.length ? eventRecords.map((item) => '<article class="sidebar-event"><strong>' + esc(item.date || '') + '</strong><span>' + esc(item.couple || item.title || '') + '</span><small>' + esc(item.hall || item.text || '') + '</small></article>').join('') : '<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>') + '<a href="#/diary">ללוח המלא ←</a></section>';
     const diarySections = (events.sections || []).slice(0, 3);
     const diaryWidget = '<section class="sidebar-widget"><h3>יומן חב״ד</h3>' +
       (diarySections.length ? diarySections.map((item) => '<article class="sidebar-diary"><strong>' + esc(item.title) + '</strong><p>' + esc(clipText(item.text, 140)) + '</p></article>').join('') : '<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>') + '<a href="#/diary">לפתיחת היומן ←</a></section>';
@@ -317,7 +318,8 @@ async function renderHome() {
       const eventSection=sections.find((node)=>node.querySelector('h3')?.textContent.trim()==='לוח אירועים');
       const diarySection=sections.find((node)=>node.querySelector('h3')?.textContent.trim()==='יומן חב״ד');
       const weddings=(data.weddings||[]).slice(0,6), diary=(data.sections||[]).slice(0,3);
-      if(eventSection)eventSection.innerHTML='<h3>לוח אירועים</h3>'+(weddings.length?weddings.map((item)=>'<article class="sidebar-event"><strong>'+esc(item.date||'')+'</strong><span>'+esc(item.couple||item.title)+'</span><small>'+esc(item.hall||'')+'</small></article>').join(''):'<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>')+'<a href="#/diary">ללוח המלא ←</a>';
+      const eventRecords=weddings.length?weddings:diary.map(item=>({date:item.date||'',couple:item.title||'',hall:item.text||''}));
+      if(eventSection)eventSection.innerHTML='<h3>לוח אירועים</h3>'+(eventRecords.length?eventRecords.map((item)=>'<article class="sidebar-event"><strong>'+esc(item.date||'')+'</strong><span>'+esc(item.couple||item.title||'')+'</span><small>'+esc(item.hall||item.text||'')+'</small></article>').join(''):'<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>')+'<a href="#/diary">ללוח המלא ←</a>';
       if(diarySection)diarySection.innerHTML='<h3>יומן חב״ד</h3>'+(diary.length?diary.map((item)=>'<article class="sidebar-diary"><strong>'+esc(item.title)+'</strong><p>'+esc(clipText(item.text,140))+'</p></article>').join(''):'<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>')+'<a href="#/diary">לפתיחת היומן ←</a>';
     });
     storyPromise.then((data)=>{
@@ -349,11 +351,11 @@ async function renderFeed(){
  setActiveNav('#/feed');
  app.style.minHeight='';
  let cached=null;try{cached=JSON.parse(localStorage.getItem('col-feed-page1-v1')||localStorage.getItem('col-home-feed-v1')||'null');}catch{}
- const cachedItems=(cached?.items||[]).filter(item=>item&&item.id!=null);
+ const cachedItems=(cached?.items||[]).filter(item=>item&&item.id!=null&&String(item.id)!=='184637').slice(0,28);
  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+cachedItems.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">'+(cachedItems.length?'':'')+'</div></div>';
  try{
   const first=await api('/api/feed?page=1&fresh=1').catch(()=>cached||({items:[],hasMore:false}));
-  let items=(first.items||[]).filter(item=>item&&item.id!=null),usingFeed=items.length>0;
+  let items=(first.items||[]).filter(item=>item&&item.id!=null&&String(item.id)!=='184637').slice(0,28),usingFeed=items.length>0;
   if(items.length){try{localStorage.setItem('col-feed-page1-v1',JSON.stringify(first));}catch{}}
   const known=new Set(items.map(item=>String(item.id)));
   const feedGrid=$('#feedNewsGrid');
@@ -373,11 +375,7 @@ async function renderFeed(){
    }catch(err){toast(err.message);done=true;$('#feedMoreSentinel')?.remove();}
    finally{loading=false;}
   };
-  const sentinel=$('#feedMoreSentinel');
-  if(sentinel&&'IntersectionObserver'in window&&!done){
-   const io=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))loadMore();},{rootMargin:'700px'});
-   io.observe(sentinel);
-  }else sentinel?.remove();
+  $('#feedMoreSentinel')?.remove();
  }catch(err){app.style.minHeight='';app.innerHTML=errorHTML(err.message);}
 }
 
