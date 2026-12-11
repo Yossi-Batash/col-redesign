@@ -953,3 +953,6 @@ html,body { max-width:100%; overflow-x:clip; }
 
 .story-feed-page .spin,.story-feed-page .video-spinner,.story-feed-page .story-loading{display:none!important}
 .story-feed-page .story-feed-caption{background:linear-gradient(0deg,rgba(0,0,0,.78),rgba(0,0,0,0));padding:28px 20px 34px}
+
+.story-feed-scroll{position:relative;height:100dvh;overflow-y:auto;overflow-x:hidden}
+.story-feed-item{height:100dvh;min-height:100dvh}
