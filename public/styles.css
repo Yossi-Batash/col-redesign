@@ -1125,3 +1125,17 @@ body.home-loading-state #app{min-height:0!important}
 .sidebar-media-link img{display:block!important;visibility:visible!important;opacity:1!important}
 .feed-slide-progress i.active{animation:colFeedProgress 2.5s linear forwards!important}
 @media(max-width:700px){.home-cold-hero{grid-template-columns:1fr;min-height:0}.home-cold-image{height:170px}.article-series-item{flex-basis:168px!important;width:168px!important;min-width:168px!important;max-width:168px!important}.article-series-item img{width:168px!important;height:104px!important}}
+
+/* PR #13 round six: enforce the episode strip layout against article-body defaults. */
+.article-series .article-series-carousel{display:flex!important;align-items:center;gap:8px;min-width:0;width:100%;overflow:hidden}
+.article-series .article-series-carousel .article-series-rail{display:flex!important;flex:1 1 auto!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch;gap:12px;min-width:0;width:0;overflow-x:auto!important;overflow-y:hidden!important;white-space:normal;scroll-snap-type:x mandatory;direction:rtl;-webkit-overflow-scrolling:touch}
+.article-series .article-series-carousel .article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;flex-direction:column!important}
+.article-series .article-series-carousel .article-series-item img{display:block!important;width:180px!important;height:112px!important;min-height:112px!important;object-fit:cover!important}
+.article-series .article-series-carousel .article-series-arrow{display:inline-flex;flex:0 0 34px;align-items:center;justify-content:center}
+.feed-slide-image{background:transparent!important}
+.feed-slide-image img{background:transparent!important;opacity:1;transition:opacity .12s ease}
+.feed-slide-progress{display:flex!important;gap:3px;background:transparent!important}
+.feed-slide-progress i{flex:1 1 0;width:auto!important;height:3px;background:var(--line)!important;border-radius:99px}
+.feed-slide-progress i.active{background:var(--red)!important}
+.sidebar-media-link img{display:block!important;visibility:visible!important;opacity:1!important}
+@media(max-width:700px){.article-series .article-series-carousel .article-series-item{flex-basis:160px!important;width:160px!important;min-width:160px!important;max-width:160px!important}.article-series .article-series-carousel .article-series-item img{width:160px!important;height:100px!important}}
