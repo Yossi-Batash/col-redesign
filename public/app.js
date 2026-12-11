@@ -182,6 +182,7 @@ function wireFeedCarousel(items){
    window.__colFeedActiveSlot=0;
    track.innerHTML=indices.map((index,slot)=>feedSlotMarkup(slides[index],slot,images[slot]||0)).join('');
    dots.forEach((dot,i)=>dot.classList.toggle('active',i===Math.floor(base/3)));
+   const pageIndicator=$('#feedCarouselPage');if(pageIndicator)pageIndicator.textContent=(base+1)+' / '+slides.length;
  };
  const setBase=n=>{base=(n+slides.length)%slides.length;images=Array(visible).fill(0);render();};
  const advance=()=>{setBase(base+1);};
