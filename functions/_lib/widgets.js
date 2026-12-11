@@ -84,13 +84,14 @@ export function parseShluchimStory(html) {
     const id = Number(match[2]);
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    const context = block.slice(Math.max(0, match.index - 7000), Math.min(block.length, links.lastIndex + 7000));
-    const localBlock = divBlockAt(block, match.index);
-    const localText = stripTags(localBlock + ' ' + context).replace(/\s+/g, ' ');
-    const episode = localText.match(/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*0?(\d{1,2})/i)
-      || localText.match(/פרק\s*0?(\d{1,2})[^א-ת]{0,30}(טומסק|נובוסיבירסק|אומסק)/i);
-    const city = episode ? (/^(טומסק|נובוסיבירסק|אומסק)$/.test(episode[1]) ? episode[1] : episode[2]) : '';
-    const number = episode ? Number(/^(טומסק|נובוסיבירסק|אומסק)$/.test(episode[1]) ? episode[2] : episode[1]) : null;
+    const contextStart=Math.max(0,match.index-7000),contextEnd=Math.min(block.length,links.lastIndex+7000);
+    const context=block.slice(contextStart,contextEnd);
+    const contextText=stripTags(context).replace(/\s+/g,' ');
+    const anchorTextOffset=stripTags(block.slice(contextStart,match.index)).replace(/\s+/g,' ').length;
+    const episodeMatches=[...contextText.matchAll(/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*0?(\d{1,2})/gi)];
+    const episode=episodeMatches.sort((a,b)=>Math.abs(a.index-anchorTextOffset)-Math.abs(b.index-anchorTextOffset))[0];
+    const city=episode?episode[1]:'';
+    const number=episode?Number(episode[2]):null;
     const media = context.match(/<(?:video|source|iframe)\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
     const mediaUrl = media ? (media[1].startsWith('//') ? 'https:' + media[1] : media[1].startsWith('/') ? ORIGIN + media[1] : media[1]) : '';
     candidates.push({ id, city, number, title: stripTags(match[3]).replace(/\s+/g, ' ').trim(), image: imageFrom(localBlock) || imageFrom(context), video: mediaUrl, url: ORIGIN + '/news/' + id });
