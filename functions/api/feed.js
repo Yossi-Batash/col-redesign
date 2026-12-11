@@ -6,7 +6,7 @@ export async function onRequestGet(context) {
     return await cachedEndpoint(context, async () => {
       const url = new URL(context.request.url);
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
-      const { html } = await fetchCol(page>1?'/feed?page='+page:'/feed');
+      const { html } = await fetchCol(page>1?'/feed?page='+page:'/');
       const parsed = parseList(html);
       const railItems = parseSwiperFeedSlides(html);
       let items = [...new Map([...(railItems.length ? railItems : parsed.items||[])]
