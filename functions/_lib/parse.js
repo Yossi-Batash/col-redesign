@@ -374,12 +374,12 @@ export function parseArticle(html, id) {
     const id=seriesMatch[1].match(/\/(?:news|article)\/(\d+)/)?.[1];
     const title=stripTags(seriesMatch[2]).replace(/\s+/g,' ').trim();
     const number=Number(title.match(/(?:פרק|פרקי)\s*(\d{1,2})/i)?.[1]||0);
-    const parentStart=html.lastIndexOf('<div',seriesMatch.index);
-    const parentHtml=parentStart>=0?extractDivInner(html,parentStart):'';
-    const context=html.slice(Math.max(0,seriesMatch.index-900),Math.min(html.length,seriesLinks.lastIndex+900));
-    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src)=[\"']([^\"']+)[\"']/i)?.[1]
-      || parentHtml.match(/<(?:img|source)\b[^>]*(?:src|data-src)=[\"']([^\"']+)[\"']/i)?.[1]
-      || context.match(/<(?:img|source)\b[^>]*(?:src|data-src)=[\"']([^\"']+)[\"']/i)?.[1]||'';
+    const contextStart=Math.max(0,seriesMatch.index-900);
+    const context=html.slice(contextStart,Math.min(html.length,seriesLinks.lastIndex+900));
+    const anchorOffset=seriesMatch.index-contextStart;
+    const nearbyImages=[...context.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"'][^>]*>/gi)];
+    const nearestImage=nearbyImages.sort((left,right)=>Math.abs(left.index-anchorOffset)-Math.abs(right.index-anchorOffset))[0];
+    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"']/i)?.[1]||nearestImage?.[1]||'';
     const image=rawImage?(rawImage.startsWith('//')?'https:'+rawImage:rawImage.startsWith('/')?ORIGIN+rawImage:decodeEntities(rawImage)):'';
     if(id&&number&&!seriesSeen.has(id)){seriesSeen.add(id);series.push({id:Number(id),number,title:title||'פרק '+number,url:'/article/'+id,image});}
   }
@@ -409,8 +409,9 @@ export function parseArticle(html, id) {
     const clean=sanitizeBody(block.html).trim();
     if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
   }
-  if(!bodyParts.length&&typeof meta.articleBody==='string'){
-    const clean=sanitizeBody(meta.articleBody);
+  if(!bodyParts.length){
+    const fallback=typeof meta.articleBody==='string'?meta.articleBody:(typeof meta.description==='string'?meta.description:'');
+    const clean=sanitizeBody(fallback);
     if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
   }
 
