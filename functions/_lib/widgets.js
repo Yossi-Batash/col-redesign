@@ -239,9 +239,9 @@ function candidateBlocks(html, markers) {
 
 export function parseMazlat(html) {
   const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.index-b.index);
-  const imageLinks=[...html.matchAll(/(?:https?:)?\/\/media\.col\.org\.il\/files\/uploads\/[^"'()<>\s]*mazal_[^"'()<>\s]+\.jpe?g(?:\?[^"'()<>\s]*)?/gi)]
+  const imageLinks=[...html.matchAll(/(?:https?:)?\/\/media\.col\.org\.il\/files\/uploads\/[^"'()<>\s]+\.(?:jpe?g|png|webp)(?:\?[^"'()<>\s]*)?/gi)]
     .map(match=>({index:match.index,url:match[0].startsWith('//')?'https:'+match[0]:match[0]}))
-    .filter((item,index,all)=>all.findIndex(other=>other.url===item.url)===index)
+    .filter((item,index,all)=>all.findIndex(other=>imageKey(other.url)===imageKey(item.url))===index)
     .sort((x,y)=>x.index-y.index);
   const items=[],seen=new Set(),usedImages=new Set();
   const imageKey=value=>String(value||'').split(/[?#]/)[0].toLowerCase();
@@ -260,7 +260,9 @@ export function parseMazlat(html) {
     const linkedImage=linked&&Math.abs(linked.index-at)<=14000?linked:null;
     const inline=imageFrom(candidate.block);
     let image=linkedImage?.url|| (type==='shidduch'&&inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
-    if(type==='shidduch'&&image){const key=imageKey(image);if(usedImages.has(key))image=null;else usedImages.add(key);}
+    if(type==='shidduch'&&image&&usedImages.has(imageKey(image)))image=null;
+    if(type==='shidduch'&&!image){const alternate=imageLinks.filter(item=>!usedImages.has(imageKey(item.url))).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0];if(alternate&&Math.abs(alternate.index-at)<=22000)image=alternate.url;}
+    if(type==='shidduch'&&image)usedImages.add(imageKey(image));
     items.push({
       id:idMatch?idMatch[1]:'mazal-'+items.length+'-'+normalized.length,
       text,type,city:cityFromText(text),dateText:dateMatch?dateMatch[0]:'',
