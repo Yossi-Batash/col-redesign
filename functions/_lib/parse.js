@@ -69,7 +69,7 @@ function parseCard(block, id) {
   const titleM = linkM ? [linkM[0], titleAttr ? decodeEntities(titleAttr[1]) : stripTags(linkM[3]), linkM[2]] : null;
   const excerptM = block.match(/<p[^>]*class=["'][^"']*(?:articleText|feedText|excerpt|description)[^"']*["'][^>]*>([\s\S]*?)<\/p>/i) || block.match(/<p class="articleText">([\s\S]*?)<a class="readmore"/);
   const dateM = block.match(/<a class="bottomtip" rel="date" href="\/date\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
-  const timeM = !dateM && block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:time|relative|ago)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
+  const timeM = !dateM && block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:timestamp|relative|ago|published-time)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const cityM = block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:city|location)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const flatLabel = stripTags(block).replace(/\s+/g, ' ');
   const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–|·]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעתיים|שעות|יום|יומיים|ימים|שבוע|שבועיים|שבועות|חודש)|אתמול)/);
@@ -83,7 +83,7 @@ function parseCard(block, id) {
     category: categoryInfo.category,
     categoryId: categoryInfo.categoryId,
     kind: 'news',
-    dateText: dateM ? stripTags(dateM[2]) : timeM ? stripTags(timeM[1]) : (cityTimeM ? cityTimeM[2] : ''),
+    dateText: dateM ? stripTags(dateM[2]) : (timeM && stripTags(timeM[1]).trim() ? stripTags(timeM[1]) : (cityTimeM ? cityTimeM[2] : '')),
     city: cityM ? stripTags(cityM[1]).trim() : (cityTimeM ? cityTimeM[1].trim() : ''),
     datePath: dateM ? dateM[1] : '',
     url: `${ORIGIN}/news/${id || titleM[2]}`,
@@ -162,7 +162,10 @@ export function parseList(html) {
 
 // Extract every item from the actual homepage swiper rail, not only the first visible cards.
 export function parseSwiperFeedSlides(html) {
-  const source=String(html||''),items=[],seen=new Set();
+  const htmlSource=String(html||'');
+  const homeStart=htmlSource.search(/<div\\b[^>]*id=[\"']home_top_photos[\"']/i);
+  const source=homeStart>=0?extractDivInner(htmlSource,homeStart):htmlSource;
+  const items=[],seen=new Set();
   const slideRe=/<div\b[^>]*class=["'][^"']*\bswiper-slide\b[^"']*["'][^>]*>/gi;
   let match;
   while((match=slideRe.exec(source))!==null){
