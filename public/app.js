@@ -108,7 +108,7 @@ function cardHTML(it, i = 0) {
 function feedPageCardHTML(it){
  const img=it.image?'<img src="'+esc(it.image)+'" alt="" loading="lazy">':'';
  const date=it.datePublished?hebrewDate(it.datePublished):(displayHebrewDate(it.dateText)||'');
- return '<article class="news-card reveal"><a class="thumb" href="/article/'+it.id+'">'+img+'</a><div class="body"><small class="feed-category">חדשות »</small><h3><a href="/article/'+it.id+'">'+esc(it.title||'')+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(it.excerpt)+'</p>':'')+'<div class="meta"><span>'+esc(date)+'</span></div><button type="button" class="share-btn card-share" data-share-id="'+it.id+'" data-share-title="'+esc(it.title||'')+'">שיתוף '+IC.link+'</button></div></article>';
+ return '<article class="news-card"><a class="thumb" href="/article/'+it.id+'">'+img+'</a><div class="body"><small class="feed-category">חדשות »</small><h3><a href="/article/'+it.id+'">'+esc(it.title||'')+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(it.excerpt)+'</p>':'')+'<div class="meta"><span>'+esc(date)+'</span></div><button type="button" class="share-btn card-share" data-share-id="'+it.id+'" data-share-title="'+esc(it.title||'')+'">שיתוף '+IC.link+'</button></div></article>';
 }
 function skeletonHTML(n = 8) {
   return `<div class="grid">${Array.from({ length: n }, () => `
@@ -252,11 +252,11 @@ async function renderHome() {
     try{cachedLatest=JSON.parse(localStorage.getItem(cacheKey)||'null');}catch{}
     const latest=await api('/api/latest?page=1&fast=1&fresh='+Date.now());
     try{localStorage.setItem(cacheKey,JSON.stringify(latest));}catch{}
-    const feedPromise = Promise.all([api('/api/feed?page=1'),api('/api/feed?page=2').catch(()=>({items:[]})),api('/api/feed?page=3').catch(()=>({items:[]}))]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,30)})).catch(()=>({items:[]}));
+    const feedPromise = Promise.all([api('/api/feed?page=1&fresh=1'),api('/api/feed?page=2'),api('/api/feed?page=3')]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,45)})).catch(()=>({items:[]}));
     const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
     const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
     const storyPromise = api('/api/shluchim-story').catch(() => ({items:[]}));
-    const feed = {items:[]};
+    const feed = await feedPromise;
     const mazal = {items:[]};
     const events = {weddings:[],sections:[]};
     const storyData = {items:[]};
@@ -282,12 +282,17 @@ async function renderHome() {
     const diarySections = (events.sections || []).slice(0, 3);
     const diaryWidget = '<section class="sidebar-widget"><h3>יומן חב״ד</h3>' +
       (diarySections.length ? diarySections.map((item) => '<article class="sidebar-diary"><strong>' + esc(item.title) + '</strong><p>' + esc(clipText(item.text, 140)) + '</p></article>').join('') : '<p class="source-note">אין כרגע פרטי יומן זמינים במקור.</p>') + '<a href="#/diary">לפתיחת היומן ←</a></section>';
-    const feedIds = new Set((feed.items || []).filter((item) => item && item.id != null).map((item) => String(item.id)));
     const excludedStoryText = /טומסק|קמינסקי|שלוחים\s*סטורי/i;
     const excludedHeroIds = new Set([hero.id, latest.hero && latest.hero.id, feed.hero && feed.hero.id].filter((id) => id != null).map(String));
     const isStoryDuplicate = (item) => story && (String(item.id) === String(story.id) || excludedStoryText.test([item.title,item.excerpt].join(' ')));
-    const heroFeed = ((feed.items || []).length ? feed.items : items).filter((item) => !excludedHeroIds.has(String(item.id)) && !isStoryDuplicate(item));
-    let gridItems = items.filter((item) => !excludedHeroIds.has(String(item.id)) && !feedIds.has(String(item.id)) && !isStoryDuplicate(item));
+    const orderedFeed = (feed.items || []).filter((item) => item && item.id != null && !excludedHeroIds.has(String(item.id)) && !isStoryDuplicate(item));
+    const heroFeed = orderedFeed.slice(0,12);
+    const carouselIds = new Set(heroFeed.map(item=>String(item.id)));
+    let gridItems = orderedFeed.filter(item=>!carouselIds.has(String(item.id))).slice(0,20);
+    if(gridItems.length<20){
+      const gridIds=new Set(gridItems.map(item=>String(item.id)));
+      for(const item of items){if(gridItems.length>=20)break;if(item?.id!=null&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item)&&!carouselIds.has(String(item.id))&&!gridIds.has(String(item.id))){gridItems.push(item);gridIds.add(String(item.id));}}
+    }
     app.innerHTML =
       feedCarouselMarkup(heroFeed) +
       '<section class="home-hero" aria-label="כתבה אחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
@@ -305,18 +310,6 @@ async function renderHome() {
      wireMazalShidduch(mazalItems);
     wireSidebarZmanim();
     // Secondary panels load after the first screen is interactive.
-    feedPromise.then((data) => {
-      const excluded = new Set([hero.id, latest.hero && latest.hero.id, data.hero && data.hero.id].filter((id) => id != null).map(String));
-      const storyPattern = /טומסק|קמינסקי|שלוחים\s*סטורי/i;
-      const slides = (data.items||[]).filter((item)=>item&&item.id!=null&&!excluded.has(String(item.id))&&!(story&& (String(item.id)===String(story.id)||storyPattern.test([item.title,item.excerpt].join(' ')))));
-      const section=$('.home-feed'); if(section)section.outerHTML=feedCarouselMarkup(slides);
-      const feedIds=new Set((data.items||[]).map((item)=>String(item.id)));
-      document.querySelectorAll('#homeGrid .news-card').forEach((card)=>{
-        const link=card.querySelector('a[href^="/article/"]'),match=link&&link.getAttribute('href').match(/\/article\/(\d+)/);
-        if(match&&feedIds.has(match[1]))card.remove();
-      });
-      wireFeedCarousel(slides.slice(0,30));
-    });
     mazalPromise.then((data)=>{
       const section=[...document.querySelectorAll('.home-sidebar .sidebar-widget')].find((node)=>node.querySelector('h3')?.textContent.trim()==='מזל טוב');
       if(!section)return;
@@ -338,15 +331,15 @@ async function renderHome() {
     });
 
     const known = new Set([...items, ...(feed.items || [])].map((item) => String(item.id)));
-    let page = 1;
+    let page = 3;
     $('#loadMore').addEventListener('click', async (event) => {
       const button = event.currentTarget; button.disabled = true; button.textContent = 'טוען…';
       try {
-        const next = await api('/api/latest?page=' + (page + 1) + '&fast=1'); page += 1;
+        const next = await api('/api/feed?page=' + (page + 1)); page += 1;
         const unique = (next.items || []).filter((item) => item && !known.has(String(item.id))).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
         unique.forEach((item) => known.add(String(item.id)));
         if (unique.length) $('#homeGrid').insertAdjacentHTML('beforeend', unique.map(cardHTML).join(''));
-        if (!unique.length || !(next.items || []).length) button.remove();
+        if (!unique.length || !next.hasMore) button.remove();
       } catch (err) { toast(err.message); }
       if (button.isConnected) { button.disabled = false; button.textContent = 'טען עוד'; }
     });
@@ -360,49 +353,33 @@ async function renderFeed(){
  setActiveNav('#/feed');
  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';
  try{
-  let cachedFeed=null,cachedLatest=null;
-  try{cachedFeed=JSON.parse(localStorage.getItem('col-feed-page1-v1')||'null');cachedLatest=JSON.parse(localStorage.getItem('col-home-latest-v1')||'null');}catch{}
-  const firstFeedPromise=api('/api/feed?page=1').then(data=>{try{localStorage.setItem('col-feed-page1-v1',JSON.stringify(data));}catch{}return data;}).catch(()=>({items:[],hasMore:false}));
-  const latestPromise=api('/api/latest?page=1&fast=1').then(data=>{try{localStorage.setItem('col-home-latest-v1',JSON.stringify(data));}catch{}return data;}).catch(()=>null);
-  const latest=cachedLatest||await latestPromise||{items:[]};
-  let items=(cachedFeed?.items?.length?cachedFeed.items:(latest.items||[]).filter(item=>item&&item.id!=null&&String(item.id)!==String(latest.hero?.id??'')).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,15));
-  if(!items.length){const fallback=await firstFeedPromise;items=(fallback.items||[]).filter(item=>item&&item.id!=null);}
+  const first=await api('/api/feed?page=1&fresh=1');
+  const items=(first.items||[]).filter(item=>item&&item.id!=null).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
+  try{localStorage.setItem('col-feed-page1-v1',JSON.stringify(first));}catch{}
   const known=new Set(items.map(item=>String(item.id)));
-  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';
-  if(!items.length){$('#feedNewsGrid')?.insertAdjacentHTML('beforeend','<div class="state">לא נמצאו כתבות כרגע. אפשר לנסות שוב בעוד רגע.</div>');}
-  let page=1,loading=true,done=Boolean(cachedFeed&&!cachedFeed.hasMore),usingFeed=Boolean(cachedFeed?.items?.length);
+  const done=!first.hasMore;
+  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div>'+(done?'':'<div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div>')+'</div>';
+  if(!items.length)$('#feedNewsGrid')?.insertAdjacentHTML('beforeend','<div class="state">לא נמצאו כתבות כרגע. אפשר לנסות שוב בעוד רגע.</div>');
+  let page=1,loading=false,finished=done;
+  const sentinel=$('#feedMoreSentinel');
   const loadMore=async()=>{
-   if(loading||done)return;
-   loading=true;page++;
+   if(loading||finished)return;
+   loading=true;
    try{
-    const next=usingFeed?await api('/api/feed?page='+page):await api('/api/latest?page='+page+'&fast=1');
+    const next=await api('/api/feed?page='+(page+1));
+    page++;
     const unique=(next.items||[]).filter(item=>item&&item.id!=null&&!known.has(String(item.id)));
     unique.forEach(item=>known.add(String(item.id)));
     unique.sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
     if(unique.length)$('#feedNewsGrid')?.insertAdjacentHTML('beforeend',unique.map(feedPageCardHTML).join(''));
-    if(!unique.length||(usingFeed&&!next.hasMore)){done=true;$('#feedMoreSentinel')?.remove();}
-    observeReveals();
+    if(!unique.length||!next.hasMore){finished=true;$('#feedMoreSentinel')?.remove();}
    }catch(err){toast(err.message);}
    finally{loading=false;}
   };
-  const sentinel=$('#feedMoreSentinel');
   if(sentinel&&'IntersectionObserver'in window){
    const io=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))loadMore();},{rootMargin:'700px'});
    io.observe(sentinel);
   }
-  firstFeedPromise.then(first=>{
-   const feedItems=(first.items||[]).filter(item=>item&&item.id!=null).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
-   if(feedItems.length){
-    usingFeed=true;page=1;done=!first.hasMore;
-    feedItems.forEach(item=>known.add(String(item.id)));
-    const grid=$('#feedNewsGrid');if(grid)grid.innerHTML=feedItems.map(feedPageCardHTML).join('');
-    if(done)$('#feedMoreSentinel')?.remove();
-   }
-   loading=false;
-   if(!done&&sentinel?.isConnected&&sentinel.getBoundingClientRect().top<window.innerHeight+700)loadMore();
-   observeReveals();
-  });
-  observeReveals();
  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
 
