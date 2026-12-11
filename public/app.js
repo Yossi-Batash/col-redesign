@@ -175,8 +175,8 @@ function wireFeedCarousel(items){
  window.__colFeedTimers?.forEach(clearInterval);
  const slides=uniqueFeedSlides(items),visible=Math.min(3,slides.length),max=Math.max(0,slides.length-visible);
  if(!slides.length)return;
- let base=0,images=Array(visible).fill(0),timer=null;
- const stop=()=>{if(timer)clearInterval(timer);timer=null;};
+ let base=0,images=Array(visible).fill(0),timer=null,imageTimer=null;
+ const stop=()=>{if(timer)clearInterval(timer);if(imageTimer)clearInterval(imageTimer);timer=null;imageTimer=null;};
  const render=()=>{
    const indices=Array.from({length:visible},(_,i)=>(base+i)%slides.length);
    window.__colFeedActiveSlot=0;
@@ -186,7 +186,7 @@ function wireFeedCarousel(items){
  };
  const setBase=n=>{base=(n+slides.length)%slides.length;images=Array(visible).fill(0);render();start();};
  const advance=()=>{setBase(base+1);};
- const start=()=>{stop();timer=setInterval(advance,4000);window.__colFeedTimers=[timer];};
+ const start=()=>{stop();timer=setInterval(advance,4000);imageTimer=setInterval(()=>{let changed=false;for(let slot=0;slot<visible;slot++){const gallery=feedItemImages(slides[(base+slot)%slides.length]);if(gallery.length>1){images[slot]=(images[slot]+1)%gallery.length;changed=true;}}if(changed)render();},4000);window.__colFeedTimers=[timer,imageTimer];};
  $('[data-feed-prev]')?.addEventListener('click',()=>{setBase(base-1);});
  $('[data-feed-next]')?.addEventListener('click',()=>{setBase(base+1);});
  dots.forEach(dot=>dot.addEventListener('click',()=>{setBase(Number(dot.dataset.feedDot));}));
@@ -348,7 +348,7 @@ async function renderHome() {
 async function renderFeed(){
  setActiveNav('#/feed');
  app.style.minHeight='';
- let cached=null;try{cached=JSON.parse(localStorage.getItem('col-feed-page1-v1')||'null');}catch{}
+ let cached=null;try{cached=JSON.parse(localStorage.getItem('col-feed-page1-v1')||localStorage.getItem('col-home-feed-v1')||'null');}catch{}
  const cachedItems=(cached?.items||[]).filter(item=>item&&item.id!=null);
  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+cachedItems.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">'+(cachedItems.length?'':'')+'</div></div>';
  try{
