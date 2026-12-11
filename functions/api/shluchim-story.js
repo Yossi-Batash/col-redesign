@@ -33,7 +33,7 @@ function extractEpisodeLinks(html) {
     const title=String(match[3]).replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/\s+/g,' ').trim();
     const number=episodeNumber(title);
     if(!number)continue;
-    const before=source.slice(Math.max(0,match.index-1400),match.index);
+    const before=source.slice(0,match.index);
     const headings=[...before.matchAll(/פרקי\s*(טומסק|נובוסיבירסק|אומסק)/gi)];
     if(!headings.length)continue;
     const city=cityForEpisode(number);
