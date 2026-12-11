@@ -8,9 +8,10 @@ export async function onRequestGet(context) {
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
       const { html } = await fetchCol(page>1?'/feed?page='+page:'/');
       const parsed = parseList(html);
+      const railItems = parseFlashList(html);
       const swiperItems = parseSwiperFeedSlides(html);
-      const railItems = swiperItems.length ? swiperItems : parseFlashList(html);
-      let items = [...new Map([...(swiperItems.length ? swiperItems : railItems.length ? railItems : parsed.items||[])]
+      const sourceItems = railItems.length >= 20 ? railItems : (swiperItems.length >= 20 ? swiperItems : (railItems.length >= swiperItems.length ? railItems : swiperItems));
+      let items = [...new Map([...(sourceItems.length ? sourceItems : parsed.items||[])]
         .filter(item=>item&&item.id!=null)
         .map(item=>[String(item.id),item])).values()].slice(0,40);
       const hasMore = items.length===40;
