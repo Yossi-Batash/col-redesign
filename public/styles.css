@@ -1024,3 +1024,27 @@ html,body { max-width:100%; overflow-x:clip; }
 #app:has(.home-loading),#app:has(.feed-loading-placeholder){min-height:0!important}
 .home-loading-compact{min-height:0!important;height:auto!important;margin:0!important;padding:2px 0!important}
 .feed-loading-placeholder{min-height:0!important;padding:12px 0!important}
+
+
+/* PR #13 follow-up: enforce compact episode rail, avoid blank cold-load panels,
+   and keep the mobile navigation mounted above all page content. */
+.article-series,.article-series-carousel,.article-series-rail{min-width:0!important;max-width:100%!important}
+.article-series-carousel{display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important}
+.article-series-rail{flex:1 1 auto!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;overflow-x:auto!important;overflow-y:hidden!important;height:auto!important;max-height:220px!important}
+.article-series-item{display:flex!important;flex:0 0 180px!important;flex-direction:column!important;width:180px!important;min-width:180px!important;max-width:180px!important;height:auto!important;min-height:0!important}
+.article-series-item img{display:block!important;width:180px!important;height:112px!important;max-height:112px!important;object-fit:cover!important}
+.article-series-arrow{flex:0 0 32px!important}
+.home-loading{min-height:0!important;padding:8px 0!important;background:transparent!important}
+#app:has(.home-loading),#app:has(.feed-loading-placeholder){min-height:0!important}
+.feed-loading-placeholder{min-height:0!important;padding:14px!important;background:transparent!important}
+.story-feed-scroll{scroll-snap-type:none!important;overflow-y:auto!important;overscroll-behavior-y:contain}
+.story-feed-item{scroll-snap-align:none!important;scroll-snap-stop:normal!important}
+.mobile-bottom-nav{display:none}
+@media(max-width:700px){
+  body{padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+  nav.mobile-bottom-nav#mobileBottomNav{display:grid!important;position:fixed!important;z-index:99999!important;left:12px!important;right:12px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+}
+.feed-news-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important}
+.feed-news-list .news-card,.feed-news-list .feed-news-card{min-width:0!important;height:auto!important;min-height:0!important}
+.feed-news-list img{width:100%!important;height:auto!important;aspect-ratio:16/9!important;object-fit:cover!important}
+@media(max-width:600px){.feed-news-list{grid-template-columns:1fr!important}}
