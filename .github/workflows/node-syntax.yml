@@ -13,6 +13,7 @@ on:
       - fix/col-round-6-home-article-pwa-stories
       - fix/col-round-7-article-calendar-pwa
       - fix/col-round-8-feed-article-calendar
+      - fix/col-round-9-production-audit
   pull_request:
     branches:
       - main
@@ -250,7 +251,7 @@ jobs:
             await page.mouse.move(1700,40);
             await page.waitForTimeout(500);
             const afterProgress=await page.evaluate(()=>({cards:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.querySelector('a.feed-slide-link')?.getAttribute('href')||''),page:document.querySelector('#feedCarouselPage')?.textContent||''}));
-            if(!/^\\d+ \\/ 28$/.test(afterProgress.page)||Number(afterProgress.page.split(' / ')[0])!==Number(pageBeforeAdvance.split(' / ')[0])+1)throw new Error('feed carousel and counter must advance once at approximately four seconds: '+JSON.stringify({pageBeforeAdvance,afterProgress}));
+            if(afterProgress.page.split(' / ')[1]!=='28'||!Number.isFinite(Number(afterProgress.page.split(' / ')[0]))||Number(afterProgress.page.split(' / ')[0])!==Number(pageBeforeAdvance.split(' / ')[0])+1)throw new Error('feed carousel and counter must advance once at approximately four seconds: '+JSON.stringify({pageBeforeAdvance,afterProgress}));
             if(mobileCarousel.dots>1){
               await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,pointerType:'touch',clientX:310,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'touch',clientX:180,clientY:302}));});
               await page.waitForTimeout(150);
