@@ -1000,3 +1000,5 @@ html,body { max-width:100%; overflow-x:clip; }
  .story-feed-top{padding-inline:12px}
  .story-feed-logo img{max-width:112px}
 }
+
+.feed-slide-progress i.waiting{background:#555b65;transform:none;animation:none}
