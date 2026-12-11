@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList, parseArticle, parseNewsSitemap } from '../_lib/parse.js';
+import { parseList, parseArticle, parseNewsSitemap, cityFromArticleText } from '../_lib/parse.js';
 
 export async function onRequestGet(context) {
   try {
@@ -19,7 +19,7 @@ export async function onRequestGet(context) {
         hasMore = parseNewsSitemap(sitemap.html || '').length > items.length;
       } else {
         const seen = new Set(firstPage.map(item => String(item.id)));
-        const archive = parseNewsSitemap(sitemap.html || []).filter(item => item.id != null && !seen.has(String(item.id)));
+        const archive = sitemapItems.filter(item => item.id != null && !seen.has(String(item.id)) && !excludedHeroIds.has(String(item.id)));
         const offset = (page - 2) * 15;
         items = archive.slice(offset, offset + 15);
         hasMore = archive.length > offset + items.length;
@@ -31,13 +31,13 @@ export async function onRequestGet(context) {
         try {
           const { html: articleHtml } = await fetchCol('/news/' + item.id);
           const article = parseArticle(articleHtml, item.id);
-          return [String(item.id), { image: article.image || null, gallery: article.gallery || [], excerpt: article.excerpt || '', datePublished: article.datePublished || '', city: article.city || '' }];
+          return [String(item.id), { image: article.image || null, gallery: article.gallery || [], excerpt: article.excerpt || '', datePublished: article.datePublished || sitemapDates.get(String(item.id)) || item.dateText || '', city: article.city || cityFromArticleText([item.title,item.excerpt].join(' ')) || '' }];
         } catch { return [String(item.id), {}]; }
       }));
       const enriched = new Map(recovered);
       items = items.map((item) => {
         const article = enriched.get(String(item.id)) || {};
-        return { ...item, image: item.image || article.image || null, gallery: item.gallery?.length ? item.gallery : (article.gallery || []), excerpt: item.excerpt || article.excerpt || '', datePublished: item.datePublished || article.datePublished || item.dateText || '', city: item.city || article.city || '' };
+        return { ...item, image: item.image || article.image || null, gallery: item.gallery?.length ? item.gallery : (article.gallery || []), excerpt: item.excerpt || article.excerpt || '', datePublished: item.datePublished || article.datePublished || sitemapDates.get(String(item.id)) || item.dateText || '', city: item.city || article.city || cityFromArticleText([item.title,item.excerpt].join(' ')) || '' };
       });
       return jsonResponse({ page, hero: null, items, count: items.length, hasMore, cached: false, source: 'https://col.org.il/feed' });
     }, 45);
