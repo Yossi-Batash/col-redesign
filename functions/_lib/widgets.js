@@ -65,8 +65,10 @@ export function parseSidebar(html) {
     for (const item of best) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
-      const context = html.slice(Math.max(0, item.index - 1600), Math.min(html.length, item.index + 2400));
-      out.push({ label: definition.label + ': ' + item.title, url: item.href, image: imageFrom(divBlockAt(html, item.index)) || imageFrom(context), id: Number(item.id) });
+      const anchorEnd=html.indexOf('</a>',item.index);
+      const anchorBlock=anchorEnd>item.index?html.slice(item.index,anchorEnd+4):'';
+      const context = html.slice(Math.max(0, item.index - 500), Math.min(html.length, item.index + 1800));
+      out.push({ label: definition.label + ': ' + item.title, url: item.href, image: imageFrom(anchorBlock) || imageFrom(context), id: Number(item.id) });
       if (seen.size >= 12) break;
     }
   }
