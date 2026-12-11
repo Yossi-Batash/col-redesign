@@ -1358,3 +1358,9 @@ body.home-loading-state #app{min-height:0!important}
 .article-head h1,.story-feed-caption h2,.article-series-item strong,.story-episode-thumb strong,.mazal-card p {
   line-height:1.55;
 }
+
+
+/* COL round 11: keep homepage story thumbnails at the same fixed width as the story rail. */
+#storyWidget .story-episode-rail{align-items:flex-start!important}
+#storyWidget .story-episode-thumb{box-sizing:border-box!important;flex:0 0 180px!important;flex-shrink:0!important;width:180px!important;min-width:180px!important;max-width:180px!important}
+#storyWidget .story-episode-thumb img{box-sizing:border-box!important;display:block!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;height:112px!important;min-height:112px!important;max-height:112px!important;object-fit:cover!important}

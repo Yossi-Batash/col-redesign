@@ -15,6 +15,7 @@ on:
       - fix/col-round-8-feed-article-calendar
       - fix/col-round-9-production-audit
       - fix/col-round-10-production-audit
+      - fix/col-round-11-feed-timer-story-deeplink
   pull_request:
     branches:
       - main
@@ -291,7 +292,7 @@ jobs:
             const storyWidget=page.locator('#storyWidget');
             if(await storyWidget.count()){
               const storyRail=await page.evaluate(()=>{const rail=document.querySelector('#storyWidget .story-episode-rail'),cards=[...(rail?.querySelectorAll('.story-episode-thumb')||[])];return {count:cards.length,width:Math.round(cards[0]?.getBoundingClientRect().width||0),images:cards.every(card=>card.querySelector('img')?.tagName==='IMG'&&card.querySelector('img')?.getAttribute('src')),horizontal:!!rail&&getComputedStyle(rail).flexDirection==='row'&&rail.scrollWidth>rail.clientWidth,counts:document.querySelector('#storyWidget .story-series-counts')?.textContent||''};});
-              if(storyRail.count<11||storyRail.width!==124||!storyRail.images||!storyRail.horizontal||!storyRail.counts.includes('(10)')||!storyRail.counts.includes('(6)'))throw new Error('homepage story rail thumbnails/counts are missing: '+JSON.stringify(storyRail));
+              if(storyRail.count<11||storyRail.width!==180||!storyRail.images||!storyRail.horizontal||!storyRail.counts.includes('(10)')||!storyRail.counts.includes('(6)'))throw new Error('homepage story rail thumbnails/counts are missing: '+JSON.stringify(storyRail));
               const storyControls=await page.evaluate(()=>({counter:document.querySelector('#storyWidget [data-story-counter]')?.textContent,buttons:document.querySelectorAll('#storyWidget [data-story-prev],#storyWidget [data-story-next]').length,seriesRows:getComputedStyle(document.querySelector('#storyWidget .story-series-counts')).flexWrap,secondCard:document.querySelectorAll('#storyWidget .story-episode-thumb')[1]?.getBoundingClientRect().right<=document.querySelector('#storyWidget .story-episode-rail').getBoundingClientRect().right}));
               if(storyControls.counter!=='1 / 27'||storyControls.buttons!==2||storyControls.seriesRows!=='nowrap'||!storyControls.secondCard)throw new Error('homepage story widget controls, counts or complete rail cards are incorrect: '+JSON.stringify(storyControls));
               await page.locator('#storyWidget [data-story-next]').click();
@@ -317,7 +318,7 @@ jobs:
             await page.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#storyWidget .story-all',{timeout:10000});
             const homeEpisodeThumbWidth=await page.locator('#storyWidget .story-episode-thumb img').first().evaluate(image=>Math.round(image.getBoundingClientRect().width));
-            if(homeEpisodeThumbWidth!==124)throw new Error('homepage story episode thumbnail must render at 124px so two complete cards fit in the sidebar: '+homeEpisodeThumbWidth);
+            if(homeEpisodeThumbWidth!==180)throw new Error('homepage story episode thumbnail must match the 180px story rail: '+homeEpisodeThumbWidth);
             await page.locator('#storyWidget .story-all').click();
             await page.waitForTimeout(5000);
             const storyViewLarge=page.locator('.story-feed-view-large');
@@ -336,6 +337,11 @@ jobs:
             await page.waitForFunction(()=>{const scroller=document.querySelector('#storyFeedScroll');return scroller&&scroller.scrollTop>scroller.clientHeight*.8;},null,{timeout:6000});
             const storyAfter=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll');return {scrollTop:scroller?.scrollTop,clientHeight:scroller?.clientHeight,activeIndex:Math.round((scroller?.scrollTop||0)/(scroller?.clientHeight||1))};});
             if(storyAfter.activeIndex!==1)throw new Error('desktop wheel did not advance to the next full-screen episode: '+JSON.stringify(storyAfter));
+            await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story/17',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
+            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+            const numericEpisodeDeepLink=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...(scroller?.querySelectorAll('.story-feed-item')||[])],visibleIndex=Math.round((scroller?.scrollTop||0)/Math.max(1,scroller?.clientHeight||1));return {visibleIndex,counter:document.querySelector('#storyFeedCounter')?.textContent,episode:cards[visibleIndex]?.querySelector('.story-feed-caption>span')?.textContent||''};});
+            if(numericEpisodeDeepLink.visibleIndex!==10||!numericEpisodeDeepLink.episode.includes('פרק 17')||numericEpisodeDeepLink.counter!=='11 / 27')throw new Error('numeric episode deep link /17 must land on episode 17 (11 / 27): '+JSON.stringify(numericEpisodeDeepLink));
             await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story/184789',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
             await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
@@ -387,6 +393,18 @@ jobs:
             const series=await page.evaluate(()=>{const rail=document.querySelector('.article-series-rail'),cards=[...rail.querySelectorAll('a.article-series-item')],prev=document.querySelector('.article-series-previous')?.textContent||'';return {count:cards.length,width:Math.round(cards[0]?.getBoundingClientRect().width||0),flex:getComputedStyle(rail).flexDirection,scrollWidth:rail.scrollWidth,clientWidth:rail.clientWidth,overflow:getComputedStyle(rail).overflowX,allLinks:cards.every(x=>x.tagName==='A'&&x.href.includes('/article/')),allImages:cards.every(x=>x.querySelector('img')?.getAttribute('src')),allImgTags:cards.every(x=>x.querySelector('img')?.tagName==='IMG'),previous:prev};});
             if(series.count!==11||series.width<160||series.width>200||series.flex!=='row'||series.scrollWidth<=series.clientWidth||!series.allLinks||!series.allImages||!series.allImgTags||series.overflow!=='auto'||!series.previous.includes('נובוסיבירסק (10)')||!series.previous.includes('אומסק (6)'))throw new Error('article episode rail/previous series is incorrect: '+JSON.stringify(series));
             if(errors.length)throw new Error('Browser JavaScript errors: '+errors.join(' | '));
+            const productionPage=await context.newPage();
+            await productionPage.setViewportSize({width:1920,height:1080});
+            await productionPage.goto('https://col-new.pages.dev',{waitUntil:'domcontentloaded',timeout:45000});
+            await productionPage.waitForSelector('#feedCarouselTrack',{timeout:20000});
+            const serviceWorkerReady=await productionPage.evaluate(async()=>{if(!('serviceWorker'in navigator))return {supported:false};try{const registration=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});await Promise.race([registration.update(),new Promise(resolve=>setTimeout(resolve,10000))]);const ready=await Promise.race([navigator.serviceWorker.ready,new Promise(resolve=>setTimeout(()=>resolve(null),15000))]);return {supported:true,ready:!!ready,active:registration.active?.scriptURL||'',state:registration.active?.state||'',scope:registration.scope};}catch(error){return {supported:true,error:String(error)};}});
+            if(serviceWorkerReady.ready){await productionPage.reload({waitUntil:'domcontentloaded',timeout:45000});await productionPage.waitForSelector('#feedCarouselTrack',{timeout:20000});}
+            await productionPage.waitForTimeout(1200);
+            const productionStart=await productionPage.evaluate(async()=>{const scripts=[...document.scripts].map(node=>node.src).filter(src=>src.includes('/app.js')),registrations='serviceWorker'in navigator?await navigator.serviceWorker.getRegistrations():[],sw=await fetch('/sw.js',{cache:'no-store'}).then(response=>response.text()).catch(()=>''),track=document.querySelector('#feedCarouselTrack');return {page:document.querySelector('#feedCarouselPage')?.textContent||'',ticks:Number(track?.dataset.carouselTickCount||0),interval:track?.dataset.carouselIntervalMs||'not-exposed',scriptUrls:scripts,controller:navigator.serviceWorker?.controller?.scriptURL||'',registrations:registrations.map(reg=>({scope:reg.scope,active:reg.active?.scriptURL||'',state:reg.active?.state||''})),serviceWorkerCache:sw.match(/const CACHE=['"]([^'"]+)/)?.[1]||'unknown'};});
+            await productionPage.waitForTimeout(8500);
+            const productionEnd=await productionPage.evaluate(()=>({page:document.querySelector('#feedCarouselPage')?.textContent||'',ticks:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselTickCount||0)}));
+            console.log('PRODUCTION_FEED_RUNTIME_DIAGNOSTIC',JSON.stringify({serviceWorkerReady,productionStart,productionEnd,steps:productionEnd.ticks-productionStart.ticks}));
+            await productionPage.close();
             console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,bottomNav,storyBefore,storyAfter,deepStoryFirstPaint,articleVideoSrc,series,pageErrors:errors.length}));
             await browser.close();
           })().catch(error=>{console.error(error);process.exit(1);});
