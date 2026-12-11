@@ -29,6 +29,19 @@ export async function onRequestGet(context) {
           seenParagraphs.add(key);return true;
         }).join('\n\n');
       }
+      const paragraphSeen=new Map();
+      for(const section of parsed.sections){
+        const kept=[];
+        for(const paragraph of String(section.text||'').split(/\\n+/).map(value=>value.trim()).filter(Boolean)){
+          const identity=diaryIdentity(paragraph,section.key);
+          if(!identity)continue;
+          const previous=paragraphSeen.get(section.key+'|'+identity);
+          if(previous)continue;
+          paragraphSeen.set(section.key+'|'+identity,section.title);
+          kept.push(paragraph);
+        }
+        section.text=kept.join('\\n\\n');
+      }
       const sectionSeen=new Set(),bodySeen=new Set();
       parsed.sections=parsed.sections.filter(section=>{
         const title=String(section.title||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
