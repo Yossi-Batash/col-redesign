@@ -128,6 +128,12 @@ function observeReveals() {
   document.querySelectorAll('.reveal:not(.in)').forEach((el) => io.observe(el));
 }
 
+async function shareCurrentArticle(id,title='') {
+ const url=new URL('/article/'+encodeURIComponent(id),location.origin).href;
+ try{if(navigator.share){await navigator.share({title:title||'חדשות חב״ד',text:title||'חדשות חב״ד',url});return;}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);toast('הקישור הועתק',IC.check);return;}}catch(error){if(error?.name==='AbortError')return;}
+ try{const field=document.createElement('textarea');field.value=url;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();document.execCommand('copy');field.remove();toast('הקישור הועתק',IC.check);}catch{toast(url);}
+}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-share-id]');if(button){event.preventDefault();shareCurrentArticle(button.dataset.shareId,button.dataset.shareTitle||'');}});
 function errorHTML(msg) {
   return `<div class="state"><span class="big">${IC.alert}</span>
     <p><strong>לא הצלחנו לטעון את החדשות כרגע</strong></p>
@@ -244,9 +250,8 @@ async function renderHome() {
     const cacheKey='col-home-latest-v1';
     let cachedLatest=null;
     try{cachedLatest=JSON.parse(localStorage.getItem(cacheKey)||'null');}catch{}
-    const latestRequest=api('/api/latest?page=1&fast=1').then(data=>{try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch{}return data;});
-    const latest=cachedLatest||await latestRequest;
-    if(cachedLatest)latestRequest.then(fresh=>{const oldId=String(cachedLatest.items?.[0]?.id||'');const newId=String(fresh.items?.[0]?.id||'');if(newId&&newId!==oldId&&(location.hash===''||location.hash==='#/'))renderHome();}).catch(()=>{});
+    const latest=await api('/api/latest?page=1&fast=1&fresh='+Date.now());
+    try{localStorage.setItem(cacheKey,JSON.stringify(latest));}catch{}
     const feedPromise = Promise.all([api('/api/feed?page=1'),api('/api/feed?page=2').catch(()=>({items:[]})),api('/api/feed?page=3').catch(()=>({items:[]}))]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,30)})).catch(()=>({items:[]}));
     const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
     const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
@@ -260,7 +265,7 @@ async function renderHome() {
     const hero = latest.hero && latest.hero.id != null ? latest.hero : items[0];
     const storyItems = (storyData.items || latest.shluchimStory || []).slice(0, 27).sort((a,b)=>Number(a.number||0)-Number(b.number||0));
     const story = storyItems[0];
-    const mazalItems = (mazal.items || []).filter(item=>item.type==='shidduch'&&item.image).slice(0, 12);
+    const mazalItems = (mazal.items || []).filter(item=>item.type==='shidduch'&&item.image);
     const weddings = (events.weddings || []).slice(0, 6);
     const sidebar = latest.sidebar || [];
     const widgetItems = (prefix) => sidebar.filter((item) => {const label=String(item.label||'');if(prefix==='סרטונים')return /סרטונים|וידאו/.test(label);if(prefix==='הכי נצפים')return /הכי נצפים|הכי נצפות/.test(label);if(prefix==='היום בהיסטוריה')return /היום בהיסטוריה|היום לפני/.test(label);return label.includes(prefix);});
@@ -284,10 +289,11 @@ async function renderHome() {
     const heroFeed = ((feed.items || []).length ? feed.items : items).filter((item) => !excludedHeroIds.has(String(item.id)) && !isStoryDuplicate(item));
     let gridItems = items.filter((item) => !excludedHeroIds.has(String(item.id)) && !feedIds.has(String(item.id)) && !isStoryDuplicate(item));
     app.innerHTML =
-      '<section class="home-hero" aria-label="כתבה ראשית">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
+      feedCarouselMarkup(heroFeed) +
+      '<section class="home-hero" aria-label="כתבה אחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
       '<div class="home-hero-copy"><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
       (hero.excerpt ? '<p>' + esc(clipText(hero.excerpt, 250)) + '</p>' : '') + '<a class="hero-read" href="/article/' + hero.id + '">לכתבה המלאה ←</a></div></section>' +
-      feedCarouselMarkup(heroFeed) + '<div class="home-layout"><main class="home-main"><div class="section-head"><h2>כל החדשות</h2></div><div class="grid" id="homeGrid">' + gridItems.map(cardHTML).join('') + '</div><div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div></main>' +
+      '<div class="home-layout"><main class="home-main"><div class="section-head"><h2>כל החדשות</h2></div><div class="grid" id="homeGrid">' + gridItems.map(cardHTML).join('') + '</div><div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div></main>' +
       '<aside class="home-sidebar" aria-label="תוכן נוסף">' + storyWidget + mazalWidget +
       '<section class="sidebar-widget sidebar-zmanim-widget"><h3>זמני היום</h3><div id="sidebarZmanim">' + sidebarZmanimMarkup() + '</div><a href="#/zmanim">לכל זמני היום ←</a></section>' +
       eventWidget + diaryWidget +
@@ -314,7 +320,7 @@ async function renderHome() {
     mazalPromise.then((data)=>{
       const section=[...document.querySelectorAll('.home-sidebar .sidebar-widget')].find((node)=>node.querySelector('h3')?.textContent.trim()==='מזל טוב');
       if(!section)return;
-      const list=(data.items||[]).filter(item=>item.type==='shidduch'&&item.image).slice(0,12);
+      const list=(data.items||[]).filter(item=>item.type==='shidduch'&&item.image);
       section.outerHTML=mazalShidduchMarkup(list);wireMazalShidduch(list);
     });
     eventsPromise.then((data)=>{
@@ -468,15 +474,7 @@ async function renderArticle(id) {
       ${a.gallery?.length ? '<div class="article-gallery">'+a.gallery.map(src=>'<img src="'+esc(src)+'" alt="" loading="lazy">').join('')+'</div>' : ''}
       ${a.media?.filter(m=>m.type==='pdf').map(m=>'<a class="article-pdf" href="'+esc(m.url)+'" target="_blank" rel="noopener">📄 '+esc(m.title||'פתיחת מסמך PDF')+'</a>').join('') || ''}
       <div class="article-body">${a.bodyHtml || ''}</div>
-      <div class="article-actions">
-        <span class="lbl">שיתוף:</span>
-        <button class="share-btn icon-only" id="copyLink" aria-label="העתקת קישור" title="העתקת קישור">${IC.link}</button>
-        <a class="share-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(a.title + ' — ' + a.url)}" aria-label="שיתוף בוואטסאפ" title="וואטסאפ">${IC.whatsapp}</a>
-        <a class="share-btn" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(a.title)}&url=${encodeURIComponent(a.url)}" aria-label="שיתוף ב־X" title="X">${IC.x}</a>
-        <a class="share-btn" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(a.url)}" aria-label="שיתוף בפייסבוק" title="פייסבוק">${IC.facebook}</a>
-        <a class="share-btn" href="mailto:?subject=${encodeURIComponent(a.title)}&body=${encodeURIComponent(a.url)}" aria-label="שליחה בדוא״ל" title="דוא״ל">${IC.mail}</a>
-        
-      </div>
+      <div class="article-actions"><button class="share-btn native-share" id="shareArticle" type="button" data-share-id="\${a.id}">שיתוף</button></div>
       <p class="article-source-link"><a class="btn ghost orig-link" target="_blank" rel="noopener" href="${esc(a.url)}">לכתבה ב־col.org.il ←</a></p>
       <a class="btn ghost" href="#/">→ חזרה לכל החדשות</a>
     </article>
@@ -484,10 +482,7 @@ async function renderArticle(id) {
       <div class="section-head"><h2>עוד חדשות</h2></div>
       <div class="grid">${related.map(cardHTML).join('')}</div>` : ''}</div>`;
     observeReveals();
-    $('#copyLink').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(a.url); toast('הקישור הועתק', IC.check); }
-      catch { toast(a.url); }
-    });
+    $('#shareArticle')?.addEventListener('click', () => shareCurrentArticle(a.id, a.title));
     // Direct article links have no cached homepage — fetch it for "more news".
     if (!related.length && !latestCache[1]) {
       try {
