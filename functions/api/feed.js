@@ -44,7 +44,8 @@ export async function onRequestGet(context) {
         };
       });
       items = items.filter(item => item.city && /לפני|אתמול/.test(String(item.dateText || '')) && item.image);
-      return jsonResponse({ page, hero: null, items, count: items.length, hasMore: items.length >= 40, cached: false, source: 'https://col.org.il/feed' });
+      const debug=url.searchParams.has('debug')?{htmlLength:html.length,flashCount:railItems.length,swiperCount:swiperItems.length,swiperTags:(html.match(/swiper-slide/gi)||[]).length,newsHrefs:[...html.matchAll(/href=[\"']([^\"']*\/(?:news|article)\/\d+[^\"']*)[\"']/gi)].slice(0,45).map(x=>x[1]),heroAt:html.search(/<div\\b[^>]*class=[\"'][^\"']*\\bitem\\s+wgr/i),storyAt:html.search(/שלוחים\\s*סטורי/i)}:undefined;
+      return jsonResponse({ page, hero: null, items, count: items.length, hasMore: items.length >= 40, cached: false, debug, source: 'https://col.org.il/feed' });
     }, 45);
   } catch (err) {
     console.error('COL /api/feed failed:', err);
