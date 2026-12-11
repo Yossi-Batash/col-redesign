@@ -35,8 +35,9 @@ function extractEpisodeLinks(html) {
     if(!number)continue;
     const before=source.slice(Math.max(0,match.index-1400),match.index);
     const headings=[...before.matchAll(/פרקי\s*(טומסק|נובוסיבירסק|אומסק)/gi)];
-    const city=headings.length?headings[headings.length-1][1]:cityForEpisode(number);
-    if(city!==cityForEpisode(number))continue;
+    if(!headings.length)continue;
+    const city=cityForEpisode(number);
+    if(!city)continue;
     out.push({id:Number(id),number,city,title});
   }
   return out;
