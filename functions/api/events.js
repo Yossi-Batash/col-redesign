@@ -35,9 +35,10 @@ export async function onRequestGet(context) {
         for(const paragraph of String(section.text||'').split(/\n+/).map(value=>value.trim()).filter(Boolean)){
           const identity=diaryIdentity(paragraph,section.key);
           if(!identity)continue;
-          const previous=paragraphSeen.get(section.key+'|'+identity);
+          const globalIdentity=identity.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/[·,;:–—-]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+          const previous=paragraphSeen.get(globalIdentity);
           if(previous)continue;
-          paragraphSeen.set(section.key+'|'+identity,section.title);
+          paragraphSeen.set(globalIdentity,section.title);
           kept.push(paragraph);
         }
         section.text=kept.join('\n\n');
