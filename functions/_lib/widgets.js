@@ -78,17 +78,23 @@ export function parseShluchimStory(html) {
   const end = block.indexOf('ענבי הגפן');
   if (end > 0) block = block.slice(0, end);
   const candidates = [], seen = new Set();
-  const links = /<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi;
+  const links = /<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/(?:news|article)\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi;
   let match;
   while ((match = links.exec(block))) {
     const id = Number(match[2]);
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    const context = block.slice(Math.max(0, match.index - 1800), Math.min(block.length, links.lastIndex + 1800));
-    const episode = context.match(/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*(\d+)/i);
+    const contextStart=Math.max(0,match.index-7000),contextEnd=Math.min(block.length,links.lastIndex+7000);
+    const context=block.slice(contextStart,contextEnd);
+    const contextText=stripTags(context).replace(/\s+/g,' ');
+    const anchorTextOffset=stripTags(block.slice(contextStart,match.index)).replace(/\s+/g,' ').length;
+    const episodeMatches=[...contextText.matchAll(/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]\s*פרק\s*0?(\d{1,2})/gi)];
+    const episode=episodeMatches.sort((a,b)=>Math.abs(a.index-anchorTextOffset)-Math.abs(b.index-anchorTextOffset))[0];
+    const city=episode?episode[1]:'';
+    const number=episode?Number(episode[2]):null;
     const media = context.match(/<(?:video|source|iframe)\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
     const mediaUrl = media ? (media[1].startsWith('//') ? 'https:' + media[1] : media[1].startsWith('/') ? ORIGIN + media[1] : media[1]) : '';
-    candidates.push({ id, city: episode?.[1] || '', number: episode ? Number(episode[2]) : null, title: stripTags(match[3]).replace(/\s+/g, ' ').trim(), image: imageFrom(context), video: mediaUrl, url: ORIGIN + '/news/' + id });
+    candidates.push({ id, city, number, title: stripTags(match[3]).replace(/\s+/g, ' ').trim(), image: imageFrom(localBlock) || imageFrom(context), video: mediaUrl, url: ORIGIN + '/news/' + id });
   }
   if (!candidates.length) {
     const parsed = parseList(html).items || [];
@@ -148,7 +154,7 @@ export function parseHomepageDiary(html) {
     const memorialEnd=html.indexOf('שמחות אנ״ש',memorialAt),memorialBlock=html.slice(memorialAt,memorialEnd>memorialAt?memorialEnd:memorialAt+10000);
     const names=[...memorialBlock.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
     const unique=new Map();
-    for(const name of names){const marker=name.match(/ע[״"']ה/),prefix=(marker?name.slice(0,marker.index):name).replace(/\([^)]*\)/g,' ').replace(/\s*[\/·,-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות)\s*$/,' '),core=(prefix+' ע״ה').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();if(!core)continue;const old=unique.get(core);if(!old||name.length>old.length)unique.set(core,name);}
+    for(const name of names){const marker=name.match(/ע[״\"']ה/),prefix=(marker?name.slice(0,marker.index):name).replace(/\([^)]*\)/g,' ').replace(/\s*[\/·,-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות)\s*$/,' '),date=marker?name.slice(marker.index+marker[0].length).replace(/^\s*[·,–-]?\s*/,'').trim():'',clean=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase(),core=clean(prefix)+'|'+clean(date);if(!core||core==='|')continue;const old=unique.get(core);if(!old||name.length>old.length)unique.set(core,name);}
     if(unique.size)sections.push({key:'memorial',title:'זכרון להולכים',text:[...unique.values()].join('\n\n')});
    }
   return sections;
@@ -194,10 +200,14 @@ export function parseMazlat(html) {
     const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
     const dateMatch = text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
     const idMatch = candidate.block.match(/(?:data-id|id)="(\d+)"/);
+    const candidateAt=html.indexOf(candidate.block);
+    const nearby=candidateAt>=0?html.slice(Math.max(0,candidateAt-1800),Math.min(html.length,candidateAt+Math.max(candidate.block.length,1800))):candidate.block;
+    const linkedImage=nearby.match(/<a\b[^>]*href=["']((?:https?:)?\/\/media\.col\.org\.il[^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?|\/[^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>/i);
+    const image=imageFrom(candidate.block)||imageFrom(nearby)||(linkedImage?(linkedImage[1].startsWith('//')?'https:'+linkedImage[1]:linkedImage[1].startsWith('/')?ORIGIN+linkedImage[1]:linkedImage[1]):null);
     items.push({
       id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
       text, type, city: cityFromText(text), dateText: dateMatch ? dateMatch[0] : '',
-      image: imageFrom(candidate.block), url: linkFrom(candidate.block) || ORIGIN + '/mazlat',
+      image, url: linkFrom(candidate.block) || ORIGIN + '/mazlat',
       emphasis: [...candidate.block.matchAll(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi)].map((match) => stripTags(match[1]).trim()).filter((value) => value.length > 2 && text.includes(value)),
     });
     if (items.length >= 80) break;
@@ -220,8 +230,10 @@ function memorialParagraphs(html) {
   const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
   const byName=new Map();
   for(const name of names){
-    const canonical=name.replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,'').trim();
-    const key=canonical.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ');
+    const canonical=name.replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').replace(/\s+/g,' ').trim();
+    const parts=canonical.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
+    const clean=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+    const key=parts?clean(parts[1])+'|'+clean(parts[2]):clean(canonical);
     const previous=byName.get(key);
     if(!previous||name.length>previous.length)byName.set(key,name);
   }
