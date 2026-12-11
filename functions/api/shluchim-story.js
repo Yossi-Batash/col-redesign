@@ -22,7 +22,8 @@ export async function onRequestGet(context) {
         try {
           const {html} = await fetchCol('/news/'+item.id);
           const article = parseArticle(html,item.id);
-          const rawVideo = article.media?.find(x=>x.type==='video')?.url || article.video || item.video || '';\n          const video = rawVideo.startsWith('//') ? 'https:' + rawVideo : rawVideo.startsWith('/') ? 'https://col.org.il' + rawVideo : rawVideo;
+          const rawVideo = article.media?.find(x=>x.type==='video')?.url || article.video || item.video || '';
+          const video = rawVideo.startsWith('//') ? 'https:' + rawVideo : rawVideo.startsWith('/') ? 'https://col.org.il' + rawVideo : rawVideo;
           const subtitles = article.media?.find(x=>x.type==='subtitle')?.url || '';
           const number=item.number||Number((article.title+' '+article.excerpt+' '+item.title).match(/פרק\s*(\d+)/i)?.[1])||null;
           const city=item.city||(number>=17?'טומסק':number>=15?'נובוסיבירסק':number>=9?'אומסק':number>=1?'נובוסיבירסק':'');
