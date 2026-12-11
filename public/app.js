@@ -110,14 +110,14 @@ function wireMazalShidduch(items){
 }
 function newsTimestamp(item){const published=Date.parse(item.datePublished||'');if(Number.isFinite(published))return published;const label=String(item.dateText||'').trim(),now=Date.now();if(/עכשיו|לפני רגע/.test(label))return now;if(/לפני שעה/.test(label))return now-3600000;const m=label.match(/לפני\s+(\d+)\s+(דקות|שעות|ימים|שבועות)/);if(m){const unit=m[2]==='דקות'?60000:m[2]==='שעות'?3600000:m[2]==='שבועות'?604800000:86400000;return now-Number(m[1])*unit;}if(/אתמול|לפני יום(?!יים)/.test(label))return now-86400000;if(/לפני יומיים/.test(label))return now-2*86400000;const words={'שלושה ימים':3,'שלוש ימים':3,'ארבעה ימים':4,'ארבע ימים':4,'חמישה ימים':5,'חמש ימים':5,'שישה ימים':6,'שש ימים':6,'שבוע':7,'שבועיים':14};for(const [word,days] of Object.entries(words))if(label.includes(word))return now-days*86400000;return Number(item.id||0);}
 function cardHTML(it, i = 0) {
-  const img = it.image ? '<img src="'+esc(it.image)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="shimmer" style="width:100%;height:100%"></div>';
+  const img = it.image ? '<img src="'+esc(it.image)+'" alt="" loading="'+(i<6?'eager':'lazy')+'"'+(i<6?' fetchpriority="high"':'')+' decoding="async" referrerpolicy="no-referrer">' : '<div class="shimmer" style="width:100%;height:100%"></div>';
   const tag = it.tag ? '<span class="tag-chip">'+esc(it.tag)+'</span>' : '';
   const when = it.datePublished ? relTime(it.datePublished) : (/לפני|אתמול|עכשיו/.test(String(it.dateText||'')) ? it.dateText : (displayHebrewDate(it.dateText) || 'זמן הפרסום לא צוין'));
   return '<article class="news-card reveal"><div class="thumb"><a href="/article/'+it.id+'">'+img+'</a>'+tag+'</div><div class="body"><h3><a href="/article/'+it.id+'">'+esc(it.title||'')+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(clipText(it.excerpt,340))+'</p>':'')+'<div class="meta"><span>'+IC.clock+' '+esc(when)+'</span><span class="dot"></span><span>col.org.il</span></div><button type="button" class="share-btn card-share" data-share-id="'+it.id+'" data-share-title="'+esc(it.title||'')+'">שיתוף '+IC.link+'</button></div></article>';
 }
 
-function feedPageCardHTML(it){
- const img=it.image?'<img src="'+esc(it.image)+'" alt="" loading="lazy">':'';
+function feedPageCardHTML(it,i=0){
+ const img=it.image?'<img src="'+esc(it.image)+'" alt="" loading="'+(i<6?'eager':'lazy')+'"'+(i<6?' fetchpriority="high"':'')+' decoding="async">':'';
  const date=it.datePublished?hebrewDate(it.datePublished):(displayHebrewDate(it.dateText)||'');
  return '<article class="news-card"><a class="thumb" href="/article/'+it.id+'">'+img+'</a><div class="body"><small class="feed-category">חדשות »</small><p class="feed-title"><a href="/article/'+it.id+'">'+esc(it.title||'')+'</a></p>'+(it.excerpt?'<p class="excerpt">'+esc(it.excerpt)+'</p>':'')+'<div class="meta"><span>'+esc(date)+'</span></div><button type="button" class="share-btn card-share" data-share-id="'+it.id+'" data-share-title="'+esc(it.title||'')+'">שיתוף '+IC.link+'</button></div></article>';
 }
