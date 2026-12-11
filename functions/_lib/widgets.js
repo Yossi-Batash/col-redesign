@@ -215,30 +215,34 @@ function candidateBlocks(html, markers) {
 }
 
 export function parseMazlat(html) {
-  const candidates = candidateBlocks(html, ['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.block.length-b.block.length);
-  const items = [];
-  const seen = new Set();
-  for (const candidate of candidates) {
-    if (/<(?:style|script|nav|header|footer)\b/i.test(candidate.block) || /@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text)) continue;
-    const text = candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g, ' ').replace(/\s+/g, ' ').trim();
-    if (text.length < 30 || text.length > 700) continue;
-    const normalized = text.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').slice(0,120);
-    if (seen.has(normalized)) continue;
+  const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.block.length-b.block.length);
+  const imageLinks=[...html.matchAll(/<a\b[^>]*href=["']([^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+    .map(match=>({index:match.index,url:match[1].startsWith('//')?'https:'+match[1]:match[1].startsWith('/')?ORIGIN+match[1]:match[1]}))
+    .filter(item=>/^https?:\/\//i.test(item.url)&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(item.url));
+  const items=[],seen=new Set();
+  for(const candidate of candidates){
+    if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
+    const text=candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g,' ').replace(/\s+/g,' ').trim();
+    if(text.length<30||text.length>700)continue;
+    const normalized=text.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').slice(0,120);
+    if(seen.has(normalized))continue;
     seen.add(normalized);
-    const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
-    const dateMatch = text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
-    const idMatch = candidate.block.match(/(?:data-id|id)="(\d+)"/);
-    const candidateAt=html.indexOf(candidate.block);
-    const nearby=candidateAt>=0?html.slice(Math.max(0,candidateAt-1800),Math.min(html.length,candidateAt+Math.max(candidate.block.length,1800))):candidate.block;
-    const linkedImage=nearby.match(/<a\b[^>]*href=["']((?:https?:)?\/\/media\.col\.org\.il[^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?|\/[^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>/i);
-    const linkedUrl=linkedImage?linkedImage[1]:''; const linkedSrc=linkedUrl?(linkedUrl.startsWith('//')?'https:'+linkedUrl:linkedUrl.startsWith('/')?ORIGIN+linkedUrl:linkedUrl):null; const fallbackImage=imageFrom(candidate.block)||imageFrom(nearby); const image=linkedSrc&&!/share_arrow_close|share_arrow|share/i.test(linkedSrc)?linkedSrc:(fallbackImage&&!/share_arrow_close|share_arrow|share/i.test(fallbackImage)?fallbackImage:null);
+    const type=/בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text)?'shidduch':(/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text)?'born':'other');
+    const dateMatch=text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
+    const idMatch=candidate.block.match(/(?:data-id|id)=["'](\d+)["']/);
+    const at=html.indexOf(candidate.block);
+    const inBlock=imageLinks.filter(item=>at>=0&&item.index>=at&&item.index<=at+candidate.block.length);
+    const nearby=imageLinks.filter(item=>at>=0&&item.index>=at&&item.index<=at+candidate.block.length+1800);
+    const linked=(inBlock.length?inBlock:nearby).sort((x,y)=>Math.abs(x.index-(at+candidate.block.length))-Math.abs(y.index-(at+candidate.block.length)))[0];
+    const inline=imageFrom(candidate.block);
+    const image=linked?.url|| (inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
     items.push({
-      id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
-      text, type, city: cityFromText(text), dateText: dateMatch ? dateMatch[0] : '',
-      image, url: linkFrom(candidate.block) || ORIGIN + '/mazlat',
-      emphasis: [...candidate.block.matchAll(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi)].map((match) => stripTags(match[1]).trim()).filter((value) => value.length > 2 && text.includes(value)),
+      id:idMatch?idMatch[1]:'mazal-'+items.length+'-'+normalized.length,
+      text,type,city:cityFromText(text),dateText:dateMatch?dateMatch[0]:'',
+      image,url:linkFrom(candidate.block)||ORIGIN+'/mazlat',
+      emphasis:[...candidate.block.matchAll(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi)].map(match=>stripTags(match[1]).trim()).filter(value=>value.length>2&&text.includes(value)),
     });
-    if (items.length >= 80) break;
+    if(items.length>=80)break;
   }
   return items;
 }
