@@ -300,8 +300,8 @@ async function renderFeed(){
   let cachedFeed=null,cachedLatest=null;
   try{cachedFeed=JSON.parse(localStorage.getItem('col-feed-page1-v1')||'null');cachedLatest=JSON.parse(localStorage.getItem('col-home-latest-v1')||'null');}catch{}
   const firstFeedPromise=api('/api/feed?page=1').then(data=>{try{localStorage.setItem('col-feed-page1-v1',JSON.stringify(data));}catch{}return data;}).catch(()=>({items:[],hasMore:false}));
-  const latestPromise=api('/api/latest?page=1&fast=1').then(data=>{try{localStorage.setItem('col-home-latest-v1',JSON.stringify(data));}catch{}return data;});
-  const latest=cachedLatest||await latestPromise.catch(()=>({items:[]}));
+  const latestPromise=api('/api/latest?page=1&fast=1').then(data=>{try{localStorage.setItem('col-home-latest-v1',JSON.stringify(data));}catch{}return data;}).catch(()=>null);
+  const latest=cachedLatest||await latestPromise||{items:[]};
   let items=(cachedFeed?.items?.length?cachedFeed.items:(latest.items||[]).filter(item=>item&&item.id!=null&&String(item.id)!==String(latest.hero?.id??'')).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,15));
   if(!items.length){const fallback=await firstFeedPromise;items=(fallback.items||[]).filter(item=>item&&item.id!=null);}
   const known=new Set(items.map(item=>String(item.id)));
