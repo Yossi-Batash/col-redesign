@@ -1083,3 +1083,6 @@ html,body { max-width:100%; overflow-x:clip; }
  .article-series .article-series-item{flex-basis:168px!important;width:168px!important;min-width:168px!important;max-width:168px!important}
  .article-series .article-series-item img{height:104px!important;min-height:104px!important;flex-basis:104px!important}
 }
+
+body.home-loading-state .site-footer{display:none!important}
+body.home-loading-state #app{min-height:0!important;background:transparent!important}
