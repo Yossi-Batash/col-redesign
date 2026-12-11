@@ -72,7 +72,7 @@ function parseCard(block, id) {
   const timeM = !dateM && block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:time|relative|ago)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const cityM = block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:city|location)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const flatLabel = stripTags(block).replace(/\s+/g, ' ');
-  const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–|·]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעתיים|שעות|ימים|שבוע|שבועות)|אתמול)/);
+  const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–|·]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעתיים|שעות|יום|יומיים|ימים|שבוע|שבועיים|שבועות|חודש)|אתמול)/);
   if (!titleM) return null;
   return {
     id: Number(id || titleM[2]),
