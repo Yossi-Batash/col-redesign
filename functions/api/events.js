@@ -38,7 +38,7 @@ export async function onRequestGet(context) {
       const upcoming = parseUpcomingWeddings(homePage.html);
       const weddingKey = (w) => {
         const normalize = (value) => String(value || '').normalize('NFKC').replace(/[׳״'’]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-        return normalize(w.couple || w.title).replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״\"]ד)\s*$/,' ').replace(/\s+/g,' ').trim();
+        const name=normalize(w.couple || w.title).replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״\"]ד)\s*$/,' ').replace(/\s+/g,' ').trim(); return name+'|'+normalize(w.date);
       };
       const weddings = new Map();
       for (const wedding of [...upcoming, ...(parsed.weddings || [])]) {
