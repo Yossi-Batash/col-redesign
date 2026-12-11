@@ -13,8 +13,9 @@ export async function onRequestGet(context) {
       for (const item of [...parseShluchimStory(home.html), ...taggedPages.flatMap(page => parseList(page.html || '').items || [])]) {
         if (!item?.id) continue;
         const title = [item.title,item.excerpt,item.tag].filter(Boolean).join(' ');
+        const previous=merged.get(String(item.id))||{};
         const episode=title.match(/(טומסק|נובוסיבירסק|אומסק)\s*[·|•-]?\s*פרק\s*(\d+)/i);
-        const enrichedItem={...item,city:item.city||episode?.[1]||'',number:item.number|| (episode?Number(episode[2]):null)};
+        const enrichedItem={...previous,...item,city:item.city||previous.city||episode?.[1]||'',number:item.number||previous.number||(episode?Number(episode[2]):null)};
         if (/שלוחים\s*סטורי|טומסק|נובוסיבירסק|אומסק/i.test(title) || enrichedItem.number) merged.set(String(item.id), enrichedItem);
       }
       const entries = [...merged.values()].sort((a,b)=>(b.number||0)-(a.number||0) || Number(b.id)-Number(a.id));
