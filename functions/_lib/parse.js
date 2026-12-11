@@ -401,7 +401,7 @@ export function parseArticle(html, id) {
     if (!raw) return null;
     const value = decodeEntities(raw).replace(/&amp;/g, '&');
     const spotify = value.match(/open\.spotify\.com\/(?:embed\/)?(episode|show|track)\/([A-Za-z0-9]+)/i);
-    if (spotify) return 'https://open.spotify.com/embed/' + spotify[1] + '/' + spotify[2];
+    if (spotify) return 'https://open.spotify.com/embed/' + spotify[1] + '/' + spotify[2] + '?utm_source=generator&theme=0';
     const youtube = value.match(/(?:youtube\.com|youtube-nocookie\.com)\/(?:embed\/|watch\?v=)([A-Za-z0-9_-]{6,})/i);
     if (youtube) return 'https://www.youtube.com/embed/' + youtube[1];
     const player=value.match(/\/player\/\d+\?([^#]+)/i);
@@ -474,26 +474,35 @@ export function parseArticle(html, id) {
       if(/נובוסיבירסק|אומסק/.test(title))previousSeries.push({title,count,url:decodeEntities(previousMatch[1])});
     }
   }
+  const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
+  const articleTitleForBody = titleM ? stripTags(titleM[1]) : (meta.headline ? decodeEntities(meta.headline) : '');
+  const normalizeArticleText = value => String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
+  const normalizedArticleTitle = normalizeArticleText(articleTitleForBody);
+  const isDuplicateArticleTitle = value => {
+    const normalized=normalizeArticleText(value);
+    return Boolean(normalizedArticleTitle&&normalized&&(normalized===normalizedArticleTitle||normalized.startsWith(normalizedArticleTitle)||normalizedArticleTitle.startsWith(normalized)));
+  };
   const bodyParts = [];
   for(const block of extractArticleTextBlocks(html)){
     if(/\bshort\b/i.test(block.attrs))continue;
     const clean=sanitizeBody(block.html).trim();
-    if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
+    if(clean&&stripTags(clean).length>35&&!isDuplicateArticleTitle(stripTags(clean)))bodyParts.push(clean);
   }
   if(!bodyParts.length&&excerptM?.[1]){
     const clean=sanitizeBody(excerptM[1]);
-    if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
+    if(clean&&stripTags(clean).length>35&&!isDuplicateArticleTitle(stripTags(clean)))bodyParts.push(clean);
   }
   if(!bodyParts.length){
     const fallback=typeof meta.articleBody==='string'?meta.articleBody:(typeof meta.description==='string'?meta.description:'');
     const clean=sanitizeBody(fallback);
-    if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
+    if(clean&&stripTags(clean).length>35&&!isDuplicateArticleTitle(stripTags(clean)))bodyParts.push(clean);
   }
 
-  const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
   const firstParagraph = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
     .map((match) => stripTags(match[1]))
-    .find((value) => value.length > 55 && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || (titleM ? stripTags(titleM[1]) : '');
+    .find((value) => value.length > 55 && !isDuplicateArticleTitle(value) && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || '';
+  const excerptCandidate=meta.description?decodeEntities(meta.description):(excerptM?stripTags(excerptM[1]):(bodyParts[0]?stripTags(bodyParts[0]):firstParagraph));
+  const articleExcerpt=isDuplicateArticleTitle(excerptCandidate)?'':excerptCandidate;
   const categoryInfo = categoryFromMarkup(meta.articleSection || html.match(/<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category)["'][^>]*content=["']([^"']+)["']/i)?.[1] || '');
   const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   const tagCategory = categoryFromMarkup(tagM ? tagM[1] : '');
@@ -501,7 +510,7 @@ export function parseArticle(html, id) {
   return {
     id: Number(id),
     title: meta.headline ? decodeEntities(meta.headline) : titleM ? stripTags(titleM[1]) : '',
-    excerpt: meta.description ? decodeEntities(meta.description) : excerptM ? stripTags(excerptM[1]) : (bodyParts[0] ? stripTags(bodyParts[0]) : firstParagraph),
+    excerpt: articleExcerpt,
     image: Array.isArray(meta.image) ? meta.image[0] : (typeof meta.image === 'string' ? meta.image : (meta.image && meta.image.url ? meta.image.url : (imgM ? imgM[1] : null))),
     caption: capM ? stripTags(capM[1]) : '',
     tag: tagM ? stripTags(tagM[1]) : (resolvedCategory.category || ''),
