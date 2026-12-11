@@ -126,6 +126,11 @@ jobs:
           if((events.sections||[]).some(item=>item.key==='other'&&/דחנוכה|חנוכה/.test(item.title||'')))fail('Chanukah day appears outside customs section');
           const titles=(events.sections||[]).map(item=>norm(item.title)).filter(Boolean);
           if(new Set(titles).size!==titles.length)fail('duplicate diary section titles remain');
+          const customsDay=(events.sections||[]).filter(item=>norm(item.title).includes('יום ז דחנוכה'));
+          if(customsDay.length!==1)fail('Chanukah day diary entry must appear exactly once; got '+customsDay.length);
+          const memorialText=String((events.sections||[]).find(item=>norm(item.title).includes('זכרון להולכים'))?.text||'');
+          if((memorialText.match(/מרת פייגא פיל/g)||[]).length!==1)fail('מרת פייגא פיל memorial entry must appear exactly once');
+
           const sectionBodies=(events.sections||[]).map(item=>norm(item.title)+'|'+norm(item.text)).filter(Boolean);
           if(new Set(sectionBodies).size!==sectionBodies.length)fail('duplicate diary cards with identical title and body remain');
           if((latest.items||[]).length<3)fail('homepage latest API must expose at least three article cards; got '+(latest.items||[]).length);
