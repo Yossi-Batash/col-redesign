@@ -46,11 +46,11 @@ export function parseSidebar(html) {
       const next = allMarkers.map(marker => html.indexOf(marker, index + definition.markers[0].length)).filter(x => x > index);
       const end = Math.min(html.length, index + 18000, ...(next.length ? next : [html.length]));
       const block = html.slice(index, end);
-      const matches = [...block.matchAll(/<a\\b([^>]*href=["']([^"']+)["'][^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+      const matches = [...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
       const usable = matches.map(match => {
         const href = match[2].startsWith('/') ? ORIGIN + match[2] : match[2];
-        const id = href.match(/\\/(?:news|video|watch)\\/(\\d+)/)?.[1];
-        const title = stripTags(match[3]).replace(/\\s+/g, ' ').trim();
+        const id = href.match(/\/(?:news|video|watch)\/(\d+)/)?.[1];
+        const title = stripTags(match[3]).replace(/\s+/g, ' ').trim();
         return id && title.length >= 6 ? { id, href, title, index: index + match.index } : null;
       }).filter(Boolean);
       if (usable.length > best.length) best = usable;
