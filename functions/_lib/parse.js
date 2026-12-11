@@ -162,12 +162,12 @@ export function parseList(html) {
 // Extract every item from the actual homepage swiper rail, not only the first visible cards.
 export function parseSwiperFeedSlides(html) {
   const source=String(html||''),items=[],seen=new Set();
-  const slideRe=/<div\\b[^>]*class=["'][^"']*\\bswiper-slide\\b[^"']*["'][^>]*>/gi;
+  const slideRe=/<div\b[^>]*class=["'][^"']*\bswiper-slide\b[^"']*["'][^>]*>/gi;
   let match;
   while((match=slideRe.exec(source))!==null){
     const block=extractDivInner(source,match.index);
     if(!block)continue;
-    const links=[...block.matchAll(/<a\\b([^>]*href=["'](?:https?:\\/\\/col\\.org\\.il)?\\/news\\/(\\d+)[^"']*["'][^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+    const links=[...block.matchAll(/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
     const link=links.find(x=>stripTags(x[3]).trim().length>5);
     if(!link)continue;
     const id=Number(link[2]);if(!id||seen.has(id))continue;
