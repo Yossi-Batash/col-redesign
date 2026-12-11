@@ -7,7 +7,7 @@ self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith('/api/'))return;
  if(NETWORK_FIRST.has(url.pathname)){
-  event.respondWith(fetch(new Request(request,{cache:'no-store'})).then(response=>{
+  event.respondWith(fetch(request,{cache:'no-store'}).then(response=>{
    if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy));}
    return response;
   }).catch(()=>caches.match(request).then(cached=>cached||caches.match('/'))));
