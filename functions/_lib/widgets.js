@@ -87,7 +87,8 @@ export function parseSidebar(html) {
           const imageAlt=match[3].match(/<img\b[^>]*alt=["']([^"']+)["']/i)?.[1]||'';
           const localBlock=divBlockAt(region.html,match.index);
           const localHeading=localBlock.match(/<(?:h[1-6]|p|strong|b)\b[^>]*>([\s\S]*?)<\/(?:h[1-6]|p|strong|b)>/i)?.[1]||'';
-          const title=decodeEntities(stripTags(titleNode?titleNode[1]:match[3])||imageAlt||stripTags(localHeading)||stripTags(localBlock)).replace(/^Image:\s*/i,'').replace(/\s+/g,' ').replace(/\s+(?:לפני\s+\d+\s+(?:שעות?|ימים?|דקות?)|אתמול|היום).*$/,'').trim();
+          const afterAnchor=stripTags(region.html.slice(match.index+match[0].length,match.index+match[0].length+900)).replace(/\s+/g,' ').trim();
+          const title=decodeEntities(stripTags(titleNode?titleNode[1]:match[3])||imageAlt||afterAnchor||stripTags(localHeading)||stripTags(localBlock)).replace(/^Image:\s*/i,'').replace(/\s+/g,' ').replace(/\s+(?:לפני\s+\d+\s+(?:שעות?|ימים?|דקות?)|אתמול|היום).*$/,'').trim();
           return id&&title.length>=6?{id,href,title,index:region.start+match.index}:null;
         }).filter(Boolean);
         if(usable.length>best.length){best=usable;bestBlock=region.html;bestStart=region.start;}
