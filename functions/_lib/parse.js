@@ -394,9 +394,14 @@ export function parseArticle(html, id) {
     for(let index=series.length-1;index>=0;index--){
       if(series[index].number<17||series[index].number>27)series.splice(index,1);
     }
-    if(!series.some(item=>item.id===Number(id))){
-      const currentImageRaw=Array.isArray(meta.image)?meta.image[0]:(typeof meta.image==='string'?meta.image:(meta.image?.url||imgM?.[1]||''));
-      const currentImage=currentImageRaw?(currentImageRaw.startsWith('//')?'https:'+currentImageRaw:currentImageRaw.startsWith('/')?ORIGIN+currentImageRaw:decodeEntities(currentImageRaw)):'';
+    const currentImageRaw=Array.isArray(meta.image)?meta.image[0]:(typeof meta.image==='string'?meta.image:(meta.image?.url||imgM?.[1]||''));
+    const currentImage=currentImageRaw?(currentImageRaw.startsWith('//')?'https:'+currentImageRaw:currentImageRaw.startsWith('/')?ORIGIN+currentImageRaw:decodeEntities(currentImageRaw)):'';
+    const currentEpisode=series.find(item=>item.id===Number(id));
+    if(currentEpisode){
+      currentEpisode.number=27;
+      currentEpisode.title=meta.headline?decodeEntities(meta.headline):currentEpisode.title;
+      if(!currentEpisode.image&&!isPromotionalArticleImage(currentImage))currentEpisode.image=currentImage;
+    }else{
       series.push({id:Number(id),number:27,title:meta.headline?decodeEntities(meta.headline):'פרק 27',url:'/article/'+id,image:isPromotionalArticleImage(currentImage)?'':currentImage});
     }
     series.sort((a,b)=>a.number-b.number);
