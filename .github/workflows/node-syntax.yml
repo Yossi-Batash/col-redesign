@@ -334,7 +334,7 @@ jobs:
               originalArticleDiagnostic.status=sourceResponse?.status?.()||0;
             }catch(error){originalArticleDiagnostic.error=String(error.message||error);}
             console.log('ORIGINAL_184847_SOURCE',JSON.stringify(originalArticleDiagnostic));
-            if(originalArticleDiagnostic.accessible&&originalArticleDiagnostic.status===200&&originalArticleDiagnostic.bodyTextLength===0&&originalArticleDiagnostic.paragraphs.length===0&&article184847.bodyLength!==0)throw new Error('gallery-only source 184847 must not receive a fabricated body paragraph: '+JSON.stringify({article184847,originalArticleDiagnostic}));
+            if(originalArticleDiagnostic.accessible&&originalArticleDiagnostic.status===200&&originalArticleDiagnostic.bodyTextLength===0&&originalArticleDiagnostic.paragraphs.length===0&&(article184847.bodyLength!==0||article184847.excerptLength!==0))throw new Error('gallery-only source 184847 must not receive a fabricated body paragraph: '+JSON.stringify({article184847,originalArticleDiagnostic}));
             await originalArticlePage.close();
             await page.goto(process.env.PREVIEW_URL+'/#/podcast',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.podcast-list',{timeout:15000});
