@@ -60,8 +60,9 @@ export function parseSidebar(html) {
   for(const definition of definitions){
     let best=[],bestBlock='',bestStart=0;
     const headingPositions=headings.filter(item=>definition.markers.some(marker=>item.text.includes(marker)));
-    const positions=headingPositions.length?headingPositions.map(item=>({start:item.end,headingIndex:item.index})):
-      definition.markers.flatMap(marker=>[...html.matchAll(new RegExp(marker,'g'))].map(match=>({start:match.index+marker.length,headingIndex:match.index})));
+    const headingStarts=headingPositions.map(item=>({start:item.end,headingIndex:item.index}));
+    const markerStarts=definition.markers.flatMap(marker=>[...html.matchAll(new RegExp(marker,'g'))].map(match=>({start:match.index+marker.length,headingIndex:match.index})));
+    const positions=[...new Map([...headingStarts,...markerStarts].map(item=>[item.headingIndex,item])).values()];
     for(const position of positions){
       const nextMarkerPositions=boundaryMarkers.map(marker=>html.indexOf(marker,position.start)).filter(index=>{
         if(index<=position.start)return false;
@@ -71,14 +72,20 @@ export function parseSidebar(html) {
       const nextBoundary=nextMarkerPositions.length?Math.min(...nextMarkerPositions):html.length;
       const end=Math.min(html.length,position.start+18000,nextBoundary);
       const block=html.slice(position.start,end);
-      const matches=[...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
-      const usable=matches.map(match=>{
-        const href=match[2].startsWith('/')?ORIGIN+match[2]:match[2];
-        const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1];
-        const title=stripTags(match[3]).replace(/\s+/g,' ').trim();
-        return id&&title.length>=6?{id,href,title,index:position.start+match.index}:null;
-      }).filter(Boolean);
-      if(usable.length>best.length){best=usable;bestBlock=block;bestStart=position.start;}
+      const container=divBlockAt(html,position.headingIndex);
+      const containerStart=container?html.indexOf(container):position.start;
+      const regions=[{html:block,start:position.start}];
+      if(container&&container.length>block.length&&container.length<26000)regions.push({html:container,start:containerStart});
+      for(const region of regions){
+        const matches=[...region.html.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+        const usable=matches.map(match=>{
+          const href=match[2].startsWith('/')?ORIGIN+match[2]:match[2];
+          const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1]||href.match(/[?&]id=(\d+)/)?.[1];
+          const title=stripTags(match[3]).replace(/\s+/g,' ').trim();
+          return id&&title.length>=6?{id,href,title,index:region.start+match.index}:null;
+        }).filter(Boolean);
+        if(usable.length>best.length){best=usable;bestBlock=region.html;bestStart=region.start;}
+      }
     }
     const seen=new Set();
     for(const item of best){
@@ -207,7 +214,7 @@ export function parseHomepageDiary(html) {
     }
     if(unique.size)sections.push({key:'memorial',title:'זכרון להולכים',text:[...unique.values()].join('\n\n')});
    }
-  return sections;
+  return sections.map(section=>({...section,text:dedupeDiaryText(section.title,section.text,section.key)}));
 }
 
 function cityFromText(text) {
@@ -238,9 +245,10 @@ function candidateBlocks(html, markers) {
 
 export function parseMazlat(html) {
   const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.index-b.index);
-  const imageLinks=[...html.matchAll(/(?:https?:)?\/\/media\.col\.org\.il\/files\/uploads\/[^"'()<>\s]*mazal_[^"'()<>\s]+\.jpe?g(?:\?[^"'()<>\s]*)?/gi)]
+  const imageKey=value=>String(value||'').split(/[?#]/)[0].toLowerCase();
+  const imageLinks=[...html.matchAll(/(?:https?:)?\/\/media\.col\.org\.il\/files\/uploads\/[^"'()<>\s]+\.(?:jpe?g|png|webp)(?:\?[^"'()<>\s]*)?/gi)]
     .map(match=>({index:match.index,url:match[0].startsWith('//')?'https:'+match[0]:match[0]}))
-    .filter((item,index,all)=>all.findIndex(other=>other.url===item.url)===index)
+    .filter((item,index,all)=>all.findIndex(other=>imageKey(other.url)===imageKey(item.url))===index)
     .sort((x,y)=>x.index-y.index);
   const items=[],seen=new Set(),usedImages=new Set();
   for(const candidate of candidates){
@@ -254,11 +262,13 @@ export function parseMazlat(html) {
     const dateMatch=text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
     const idMatch=candidate.block.match(/(?:data-id|id)=["'](\d+)["']/);
     const at=Number.isFinite(candidate.index)?candidate.index:html.indexOf(candidate.block);
-    const linked=type==='shidduch'?imageLinks.filter(item=>!usedImages.has(item.url)).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0]:null;
+    const linked=type==='shidduch'?imageLinks.filter(item=>!usedImages.has(imageKey(item.url))).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0]:null;
     const linkedImage=linked&&Math.abs(linked.index-at)<=14000?linked:null;
-    if(linkedImage)usedImages.add(linkedImage.url);
     const inline=imageFrom(candidate.block);
-    const image=linkedImage?.url|| (type==='shidduch'&&inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
+    let image=linkedImage?.url|| (type==='shidduch'&&inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
+    if(type==='shidduch'&&image&&usedImages.has(imageKey(image)))image=null;
+    if(type==='shidduch'&&!image){const alternate=imageLinks.filter(item=>!usedImages.has(imageKey(item.url))).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0];if(alternate&&Math.abs(alternate.index-at)<=22000)image=alternate.url;}
+    if(type==='shidduch'&&image)usedImages.add(imageKey(image));
     items.push({
       id:idMatch?idMatch[1]:'mazal-'+items.length+'-'+normalized.length,
       text,type,city:cityFromText(text),dateText:dateMatch?dateMatch[0]:'',
@@ -294,6 +304,26 @@ function memorialParagraphs(html) {
   return [...byName.values()].join('\n\n') || plainSection(clean);
 }
 
+export function dedupeDiaryText(title,text,key='other') {
+  const normalize=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+  const titleKey=normalize(title),seen=new Set(),lines=[];
+  for(const raw of String(text||'').split(/\n+/)){
+    let line=raw.trim();
+    if(!line)continue;
+    const lineKey=normalize(line);
+    if(!lineKey||lineKey===titleKey)continue;
+    if(titleKey&&lineKey.startsWith(titleKey+' ')){
+      line=line.slice(String(line).search(/\S/)+String(title).length).replace(/^\s*[·,:–—-]?\s*/,'').trim();
+      if(!line)continue;
+    }
+    const memorial=line.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
+    const identity=key==='memorial'&&memorial?normalize(memorial[1]):normalize(line);
+    if(!identity||seen.has(identity))continue;
+    seen.add(identity);lines.push(line);
+  }
+  return lines.join('\n\n');
+}
+
 export function parseEvents(html) {
   const headingRe = /<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
   const headings = [];
@@ -309,7 +339,7 @@ export function parseEvents(html) {
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
     const titleKey=title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
     if (sections.some((x)=>x.title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()===titleKey || (/יום שישי/.test(x.title) && /יום שישי/.test(title)))) continue;
-    sections.push({ key,title,text:key==='memorial'?memorialParagraphs(body):plainSection(body) });
+    sections.push({ key,title,text:dedupeDiaryText(title,key==='memorial'?memorialParagraphs(body):plainSection(body),key) });
   }
   const sectionKeys=new Set();
   for(let i=sections.length-1;i>=0;i-=1){
