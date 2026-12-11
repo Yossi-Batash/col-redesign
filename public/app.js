@@ -213,10 +213,9 @@ async function renderHome() {
       eventWidget + diaryWidget +
       mediaWidget('הכי נצפים', widgetItems('הכי נצפים')) +
       mediaWidget('סרטונים אחרונים', widgetItems('סרטונים')) +
-      mediaWidget('היום בהיסטוריה', widgetItems('היום לפני')) + '</aside></div>';
+      mediaWidget('היום בהיסטוריה', widgetItems('היום בהיסטוריה')) + '</aside></div>';
     wireFeedCarousel(heroFeed);
     wireStoryWidget(storyItems);
-     wireMazalShidduch(mazalItems);
      wireMazalShidduch(mazalItems);
     wireSidebarZmanim();
     // Secondary panels load after the first screen is interactive.
