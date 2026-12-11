@@ -43,29 +43,21 @@ export async function onRequestGet(context) {
         }
         section.text=kept.join('\n\n');
       }
-      const sectionSeen=new Set(),bodySeen=new Map();
-      parsed.sections=parsed.sections.filter(section=>{
+      const sectionSeen=new Set(),bodySeen=new Set(),keptSections=[];
+      const canonicalBody=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()
+        .replace(/^מנהגי היום\s*/,'').replace(/^יום ז דחנוכה\s*/,'');
+      // Walk backwards so a specific day heading wins over its duplicate
+      // generic "לוח מנהגים" wrapper, while preserving the original order.
+      for(const section of [...parsed.sections].reverse()){
         const title=String(section.title||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-        let body=String(section.text||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-        // COL repeats the same customs content once under "לוח מנהגים"
-        // and again under its actual day heading. Compare the body after removing
-        // the source's wrapper labels, and keep the more specific day card.
-        body=body.replace(/^מנהגי היום\s*/,'').replace(/^יום ז דחנוכה\s*/,'').trim();
+        const body=canonicalBody(section.text);
         const identity=title+'|'+body;
-        if(!title||!body||sectionSeen.has(identity))return false;
-        const previous=bodySeen.get(body);
-        if(body.length>30&&previous){
-          if(/יום\s+ז\s+דחנוכה/.test(title)&&/לוח מנהגים/.test(previous.title)){
-            parsed.sections[previous.index]=section;
-            sectionSeen.add(identity);
-            return false;
-          }
-          return false;
-        }
+        if(!title||!body||sectionSeen.has(identity)||(body.length>30&&bodySeen.has(body)))continue;
         sectionSeen.add(identity);
-        if(body.length>30)bodySeen.set(body,{title,index:parsed.sections.indexOf(section)});
-        return true;
-      });
+        if(body.length>30)bodySeen.add(body);
+        keptSections.push(section);
+      }
+      parsed.sections=keptSections.reverse();
       const upcoming = parseUpcomingWeddings(homePage.html);
       const weddingKey = (w) => {
         const normalize = (value) => String(value || '').normalize('NFKC').replace(/[׳״'’]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
