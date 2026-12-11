@@ -179,13 +179,14 @@ export function parseSwiperFeedSlides(html) {
 
 // Parse only the short breaking-news strip that precedes the homepage hero.
 export function parseFlashList(html) {
-  const heroAt = html.search(/<div\b[^>]*class=["'][^"']*\bitem\s+wgr/i);
-  const storyAt = html.search(/שלוחים\s*סטורי/i);
-  const boundary = storyAt > 0 ? storyAt : heroAt;
-  if (boundary <= 0) return [];
-  const top = String(html || '');
+  const source=String(html||'');
+  const heroAt = source.search(/<div\b[^>]*class=["'][^"']*\bitem\s+wgr/i);
+  if (heroAt <= 0) return [];
+  // The 28-card location/time rail is the homepage block immediately before the hero.
+  // Stop here so "most viewed", story episodes and article-body links can never enter.
+  const top = source.slice(0,heroAt);
   const items = [], seen = new Set();
-  const re = /<a\b[^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  const re = /<a\b[^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi;
   let m;
   while ((m = re.exec(top))) {
     const id = Number(m[1]), title = stripTags(m[2]).replace(/\s+/g,' ').trim();
