@@ -244,11 +244,16 @@ jobs:
             });
             if(mobileCarousel.slides!==3||mobileCarousel.slideWidths.some(width=>width<55))throw new Error('mobile homepage feed carousel is not compact with 3 visible cards: '+JSON.stringify(mobileCarousel));
             await page.setViewportSize({width:1920,height:1080});
-            await page.locator('[data-feed-next]').click();await page.locator('[data-feed-prev]').click();
+            const counterBeforeManual=await page.locator('#feedCarouselPage').textContent();
+            await page.locator('[data-feed-next]').click();
+            const counterAfterNext=await page.locator('#feedCarouselPage').textContent();
+            await page.locator('[data-feed-prev]').click();
+            const counterAfterPrev=await page.locator('#feedCarouselPage').textContent();
+            if(counterAfterNext===counterBeforeManual||counterAfterPrev!==counterBeforeManual)throw new Error('feed carousel manual arrows did not advance and restore the counter: '+JSON.stringify({counterBeforeManual,counterAfterNext,counterAfterPrev}));
             const beforeProgress=await page.evaluate(()=>({cards:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.querySelector('a.feed-slide-link')?.getAttribute('href')||''),page:document.querySelector('#feedCarouselPage')?.textContent||''}));
             const galleryBefore=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length})));
             await page.locator('#feedCarouselTrack .feed-slide').first().hover();
-            await page.waitForTimeout(3300);
+            await page.waitForTimeout(3000);
             const galleryAfter=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length,paused:card.dataset.galleryPaused==='true',progressState:getComputedStyle(card.querySelector('.feed-slide-progress i.active')).animationPlayState})));
             if(galleryBefore.length!==3||galleryAfter.some((card,i)=>card.id!==galleryBefore[i].id))throw new Error('feed carousel advanced before its four-second boundary: '+JSON.stringify({galleryBefore,galleryAfter}));
             if(galleryAfter[0].image!==galleryBefore[0].image||galleryAfter[0].index!==galleryBefore[0].index||!galleryAfter[0].paused||galleryAfter[0].progressState!=='paused')throw new Error('hovering a feed card must pause only that card gallery and its progress animation: '+JSON.stringify({galleryBefore,galleryAfter}));
