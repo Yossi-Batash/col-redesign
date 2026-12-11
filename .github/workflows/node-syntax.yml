@@ -67,11 +67,11 @@ jobs:
           if [ -z "$preview" ]; then echo "No successful Cloudflare Preview URL found for $GITHUB_SHA"; exit 1; fi
           echo "url=$preview" >> "$GITHUB_OUTPUT"
           echo "Smoke testing $preview"
-          echo "GET /api/latest?page=1&fast=1"; curl -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
-          echo "GET /api/shluchim-story"; curl -fsSL "$preview/api/shluchim-story" -o /tmp/story.json
-          echo "GET /api/mazlat"; curl -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
-          echo "GET /api/feed?page=1"; curl -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
-          echo "GET /api/events"; curl -fsSL "$preview/api/events" -o /tmp/events.json
+          echo "GET /api/latest?page=1&fast=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
+          echo "GET /api/shluchim-story"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/shluchim-story" -o /tmp/story.json
+          echo "GET /api/mazlat"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
+          echo "GET /api/feed?page=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
+          echo "GET /api/events"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/events" -o /tmp/events.json
           node <<'NODE'
           const fs=require('node:fs');
           const read=name=>JSON.parse(fs.readFileSync('/tmp/'+name+'.json','utf8'));
@@ -130,6 +130,7 @@ jobs:
             await page.waitForFunction(()=>document.querySelectorAll('#homeGrid .news-card').length>0,{timeout:12000});
             await page.waitForFunction(()=>document.querySelectorAll('#feedCarouselTrack .feed-slide').length>0,{timeout:10000});
             const firstLoadMs=Date.now()-started;
+            if(firstLoadMs>2000)throw new Error('homepage content did not appear within 2 seconds: '+firstLoadMs+'ms');
             const desktop=await page.evaluate(()=>{
               const layout=document.querySelector('.home-layout'),main=document.querySelector('.home-main'),grid=document.querySelector('#homeGrid'),track=document.querySelector('#feedCarouselTrack');
               const cards=[...(grid?.querySelectorAll('.news-card')||[])];
