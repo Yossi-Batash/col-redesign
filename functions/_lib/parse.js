@@ -357,7 +357,7 @@ export function parseArticle(html, id) {
     author: meta.author && meta.author.name ? meta.author.name : '',
     datePublished: meta.datePublished || '',
     dateModified: meta.dateModified || '',
-    city: cityFromArticleText([meta.contentLocation, meta.address && meta.address.addressLocality, html.match(/(?:addressLocality|og:locality|place:location:locality)["']?\s*[:=]\s*["']([^"']+)/i)?.[1], meta.headline, meta.description, bodyParts.join(' ')].filter(Boolean).join(' ')),
+    city: cityFromArticleText([meta.contentLocation, meta.address && meta.address.addressLocality, html.match(/(?:addressLocality|og:locality|place:location:locality)["']?\s*[:=]\s*["']([^"']+)/i)?.[1], meta.articleSection, tagM ? stripTags(tagM[1]) : '', meta.headline, meta.description, bodyParts.join(' ')].filter(Boolean).join(' ')),
     bodyHtml: bodyParts.join('\n'),
     video: resolvedVideo,
     audio: audioM ? audioM[1] : null,
