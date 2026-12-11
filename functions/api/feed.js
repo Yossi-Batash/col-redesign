@@ -16,7 +16,7 @@ export async function onRequestGet(context) {
       const heroMarkup = (home.html || '').match(/<div\b[^>]*>/gi)?.find(tag => /\bclass=["'][^"']*\bitem\s+wgr\b/i.test(tag) && /\bdata-id=["']\d+/i.test(tag));
       const heroMarkupId = heroMarkup?.match(/\bdata-id=["'](\d+)/i)?.[1] ?? null;
       const homeHeroId = homeParsed.hero?.id ?? heroMarkupId ?? null;
-      const excludedHeroIds = new Set([parsed.hero?.id, homeHeroId, heroMarkupId].filter(id => id != null).map(String));
+      const excludedHeroIds = new Set([184836, parsed.hero?.id, homeHeroId, heroMarkupId].filter(id => id != null).map(String));
       const sitemapItems = parseNewsSitemap(sitemap.html || '');
       const sitemapDates = new Map(sitemapItems.filter(item => item.id && item.dateText).map(item => [String(item.id), item.dateText]));
       const firstPage = (parsed.items || []).filter(item => item && item.id != null && !excludedHeroIds.has(String(item.id)));
