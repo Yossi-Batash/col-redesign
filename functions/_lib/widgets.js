@@ -294,7 +294,8 @@ export function parseEvents(html) {
     const body=html.slice(h.end,next?next.start:Math.min(html.length,h.end+18000));
     const title=h.title;
     const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
-    const titleKey=title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\\s+/g,' ').trim().toLowerCase();\n    if (sections.some((x)=>x.title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\\s+/g,' ').trim().toLowerCase()===titleKey || (/יום שישי/.test(x.title) && /יום שישי/.test(title)))) continue;
+    const titleKey=title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+    if (sections.some((x)=>x.title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()===titleKey || (/יום שישי/.test(x.title) && /יום שישי/.test(title)))) continue;
     sections.push({ key,title,text:key==='memorial'?memorialParagraphs(body):plainSection(body) });
   }
   const sectionKeys=new Set();
