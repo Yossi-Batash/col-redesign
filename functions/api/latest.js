@@ -13,7 +13,9 @@ export async function onRequestGet(context) {
       const homeHtml=homeFallback?.html||html;
       const parsed=parseList(html),sitemapItems=parseNewsSitemap(sitemap.html||''),dates=new Map(sitemapItems.filter(x=>x.id&&x.dateText).map(x=>[String(x.id),x.dateText])),sitemapTitles=new Map(sitemapItems.filter(x=>x.id&&x.title).map(x=>[String(x.id),x.title]));
       const items=parsed.items.map(item=>({...item,datePublished:item.datePublished||dates.get(String(item.id))||''})).sort((a,b)=>{const da=Date.parse(a.datePublished||'')||0,db=Date.parse(b.datePublished||'')||0;return db-da;});
-      const homeSidebar=parseSidebar(homeHtml);\n      const videoSidebar=parseSidebar(videoPage.html||'').filter(item=>/^סרטונים אחרונים:/.test(String(item.label||'')));\n      const sidebar=[...homeSidebar.filter(item=>!/^סרטונים אחרונים:/.test(String(item.label||''))),...(videoSidebar.length?videoSidebar:homeSidebar.filter(item=>/^סרטונים אחרונים:/.test(String(item.label||''))))];
+      const homeSidebar=parseSidebar(homeHtml);
+      const videoSidebar=parseSidebar(videoPage.html||'').filter(item=>/^סרטונים אחרונים:/.test(String(item.label||'')));
+      const sidebar=[...homeSidebar.filter(item=>!/^סרטונים אחרונים:/.test(String(item.label||''))),...(videoSidebar.length?videoSidebar:homeSidebar.filter(item=>/^סרטונים אחרונים:/.test(String(item.label||''))))];
       const sidebarArticleIds=[...new Set(sidebar.map(item=>item.id).filter(Boolean).map(String))];
       const sidebarArticles=new Map(await Promise.all(sidebarArticleIds.map(async id=>{try{const {html:articleHtml}=await fetchCol('/news/'+id);return [id,parseArticle(articleHtml,id)];}catch{return [id,null];}})));
       for(const item of sidebar){
