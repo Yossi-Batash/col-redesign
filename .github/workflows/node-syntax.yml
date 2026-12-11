@@ -75,7 +75,7 @@ jobs:
           if [ -z "$preview" ]; then echo "No successful Cloudflare Preview URL found for $GITHUB_SHA"; exit 1; fi
           echo "url=$preview" >> "$GITHUB_OUTPUT"
           echo "Smoke testing $preview"
-          echo "GET /api/latest?page=1&fast=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/latest?page=1&fast=1&debug=1" -o /tmp/latest.json
+          echo "GET /api/latest?page=1&fast=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
           echo "GET /api/shluchim-story"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/shluchim-story" -o /tmp/story.json
           echo "GET /api/mazlat"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
           echo "GET /api/feed?page=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
@@ -150,7 +150,6 @@ jobs:
           console.log('STORY_FAILURES',JSON.stringify((story.items||[]).filter(item=>!item.videoVerified).slice(0,12).map(({number,id,video,videoCandidate,videoStatus,videoContentType,videoError,videoFinalUrl})=>({number,id,video,videoCandidate,videoStatus,videoContentType,videoError,videoFinalUrl}))));
           console.log('MAZAL_DIAGNOSTICS',JSON.stringify({total:maz.items?.length,types:(maz.items||[]).reduce((a,x)=>(a[x.type]=(a[x.type]||0)+1,a),{}),missing:(maz.items||[]).filter(x=>!x.image).map(x=>({id:x.id,type:x.type,text:x.text})),badImages:(maz.items||[]).filter(x=>x.image&&!String(x.image).includes('mazal_')).map(x=>({id:x.id,image:x.image}))}));
           console.log('SIDEBAR_DIAGNOSTICS',JSON.stringify(sidebar.map(({label,url,image})=>({label,url,image}))));
-          console.log('VIDEO_PAGE_DEBUG',JSON.stringify(latest.debug||{}));
           console.log(JSON.stringify({story:story.items.length,verifiedVideos:story.videoVerifiedCount,mazalItems:maz.items?.length,mazalImages:(maz.items||[]).filter(x=>x.image).length,shidduch:shidduch.length,feedItems:feed.items?.length,feedCities:feed.items?.filter(x=>x.city).length,sidebar:sidebar.length,eventsSections:events.sections?.length}));
           NODE
 
