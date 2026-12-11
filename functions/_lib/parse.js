@@ -390,6 +390,10 @@ export function parseArticle(html, id) {
     series.push({id:Number(id),number:currentNumber,title:currentTitle||'פרק '+currentNumber,url:'/article/'+id,image:imgM?.[1]?(imgM[1].startsWith('/')?ORIGIN+imgM[1]:imgM[1]):''});
     series.sort((x,y)=>x.number-y.number);
   }
+  if(/טומסק/.test(seriesCity)&&series.length===11){
+    series.sort((a,b)=>a.number-b.number);
+    series.forEach((item,index)=>{item.number=17+index;});
+  }
   const previousStart=html.indexOf('סדרות קודמות');
   const previousSeries=[];
   if(previousStart>=0){
