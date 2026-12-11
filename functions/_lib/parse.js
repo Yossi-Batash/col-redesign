@@ -251,6 +251,23 @@ export function parseNewsSitemap(xml) {
 
 const ALLOWED_TAGS = new Set(['p', 'strong', 'b', 'em', 'i', 'u', 'a', 'br', 'ul', 'ol', 'li', 'blockquote', 'h2', 'h3', 'img']);
 
+function isPromotionalArticleImage(value) {
+  const path=String(value||'').toLowerCase().split('?')[0];
+  return /(?:banners?_payed|banner|whatsapp|wa_logo|whats-app|advert|advertis|sponsor|promo|logo[_-]?whatsapp)/i.test(path);
+}
+function extractDivInner(html, openIndex) {
+  const openEnd=html.indexOf('>',openIndex);
+  if(openEnd<0)return '';
+  let depth=1, cursor=openEnd+1;
+  const token=/<\/?div\b[^>]*>/gi;token.lastIndex=cursor;
+  let match;
+  while((match=token.exec(html))){
+    if(/^<\s*\/div/i.test(match[0]))depth--;
+    else if(!/\/\s*>$/.test(match[0]))depth++;
+    if(depth===0)return html.slice(openEnd+1,match.index);
+  }
+  return '';
+}
 function sanitizeBody(html) {
   let out = html
     .replace(/<script[\s\S]*?<\/script>/gi, '')
@@ -269,7 +286,7 @@ function sanitizeBody(html) {
       const src = attrs.match(/(?:data-src|data-lazy-src|src)="(https?:\/\/media\.col\.org\.il[^"]+|\/[^"]+)"/i);
       const alt = attrs.match(/alt="([^"]*)"/);
       const imageUrl = src ? (src[1].startsWith('/') ? ORIGIN + src[1] : src[1]) : '';
-      return imageUrl ? `<img src="${imageUrl}" alt="${decodeEntities(alt ? alt[1] : '')}" loading="lazy">` : '';
+      return imageUrl && !isPromotionalArticleImage(imageUrl) ? `<img src="${imageUrl}" alt="${decodeEntities(alt ? alt[1] : '')}" loading="lazy">` : '';
     }
     if (t === 'br') return '<br>';
     return `<${t}>`;
@@ -358,11 +375,21 @@ export function parseArticle(html, id) {
     }
   }
   const bodyParts = [];
-  const bodyRe = /<div class="articleText">([\s\S]*?)<\/div>/g;
+  const bodyOpenRe = /<div\b([^>]*class=["'][^"']*\barticleText\b[^"']*["'][^>]*)>/gi;
   let m;
-  while ((m = bodyRe.exec(html)) !== null) {
-    const clean = sanitizeBody(m[1]).trim();
-    if (clean) bodyParts.push(clean);
+  while ((m = bodyOpenRe.exec(html)) !== null) {
+    const inner=extractDivInner(html,m.index);
+    if(!inner)continue;
+    const clean=sanitizeBody(inner).trim();
+    if(clean&&!bodyParts.includes(clean))bodyParts.push(clean);
+    bodyOpenRe.lastIndex=Math.max(bodyOpenRe.lastIndex,m.index+m[0].length+inner.length+6);
+  }
+  if(!bodyParts.length&&excerptM?.[1]){
+    const fallback=sanitizeBody(excerptM[1]).trim();
+    if(fallback)bodyParts.push(fallback);
+  }
+  if(!bodyParts.length&&typeof meta.articleBody==='string'&&meta.articleBody.trim()){
+    bodyParts.push('<p>'+decodeEntities(meta.articleBody).replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>');
   }
 
   const firstParagraph = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
@@ -394,7 +421,7 @@ export function parseArticle(html, id) {
     video: resolvedVideo,
     audio: audioM ? audioM[1] : null,
     audioEmbed: resolvedAudioEmbed,
-    gallery: [...new Set([...html.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["']/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url)))],
+    gallery: [...new Set([...html.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["']/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url) && !isPromotionalArticleImage(url)))],
     media: [
       ...[...html.matchAll(/<(?:video|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp4|webm|m3u8)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'video',url:match[1]})),
       ...[...html.matchAll(/<(?:audio|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'audio',url:match[1]})),
