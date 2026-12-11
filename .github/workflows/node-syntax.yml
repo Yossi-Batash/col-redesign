@@ -115,11 +115,11 @@ jobs:
           if((feed.items||[]).some(item=>String(item.id)==='184637'))fail('most-viewed article 184637 leaked into homepage feed');
           if((feed.items||[]).some(item=>['184841','184826','184819','184837','184838','184839','184830','184816','184818','184817'].includes(String(item.id))))fail('regular articles or story episodes leaked into the genuine feed');
           if((feed.items||[]).filter(item=>item.city).length<1)fail('genuine feed items must retain location metadata');
+          const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
           const eventLines=(events.sections||[]).flatMap(section=>String(section.text||'').split(/\n+/).map(value=>value.trim()).filter(Boolean));
           const eventLineKeys=eventLines.map(value=>norm(value));
           const repeatedEventLines=eventLineKeys.filter((value,index)=>eventLineKeys.indexOf(value)!==index);
           console.log('EVENT_DIAGNOSTICS',JSON.stringify({sections:(events.sections||[]).map(section=>({title:section.title,text:section.text})),repeatedEventLines:[...new Set(repeatedEventLines)]}));
-          const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
           const weddingKeys=(events.weddings||[]).map(item=>norm(item.couple||item.title)+'|'+norm([item.date,item.hall,item.city].join('|'))).filter(Boolean);
           if(new Set(weddingKeys).size!==weddingKeys.length)fail('duplicate weddings with identical title and body remain');
           if((events.sections||[]).some(item=>item.key==='other'&&/דחנוכה|חנוכה/.test(item.title||'')))fail('Chanukah day appears outside customs section');
