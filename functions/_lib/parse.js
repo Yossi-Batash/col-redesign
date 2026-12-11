@@ -159,6 +159,22 @@ export function parseList(html) {
   return { hero: hero || null, items };
 }
 
+// Extract every item from the actual homepage swiper rail, not only the first visible cards.
+export function parseSwiperFeedSlides(html) {
+  const source=String(html||''),items=[],seen=new Set();
+  const slideRe=/<(?:div|article|li)\\b[^>]*class=["'][^"']*\\bswiper-slide\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:div|article|li)>/gi;
+  let match;
+  while((match=slideRe.exec(source))!==null){
+    const block=match[1],links=[...block.matchAll(/<a\\b([^>]*href=["'](?:https?:\\/\\/col\\.org\\.il)?\\/news\\/(\\d+)[^"']*["'][^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+    const link=links.find(x=>stripTags(x[3]).trim().length>5);
+    if(!link)continue;
+    const id=Number(link[2]);if(!id||seen.has(id))continue;
+    const item=parseCard(block,id);
+    if(item&&!/מקודם|ממומן|פרסומת/.test(item.tag||'')){items.push(item);seen.add(id);}
+  }
+  return items;
+}
+
 // Parse only the short breaking-news strip that precedes the homepage hero.
 export function parseFlashList(html) {
   const heroAt = html.search(/<div\b[^>]*class=["'][^"']*\bitem\s+wgr/i);
