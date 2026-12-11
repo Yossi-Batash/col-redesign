@@ -275,7 +275,7 @@ async function renderHome() {
     const mazalItems = (mazal.items || []).filter(item=>item.type==='shidduch'&&item.image);
     const weddings = (events.weddings || []).slice(0, 6);
     const sidebar = latest.sidebar || [];
-    const widgetItems = (prefix) => {if(prefix==='הכי נצפים')return sidebar.slice(0,9);return sidebar.filter((item) => {const label=String(item.label||'');if(prefix==='סרטונים')return /סרטונים|וידאו/.test(label);if(prefix==='היום בהיסטוריה')return /היום בהיסטוריה|היום לפני/.test(label);return label.includes(prefix);});};
+    const widgetItems = (prefix) => sidebar.filter((item) => {const label=String(item.label||'');if(prefix==='הכי נצפים')return /^הכי נצפים:|^הכי נצפות:/.test(label);if(prefix==='סרטונים')return /^סרטונים אחרונים:|^וידאו אחרונים:/.test(label);if(prefix==='היום בהיסטוריה')return /היום בהיסטוריה|היום לפני/.test(label);return label.includes(prefix);});
     const mediaWidget = (title, list) => '<section class="sidebar-widget"><h3>' + title + '</h3>' +
       list.slice(0, title==='הכי נצפים'?9:9).map((item) => {
         const articleId = String(item.url || '').match(/\/news\/(\d+)/);
