@@ -474,13 +474,14 @@ async function renderArticle(id) {
       ${a.gallery?.length ? '<div class="article-gallery">'+a.gallery.map(src=>'<img src="'+esc(src)+'" alt="" loading="lazy">').join('')+'</div>' : ''}
       ${a.media?.filter(m=>m.type==='pdf').map(m=>'<a class="article-pdf" href="'+esc(m.url)+'" target="_blank" rel="noopener">📄 '+esc(m.title||'פתיחת מסמך PDF')+'</a>').join('') || ''}
       <div class="article-body">${a.bodyHtml || ''}</div>
+      ${a.series?.length ? '<section class="article-series"><h2>'+esc(a.seriesTitle||'פרקי הסדרה')+' — '+a.series.length+' פרקים</h2><div class="article-series-rail">'+a.series.map(item=>'<a class="article-series-item" href="'+esc(item.url)+'"><img src="'+esc(item.image||'')+'" alt="" loading="lazy"><strong>'+esc(item.title||('פרק '+item.number))+'</strong></a>').join('')+'</div>'+(a.previousSeries?.length?'<p class="article-series-previous"><strong>סדרות קודמות:</strong> '+a.previousSeries.map(item=>'<a href="'+esc(item.url)+'">'+esc(item.title)+'</a>').join(' · ')+'</p>':'')+'</section>' : ''}
       <div class="article-actions"><button class="share-btn native-share" id="shareArticle" type="button" data-share-id="${a.id}">שיתוף</button></div>
       <p class="article-source-link"><a class="btn ghost orig-link" target="_blank" rel="noopener" href="${esc(a.url)}">לכתבה ב־col.org.il ←</a></p>
       <a class="btn ghost" href="#/">→ חזרה לכל החדשות</a>
     </article>
     <div id="relatedWrap">${related.length ? `
-      <div class="section-head"><h2>עוד חדשות</h2></div>
-      <div class="grid">${related.map(cardHTML).join('')}</div>` : ''}</div>`;
+      <div class="section-head"><h2>למקרה שפספסתם</h2></div>
+      <div class="grid related-news-grid">${related.map(cardHTML).join('')}</div>` : ''}</div>`;
     observeReveals();
     $('#shareArticle')?.addEventListener('click', () => shareCurrentArticle(a.id, a.title));
     // Direct article links have no cached homepage — fetch it for "more news".
