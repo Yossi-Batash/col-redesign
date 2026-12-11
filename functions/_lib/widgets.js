@@ -89,7 +89,7 @@ export function parseSidebar(html) {
       const contextBefore=html.slice(Math.max(0,item.index-1800),item.index);
       const contextAfter=html.slice(item.index,Math.min(html.length,item.index+500));
       out.push({label:definition.label+': '+item.title,url:item.href,
-        image:imageFrom(divBlockAt(html,item.index))||imageFrom(anchorBlock)||linkedImageNear(html,item.index,2600)||imageFrom(contextBefore)||imageFrom(contextAfter),
+        image:imageFrom(anchorBlock)||linkedImageNear(block,item.index-position.start,2600)||imageFrom(divBlockAt(html,item.index))||imageFrom(contextBefore)||imageFrom(contextAfter),
         id:Number(item.id)});
       if(seen.size>=12)break;
     }
