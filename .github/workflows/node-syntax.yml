@@ -108,7 +108,7 @@ jobs:
           if(!article27.video||!/^https:\/\/media\.col\.org\.il\/.*\.mp4(?:[?#]|$)/i.test(article27.video))fail('article video src must be the direct MP4 URL, not a player page');
           if(!Array.isArray(manifest.icons)||!manifest.icons.some(icon=>icon.sizes==='192x192'&&icon.type==='image/png')||!manifest.icons.some(icon=>icon.sizes==='512x512'&&icon.type==='image/png'))fail('manifest must declare real 192px and 512px PNG icons');
           for(const [name,buffer,size] of [['192',png192,192],['512',png512,512]]){const dimensions=pngSize(buffer);if(dimensions.signature!=='89504e470d0a1a0a'||dimensions.width!==size||dimensions.height!==size)fail(name+' PWA icon is not a valid '+size+'x'+size+' PNG');}
-          if((feed.items||[]).some(item=>['184836','184841','184826','184819','184837','184838','184839','184830','184816','184818','184817'].includes(String(item.id))))fail('regular articles or story episodes leaked into the genuine feed');
+          if((feed.items||[]).map(item=>String(item.id)).join('|')!=='184843|184833|184832')fail('feed must contain only the three source feed items in source order: '+(feed.items||[]).map(item=>item.id).join('|'));
           if((feed.items||[]).filter(item=>item.city).length<1)fail('genuine feed items must retain location metadata');
           const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
           const titles=(events.sections||[]).map(item=>norm(item.title)).filter(Boolean);
