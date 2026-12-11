@@ -212,7 +212,7 @@ async function wireFeedCarousel(items){
  const rotateSlot=async slot=>{const card=track.querySelector('.feed-slide[data-feed-slot="'+slot+'"]');if(!card||card.matches(':hover'))return;const item=slides[(base+slot)%slides.length],gallery=feedItemImages(item);if(gallery.length<2)return;const next=(images[slot]+1)%gallery.length,url=gallery[next];if(!(await preload(url)))return;if(disposed||!card.isConnected||card.dataset.articleId!==String(item.id)||card.matches(':hover'))return;const img=card.querySelector('.feed-slide-image img');if(!img)return;img.src=url;images[slot]=next;card.dataset.imageIndex=String(next);card.dataset.galleryUpdatedAt=String(Date.now());const bar=card.querySelector('.feed-slide-progress');if(bar)bar.innerHTML=gallery.map((_,i)=>'<i data-gallery-index="'+i+'" class="'+(i===next?'active':'')+'"></i>').join('');};
  const startGallerySlot=slot=>{stopGallerySlot(slot);galleryTimers[slot]=setInterval(()=>rotateSlot(slot),4000);};
  const startGallery=()=>{for(let slot=0;slot<visible;slot++)startGallerySlot(slot);};
- const render=()=>{if(disposed)return;track.removeAttribute('data-feed-validating');const indices=Array.from({length:visible},(_,i)=>(base+i)%slides.length);track.innerHTML=indices.map((index,slot)=>feedSlotMarkup(slides[index],slot,images[slot]||0)).join('');dots.forEach((dot,i)=>dot.classList.toggle('active',i===base));const page=$('#feedCarouselPage');if(page)page.textContent=(base+1)+' / '+slides.length;startGallery();};
+ const render=()=>{if(disposed)return;track.removeAttribute('data-feed-validating');const indices=Array.from({length:visible},(_,i)=>(base+i)%slides.length);track.innerHTML=indices.map((index,slot)=>feedSlotMarkup(slides[index],slot,images[slot]||0)).join('');track.querySelectorAll('.feed-slide-image img').forEach(img=>{const mark=()=>img.parentElement?.classList.add('is-loaded');if(img.complete&&img.naturalWidth)mark();else img.addEventListener('load',mark,{once:true});});dots.forEach((dot,i)=>dot.classList.toggle('active',i===base));const page=$('#feedCarouselPage');if(page)page.textContent=(base+1)+' / '+slides.length;startGallery();};
  const setBase=n=>{base=(n+slides.length)%slides.length;images=Array(visible).fill(0);render();};
  const startCarousel=()=>{clearInterval(carouselTimer);track.dataset.carouselPaused='false';carouselTimer=setInterval(()=>{if(!disposed)setBase(base+1);},4000);};
  $('[data-feed-prev]')?.addEventListener('click',()=>setBase(base-1),{signal:eventController.signal});
@@ -316,6 +316,7 @@ async function renderHome() {
       mediaWidget('סרטונים אחרונים', widgetItems('סרטונים')) +
       mediaWidget('היום בהיסטוריה', widgetItems('היום בהיסטוריה')) + '</aside></div>';
     document.querySelector('.hero-share')?.addEventListener('click',()=>shareCurrentArticle(hero.id,hero.title));
+    const heroImage=document.querySelector('.home-hero-image img');if(heroImage){const markHeroLoaded=()=>heroImage.parentElement?.classList.add('is-loaded');if(heroImage.complete&&heroImage.naturalWidth)markHeroLoaded();else heroImage.addEventListener('load',markHeroLoaded,{once:true});}
     wireFeedCarousel(heroFeed);
     wireStoryWidget(storyItems);
      wireMazalShidduch(mazalItems);
