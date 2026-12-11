@@ -22,15 +22,16 @@ export async function cachedEndpoint(context, build, ttl = 60) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const cacheUrl = new URL(context.request.url);
   cacheUrl.searchParams.set('__cache_version', 'source-labels-v1');
+  const freshRequest=cacheUrl.pathname==='/api/latest'&&cacheUrl.searchParams.has('fresh');
   const request = new Request(cacheUrl.toString(), { method: 'GET' });
-  if (cache) {
+  if (cache && !freshRequest) {
     try {
       const hit = await cache.match(request);
       if (hit) return hit;
     } catch (err) { console.error('COL endpoint cache read failed:', err); }
   }
   const response = await build();
-  if (response.ok && cache) {
+  if (response.ok && cache && !freshRequest) {
     const headers = new Headers(response.headers);
     headers.set('Cache-Control', `public, max-age=${ttl}, s-maxage=${ttl * 5}`);
     const copy = new Response(response.clone().body, { status: response.status, headers });
