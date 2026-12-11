@@ -14,15 +14,24 @@ export async function onRequestGet(context) {
           for(const paragraph of [existing.text,section.text].filter(Boolean).join('\n').split(/\n+/)){
             const value=paragraph.trim();
             if(!value)continue;
-            const memorial=value.replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד)\s*$/,' ').replace(/\s+/g,' ').trim();
-            const memorialParts=memorial.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
+            const memorialParts=value.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
+            const clean=value=>String(value||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
             const key=section.key==='memorial'&&memorialParts
-              ? memorialParts[1].normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()+'|'+memorialParts[2].normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()
-              : value.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').toLowerCase();
+              ? clean(memorialParts[1])+'|'+clean(memorialParts[2])
+              : clean(value);
             if(key&&!unique.has(key))unique.set(key,value);
           }
           existing.text=[...unique.values()].join('\n\n');
         } else parsed.sections.push(section);
+      }
+      for(const section of parsed.sections){
+        const seenParagraphs=new Set();
+        section.text=String(section.text||'').split(/\\n+/).map(value=>value.trim()).filter(value=>{
+          if(!value)return false;
+          const key=value.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\\s+/g,' ').trim().toLowerCase();
+          if(!key||seenParagraphs.has(key))return false;
+          seenParagraphs.add(key);return true;
+        }).join('\\n\\n');
       }
       const upcoming = parseUpcomingWeddings(homePage.html);
       const weddingKey = (w) => {
