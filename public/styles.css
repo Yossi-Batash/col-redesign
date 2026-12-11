@@ -1052,3 +1052,6 @@ html,body { max-width:100%; overflow-x:clip; }
 .story-modal-counter{position:absolute;z-index:6;top:14px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:#000b;color:#fff;font-weight:900;direction:ltr}
 .story-modal-prev,.story-modal-next{position:absolute;z-index:6;top:50%;transform:translateY(-50%);width:42px;height:48px;border:0;border-radius:12px;background:#000b;color:#fff;font-size:2rem;cursor:pointer}
 .story-modal-prev{right:12px}.story-modal-next{left:12px}
+
+.sidebar-media-link{display:grid!important;grid-template-columns:92px minmax(0,1fr)!important;align-items:center!important;gap:10px!important;min-height:76px!important}
+.sidebar-media-link img{display:block!important;width:92px!important;height:68px!important;min-width:92px!important;object-fit:cover!important;border-radius:9px!important;opacity:1!important;visibility:visible!important}
