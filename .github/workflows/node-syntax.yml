@@ -393,6 +393,16 @@ jobs:
             const series=await page.evaluate(()=>{const rail=document.querySelector('.article-series-rail'),cards=[...rail.querySelectorAll('a.article-series-item')],prev=document.querySelector('.article-series-previous')?.textContent||'';return {count:cards.length,width:Math.round(cards[0]?.getBoundingClientRect().width||0),flex:getComputedStyle(rail).flexDirection,scrollWidth:rail.scrollWidth,clientWidth:rail.clientWidth,overflow:getComputedStyle(rail).overflowX,allLinks:cards.every(x=>x.tagName==='A'&&x.href.includes('/article/')),allImages:cards.every(x=>x.querySelector('img')?.getAttribute('src')),allImgTags:cards.every(x=>x.querySelector('img')?.tagName==='IMG'),previous:prev};});
             if(series.count!==11||series.width<160||series.width>200||series.flex!=='row'||series.scrollWidth<=series.clientWidth||!series.allLinks||!series.allImages||!series.allImgTags||series.overflow!=='auto'||!series.previous.includes('נובוסיבירסק (10)')||!series.previous.includes('אומסק (6)'))throw new Error('article episode rail/previous series is incorrect: '+JSON.stringify(series));
             if(errors.length)throw new Error('Browser JavaScript errors: '+errors.join(' | '));
+            const productionPage=await context.newPage();
+            await productionPage.setViewportSize({width:1920,height:1080});
+            await productionPage.goto('https://col-new.pages.dev',{waitUntil:'domcontentloaded',timeout:45000});
+            await productionPage.waitForSelector('#feedCarouselTrack',{timeout:20000});
+            await productionPage.waitForTimeout(1200);
+            const productionStart=await productionPage.evaluate(async()=>{const scripts=[...document.scripts].map(node=>node.src).filter(src=>src.includes('/app.js')),registrations='serviceWorker'in navigator?await navigator.serviceWorker.getRegistrations():[],sw=await fetch('/sw.js',{cache:'no-store'}).then(response=>response.text()).catch(()=>''),track=document.querySelector('#feedCarouselTrack');return {page:document.querySelector('#feedCarouselPage')?.textContent||'',ticks:Number(track?.dataset.carouselTickCount||0),interval:track?.dataset.carouselIntervalMs||'not-exposed',scriptUrls:scripts,controller:navigator.serviceWorker?.controller?.scriptURL||'',registrations:registrations.map(reg=>({scope:reg.scope,active:reg.active?.scriptURL||'',state:reg.active?.state||''})),serviceWorkerCache:sw.match(/const CACHE=['"]([^'"]+)/)?.[1]||'unknown'};});
+            await productionPage.waitForTimeout(8500);
+            const productionEnd=await productionPage.evaluate(()=>({page:document.querySelector('#feedCarouselPage')?.textContent||'',ticks:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselTickCount||0)}));
+            console.log('PRODUCTION_FEED_RUNTIME_DIAGNOSTIC',JSON.stringify({productionStart,productionEnd,steps:productionEnd.ticks-productionStart.ticks}));
+            await productionPage.close();
             console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,bottomNav,storyBefore,storyAfter,deepStoryFirstPaint,articleVideoSrc,series,pageErrors:errors.length}));
             await browser.close();
           })().catch(error=>{console.error(error);process.exit(1);});
