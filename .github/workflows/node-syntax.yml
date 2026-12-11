@@ -75,11 +75,19 @@ jobs:
           echo "GET /api/mazlat"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
           echo "GET /api/feed?page=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
           echo "GET /api/events"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/events" -o /tmp/events.json
+          echo "GET /api/article?id=184830"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184830&fresh=1" -o /tmp/article-184830.json
+          echo "GET /api/article?id=184833"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184833&fresh=1" -o /tmp/article-184833.json
+          echo "GET PWA PNG icons"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/icons/icon-192.png" -o /tmp/icon-192.png
+          curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/icons/icon-512.png" -o /tmp/icon-512.png
+          curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/manifest.webmanifest" -o /tmp/manifest.json
           node <<'NODE'
           const fs=require('node:fs');
           const read=name=>JSON.parse(fs.readFileSync('/tmp/'+name+'.json','utf8'));
           const fail=message=>{console.error('SMOKE FAILURE:',message);process.exitCode=1;};
           const story=read('story'),maz=read('mazlat'),feed=read('feed'),events=read('events'),latest=read('latest');
+          const article27=read('article-184830'),articleExtra=read('article-184833'),manifest=read('manifest');
+          const png192=fs.readFileSync('/tmp/icon-192.png'),png512=fs.readFileSync('/tmp/icon-512.png');
+          const pngSize=buffer=>({width:buffer.readUInt32BE(16),height:buffer.readUInt32BE(20),signature:buffer.subarray(0,8).toString('hex')});
           const expected=Array.from({length:27},(_,i)=>27-i);
           if(story.items?.length!==27||story.count!==27||story.items.some((item,i)=>item.number!==expected[i]))fail('story must contain exactly episodes 27 through 1');
           const city=n=>n>=17?'טומסק':(n>=15?'נובוסיבירסק':(n>=9?'אומסק':'נובוסיבירסק'));
@@ -90,6 +98,12 @@ jobs:
           const imageKey=value=>String(value||'').split(/[?#]/)[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\.(jpe?g|png|webp)$/i,'.$1').replace(/\/(?:thumb|thumbnail|small)\//gi,'/').toLowerCase();
           const mazalImageKeys=shidduch.map(item=>imageKey(item.image));
           if(new Set(mazalImageKeys).size!==mazalImageKeys.length)fail('Shidduch cards must not reuse the same image');
+          if((feed.items||[]).length<20)fail('feed first page must consistently return twenty items; got '+(feed.items||[]).length);
+          for(const [label,article] of [['184830',article27],['184833',articleExtra]])if(!String(article.bodyHtml||'').replace(/<[^>]+>/g,'').trim())fail('article '+label+' has no parsed body text');
+          if(article27.series?.length!==11||article27.series.some((item,i)=>item.number!==17+i))fail('Tomsk article rail must contain linked episodes 17–27');
+          if(!article27.video||!/^https:\/\/media\.col\.org\.il\/.*\.mp4(?:[?#]|$)/i.test(article27.video))fail('article video src must be the direct MP4 URL, not a player page');
+          if(!Array.isArray(manifest.icons)||!manifest.icons.some(icon=>icon.sizes==='192x192'&&icon.type==='image/png')||!manifest.icons.some(icon=>icon.sizes==='512x512'&&icon.type==='image/png'))fail('manifest must declare real 192px and 512px PNG icons');
+          for(const [name,buffer,size] of [['192',png192,192],['512',png512,512]]){const dimensions=pngSize(buffer);if(dimensions.signature!=='89504e470d0a1a0a'||dimensions.width!==size||dimensions.height!==size)fail(name+' PWA icon is not a valid '+size+'x'+size+' PNG');}
           if((feed.items||[]).some(item=>String(item.id)==='184836'))fail('homepage hero 184836 leaked into feed');
           if((feed.items||[]).filter(item=>item.city).length<11)fail('feed city coverage dropped below 11 items');
           const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
