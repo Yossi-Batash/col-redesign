@@ -123,6 +123,7 @@ jobs:
             await page.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.home-layout',{timeout:15000});
             await page.waitForFunction(()=>document.querySelectorAll('#homeGrid .news-card').length>0,{timeout:12000});
+            await page.waitForFunction(()=>document.querySelectorAll('#feedCarouselTrack .feed-slide').length>0,{timeout:10000});
             const firstLoadMs=Date.now()-started;
             const desktop=await page.evaluate(()=>{
               const layout=document.querySelector('.home-layout'),main=document.querySelector('.home-main'),grid=document.querySelector('#homeGrid'),track=document.querySelector('#feedCarouselTrack');
@@ -142,6 +143,7 @@ jobs:
               };
             });
             if(desktop.layoutColumns!==2||desktop.mainWidth<1000||desktop.gridColumns!==2)throw new Error('1920px desktop layout is not a full-width two-column grid: '+JSON.stringify(desktop));
+            if(desktop.slideCount<2)throw new Error('homepage feed carousel did not populate with multiple cards: '+JSON.stringify(desktop));
             if(desktop.slideCount>1&&desktop.uniqueSlideLinks!==desktop.slideCount)throw new Error('feed carousel repeats an article: '+JSON.stringify(desktop));
             if(desktop.slideImageCount>1&&desktop.uniqueSlideImages!==desktop.slideImageCount)throw new Error('feed carousel repeats an image/placeholder: '+JSON.stringify(desktop));
             if(desktop.mediaWidgets.length!==3||desktop.mediaWidgets.some(x=>x.images<1))throw new Error('one or more sidebar media widgets have no image: '+JSON.stringify(desktop.mediaWidgets));
