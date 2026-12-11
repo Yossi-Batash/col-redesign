@@ -32,7 +32,7 @@ export async function onRequestGet(context) {
       const paragraphSeen=new Map();
       for(const section of parsed.sections){
         const kept=[];
-        for(const paragraph of String(section.text||'').split(/\\n+/).map(value=>value.trim()).filter(Boolean)){
+        for(const paragraph of String(section.text||'').split(/\n+/).map(value=>value.trim()).filter(Boolean)){
           const identity=diaryIdentity(paragraph,section.key);
           if(!identity)continue;
           const previous=paragraphSeen.get(section.key+'|'+identity);
@@ -40,7 +40,7 @@ export async function onRequestGet(context) {
           paragraphSeen.set(section.key+'|'+identity,section.title);
           kept.push(paragraph);
         }
-        section.text=kept.join('\\n\\n');
+        section.text=kept.join('\n\n');
       }
       const sectionSeen=new Set(),bodySeen=new Set();
       parsed.sections=parsed.sections.filter(section=>{
