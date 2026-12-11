@@ -401,7 +401,7 @@ export function parseArticle(html, id) {
     if (!raw) return null;
     const value = decodeEntities(raw).replace(/&amp;/g, '&');
     const spotify = value.match(/open\.spotify\.com\/(?:embed\/)?(episode|show|track)\/([A-Za-z0-9]+)/i);
-    if (spotify) return 'https://open.spotify.com/embed/' + spotify[1] + '/' + spotify[2];
+    if (spotify) return 'https://open.spotify.com/embed/' + spotify[1] + '/' + spotify[2] + '?utm_source=generator&theme=0';
     const youtube = value.match(/(?:youtube\.com|youtube-nocookie\.com)\/(?:embed\/|watch\?v=)([A-Za-z0-9_-]{6,})/i);
     if (youtube) return 'https://www.youtube.com/embed/' + youtube[1];
     const player=value.match(/\/player\/\d+\?([^#]+)/i);
