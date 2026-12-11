@@ -694,12 +694,21 @@ async function initChrome() {
 
   // Reading progress + back-to-top
   const toTop = $('#toTop');
+  const header=$('.site-header');
+  let lastScrollY=window.scrollY;
   window.addEventListener('scroll', () => {
     const h = document.documentElement;
+    const current=h.scrollTop||window.scrollY;
     const max = h.scrollHeight - h.clientHeight;
-    const p = max > 0 ? (h.scrollTop / max) * 100 : 0;
+    const p = max > 0 ? (current / max) * 100 : 0;
     $('#progress').style.width = p + '%';
-    toTop.classList.toggle('show', h.scrollTop > 700);
+    toTop.classList.toggle('show', current > 700);
+    const delta=current-lastScrollY;
+    if(header){
+      if(current<90||delta<-5)header.classList.remove('header-hidden');
+      else if(current>150&&delta>7)header.classList.add('header-hidden');
+    }
+    lastScrollY=current;
   }, { passive: true });
   toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
