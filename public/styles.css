@@ -1090,3 +1090,5 @@ body.home-loading-state #app{min-height:0!important;background:transparent!impor
 @media(max-width:700px){
   nav.mobile-bottom-nav#mobileBottomNav{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(300px,calc(100vw - 32px))!important}
 }
+
+.home-feed .feed-slide p{display:block!important;-webkit-line-clamp:unset!important;max-height:none!important;overflow:visible!important;font-size:1rem!important;line-height:1.55!important}
