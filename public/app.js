@@ -203,8 +203,8 @@ async function wireFeedCarousel(items){
  const track=$('#feedCarouselTrack'),viewport=$('#feedCarouselViewport'),dots=[...document.querySelectorAll('[data-feed-dot]')];if(!track||!viewport||!dots.length)return;
  const slides=uniqueFeedSlides(items),visible=Math.min(3,slides.length);if(!slides.length)return;
  const eventController=new AbortController(),galleryTimers=Array(visible).fill(null);
- let base=0,images=Array(visible).fill(0),carouselTimer=null,disposed=false;
- const controller={destroy(){disposed=true;clearTimeout(carouselTimer);galleryTimers.forEach(timer=>clearInterval(timer));eventController.abort();}};
+ let base=0,images=Array(visible).fill(0),carouselTimer=null,disposed=false,lastAdvanceAt=Date.now(),tickCount=0;
+ const controller={destroy(){disposed=true;clearInterval(carouselTimer);galleryTimers.forEach(timer=>clearInterval(timer));eventController.abort();}};
  window.__colFeedController=controller;
  const failed=new Set(),loaded=new Set();
  const preload=url=>new Promise(resolve=>{if(!url||failed.has(url)){resolve(false);return;}if(loaded.has(url)){resolve(true);return;}const image=new Image();image.decoding='async';image.onload=()=>{loaded.add(url);resolve(true);};image.onerror=()=>{failed.add(url);resolve(false);};image.src=url;});
@@ -215,7 +215,7 @@ async function wireFeedCarousel(items){
  const startGallery=()=>{for(let slot=0;slot<visible;slot++)startGallerySlot(slot);};
  const render=()=>{if(disposed)return;track.removeAttribute('data-feed-validating');const indices=Array.from({length:visible},(_,i)=>(base+i)%slides.length);track.innerHTML=indices.map((index,slot)=>feedSlotMarkup(slides[index],slot,images[slot]||0)).join('');track.querySelectorAll('.feed-slide-image img').forEach(img=>{const mark=()=>img.parentElement?.classList.add('is-loaded');if(img.complete&&img.naturalWidth)mark();else img.addEventListener('load',mark,{once:true});});dots.forEach((dot,i)=>dot.classList.toggle('active',i===base));const page=$('#feedCarouselPage');if(page)page.textContent=(base+1)+' / '+slides.length;startGallery();};
  const setBase=(n,fromTimer=false)=>{base=(n+slides.length)%slides.length;images=Array(visible).fill(0);render();if(!fromTimer)startCarousel();};
- const startCarousel=()=>{clearTimeout(carouselTimer);if(disposed)return;track.dataset.carouselPaused='false';const scheduledAt=Date.now();track.dataset.carouselScheduledAt=String(scheduledAt);const advance=()=>{if(disposed||window.__colFeedController!==controller)return;const remaining=4000-(Date.now()-scheduledAt);if(remaining>0){carouselTimer=setTimeout(advance,remaining);return;}track.dataset.carouselLastAdvanceAt=String(Date.now());setBase(base+1,true);startCarousel();};carouselTimer=setTimeout(advance,4000);};
+ const startCarousel=()=>{clearInterval(carouselTimer);if(disposed||window.__colFeedController!==controller)return;lastAdvanceAt=Date.now();track.dataset.carouselPaused='false';track.dataset.carouselScheduledAt=String(lastAdvanceAt);track.dataset.carouselTickCount=String(tickCount);carouselTimer=setInterval(()=>{if(disposed||window.__colFeedController!==controller)return;const now=Date.now();if(now-lastAdvanceAt<4000)return;lastAdvanceAt=now;tickCount++;track.dataset.carouselLastAdvanceAt=String(now);track.dataset.carouselTickCount=String(tickCount);setBase(base+1,true);},250);};
  $('[data-feed-prev]')?.addEventListener('click',()=>setBase(base-1),{signal:eventController.signal});
  $('[data-feed-next]')?.addEventListener('click',()=>setBase(base+1),{signal:eventController.signal});
  dots.forEach(dot=>dot.addEventListener('click',()=>setBase(Number(dot.dataset.feedDot)),{signal:eventController.signal}));
