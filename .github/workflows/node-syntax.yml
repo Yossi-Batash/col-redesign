@@ -11,6 +11,7 @@ on:
       - fix/col-round-4-event-layout-media
       - fix/col-round-5-production-polish
       - fix/col-round-6-home-article-pwa-stories
+      - fix/col-round-7-article-calendar-pwa
   pull_request:
     branches:
       - main
