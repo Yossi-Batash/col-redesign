@@ -78,7 +78,7 @@ export function parseShluchimStory(html) {
   const end = block.indexOf('ענבי הגפן');
   if (end > 0) block = block.slice(0, end);
   const candidates = [], seen = new Set();
-  const links = /<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi;
+  const links = /<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/(?:news|article)\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi;
   let match;
   while ((match = links.exec(block))) {
     const id = Number(match[2]);
@@ -229,8 +229,10 @@ function memorialParagraphs(html) {
   const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim()).filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x));
   const byName=new Map();
   for(const name of names){
-    const canonical=name.replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,'').trim();
-    const key=canonical.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ');
+    const canonical=name.replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').replace(/\s+/g,' ').trim();
+    const parts=canonical.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
+    const clean=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+    const key=parts?clean(parts[1])+'|'+clean(parts[2]):clean(canonical);
     const previous=byName.get(key);
     if(!previous||name.length>previous.length)byName.set(key,name);
   }
