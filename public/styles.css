@@ -778,8 +778,8 @@ html,body { max-width:100%; overflow-x:clip; }
 .container { width:min(calc(100% - 32px),1800px); max-width:1800px; }
 @media(min-width:981px){
   .home-layout{direction:rtl;display:grid;grid-template-columns:minmax(0,1fr) 320px!important;gap:24px;width:100%;max-width:none;margin-inline:0;align-items:start}
-  .home-main{grid-column:1;grid-row:1;min-width:0;width:100%}
-  .home-sidebar{grid-column:2;grid-row:1;min-width:0;width:100%;position:static}
+  .home-main{grid-column:1!important;grid-row:1!important;min-width:0;width:100%}
+  .home-sidebar{grid-column:2!important;grid-row:1!important;min-width:0;width:100%;position:static}
 }
 @media(min-width:1150px){
   .home-main>.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px}
