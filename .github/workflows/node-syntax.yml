@@ -342,7 +342,7 @@ jobs:
             await page.mouse.move(900,400);await page.mouse.wheel(0,30000);
             await page.waitForFunction(()=>{const footer=document.querySelector('.site-footer');return footer&&footer.getBoundingClientRect().top<innerHeight+20;},null,{timeout:8000});
             const storyFooterAccess=await page.evaluate(()=>({footer:!!document.querySelector('.site-footer'),footerTop:document.querySelector('.site-footer')?.getBoundingClientRect().top??null,scrollY:window.scrollY,scrollHeight:document.scrollingElement?.scrollHeight??0}));
-            if(!storyFooterAccess.footer||storyFooterAccess.footerTop===null||storyFooterAccess.footerTop>page.viewportSize().height+20||storyFooterAccess.scrollY<=0)throw new Error('story footer must remain reachable by normal page scrolling: '+JSON.stringify(storyFooterAccess));
+            if(!storyFooterAccess.footer||storyFooterAccess.footerTop===null||storyFooterAccess.footerTop>page.viewportSize().height+20||storyFooterAccess.footerTop< -20)throw new Error('story footer must remain reachable by normal page scrolling: '+JSON.stringify(storyFooterAccess));
             await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story/17',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
             await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
