@@ -72,14 +72,20 @@ export function parseSidebar(html) {
       const nextBoundary=nextMarkerPositions.length?Math.min(...nextMarkerPositions):html.length;
       const end=Math.min(html.length,position.start+18000,nextBoundary);
       const block=html.slice(position.start,end);
-      const matches=[...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
-      const usable=matches.map(match=>{
-        const href=match[2].startsWith('/')?ORIGIN+match[2]:match[2];
-        const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1];
-        const title=stripTags(match[3]).replace(/\s+/g,' ').trim();
-        return id&&title.length>=6?{id,href,title,index:position.start+match.index}:null;
-      }).filter(Boolean);
-      if(usable.length>best.length){best=usable;bestBlock=block;bestStart=position.start;}
+      const container=divBlockAt(html,position.headingIndex);
+      const containerStart=container?html.indexOf(container):position.start;
+      const regions=[{html:block,start:position.start}];
+      if(container&&container.length>block.length&&container.length<26000)regions.push({html:container,start:containerStart});
+      for(const region of regions){
+        const matches=[...region.html.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+        const usable=matches.map(match=>{
+          const href=match[2].startsWith('/')?ORIGIN+match[2]:match[2];
+          const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1]||href.match(/[?&]id=(\d+)/)?.[1];
+          const title=stripTags(match[3]).replace(/\s+/g,' ').trim();
+          return id&&title.length>=6?{id,href,title,index:region.start+match.index}:null;
+        }).filter(Boolean);
+        if(usable.length>best.length){best=usable;bestBlock=region.html;bestStart=region.start;}
+      }
     }
     const seen=new Set();
     for(const item of best){
