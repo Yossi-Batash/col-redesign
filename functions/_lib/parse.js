@@ -323,6 +323,8 @@ export function parseArticle(html, id) {
     if (spotify) return 'https://open.spotify.com/embed/' + spotify[1] + '/' + spotify[2];
     const youtube = value.match(/(?:youtube\.com|youtube-nocookie\.com)\/(?:embed\/|watch\?v=)([A-Za-z0-9_-]{6,})/i);
     if (youtube) return 'https://www.youtube.com/embed/' + youtube[1];
+    const player=value.match(/\/player\/\d+\?([^#]+)/i);
+    if(player){const params=new URLSearchParams(player[1].replace(/&amp;/g,'&'));const source=params.get('src');if(source){try{return decodeURIComponent(source);}catch{return source;}}}
     return value;
   };
   const resolvedVideo = normalizeEmbed(videoM ? videoM[1] : '');
