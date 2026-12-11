@@ -53,6 +53,7 @@ export function parseSidebar(html) {
     { label: 'היום בהיסטוריה', markers: ['היום בהיסטוריה', 'היום לפני'] },
   ];
   const out = [];
+  const boundaryMarkers=['הכי נצפים','יומן חב״ד','יומן חב"ד','סרטונים אחרונים','היום לפני','היום בהיסטוריה','לוח אירועים','זמני היום','COL פיד'];
   const headings=[...html.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)]
     .map(match=>({index:match.index,end:match.index+match[0].length,text:stripTags(match[1]).replace(/\s+/g,' ').trim()}));
   const allMarkers=definitions.flatMap(item=>item.markers);
@@ -63,7 +64,9 @@ export function parseSidebar(html) {
       definition.markers.flatMap(marker=>[...html.matchAll(new RegExp(marker,'g'))].map(match=>({start:match.index+marker.length,headingIndex:match.index})));
     for(const position of positions){
       const nextHeading=headings.find(item=>item.index>position.headingIndex);
-      const end=Math.min(html.length,position.start+18000,nextHeading?.index??html.length);
+      const nextMarkerPositions=boundaryMarkers.map(marker=>html.indexOf(marker,position.start)).filter(index=>index>position.start);
+      const nextBoundary=nextMarkerPositions.length?Math.min(...nextMarkerPositions):html.length;
+      const end=Math.min(html.length,position.start+18000,nextHeading?.index??html.length,nextBoundary);
       const block=html.slice(position.start,end);
       const matches=[...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
       const usable=matches.map(match=>{
