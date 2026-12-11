@@ -330,6 +330,33 @@ export function parseArticle(html, id) {
   const resolvedVideo = normalizeEmbed(videoM ? videoM[1] : '');
   const resolvedAudioEmbed = normalizeEmbed(audioEmbedM ? audioEmbedM[1] : '');
 
+  const seriesHeading=html.match(/פרקי\s*(טומסק|נובוסיבירסק|אומסק)/i);
+  const seriesCity=seriesHeading?.[1]||'';
+  const seriesStart=seriesHeading?seriesHeading.index:-1;
+  const seriesHtml=seriesStart>=0?html.slice(seriesStart,Math.min(html.length,seriesStart+24000)).split('סדרות קודמות')[0]:'';
+  const series=[],seriesSeen=new Set();
+  const seriesLinks=/<a\b[^>]*href=["']([^"']*(?:news|article)\/\d+[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let seriesMatch;
+  while((seriesMatch=seriesLinks.exec(seriesHtml))!==null){
+    const id=seriesMatch[1].match(/\/(?:news|article)\/(\d+)/)?.[1];
+    const title=stripTags(seriesMatch[2]).replace(/\s+/g,' ').trim();
+    const number=Number(title.match(/(?:פרק|פרקי)\s*(\d{1,2})/i)?.[1]||0);
+    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src)=["']([^"']+)["']/i)?.[1]||'';
+    const image=rawImage?(rawImage.startsWith('//')?'https:'+rawImage:rawImage.startsWith('/')?ORIGIN+rawImage:decodeEntities(rawImage)):'';
+    if(id&&number&&!seriesSeen.has(id)){seriesSeen.add(id);series.push({id:Number(id),number,title:title||'פרק '+number,url:'/article/'+id,image});}
+  }
+  series.sort((x,y)=>x.number-y.number);
+  const previousStart=html.indexOf('סדרות קודמות');
+  const previousSeries=[];
+  if(previousStart>=0){
+    const previousHtml=html.slice(previousStart,previousStart+5000);
+    const previousLinks=/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    let previousMatch;
+    while((previousMatch=previousLinks.exec(previousHtml))!==null){
+      const title=stripTags(previousMatch[2]).trim();
+      if(/טומסק|נובוסיבירסק|אומסק/.test(title))previousSeries.push({title,url:decodeEntities(previousMatch[1])});
+    }
+  }
   const bodyParts = [];
   const bodyRe = /<div class="articleText">([\s\S]*?)<\/div>/g;
   let m;
@@ -361,6 +388,9 @@ export function parseArticle(html, id) {
     dateModified: meta.dateModified || '',
     city: cityFromArticleText([meta.contentLocation, meta.address && meta.address.addressLocality, html.match(/(?:addressLocality|og:locality|place:location:locality)["']?\s*[:=]\s*["']([^"']+)/i)?.[1], meta.articleSection, tagM ? stripTags(tagM[1]) : '', meta.headline, meta.description, bodyParts.join(' ')].filter(Boolean).join(' ')),
     bodyHtml: bodyParts.join('\n'),
+    seriesTitle:seriesCity?'פרקי '+seriesCity:'',
+    series,
+    previousSeries,
     video: resolvedVideo,
     audio: audioM ? audioM[1] : null,
     audioEmbed: resolvedAudioEmbed,
