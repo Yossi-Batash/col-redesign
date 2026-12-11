@@ -67,8 +67,9 @@ export function parseSidebar(html) {
       seen.add(item.id);
       const anchorEnd=html.indexOf('</a>',item.index);
       const anchorBlock=anchorEnd>item.index?html.slice(item.index,anchorEnd+4):'';
-      const context = html.slice(Math.max(0, item.index - 2200), Math.min(html.length, item.index + 1800));
-      out.push({ label: definition.label + ': ' + item.title, url: item.href, image: imageFrom(anchorBlock) || imageFrom(context), id: Number(item.id) });
+      const contextBefore = html.slice(Math.max(0, item.index - 1800), item.index);
+      const contextAfter = html.slice(item.index, Math.min(html.length, item.index + 500));
+      out.push({ label: definition.label + ': ' + item.title, url: item.href, image: imageFrom(anchorBlock) || imageFrom(contextBefore) || imageFrom(contextAfter), id: Number(item.id) });
       if (seen.size >= 12) break;
     }
   }
