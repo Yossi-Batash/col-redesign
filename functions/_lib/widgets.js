@@ -194,6 +194,10 @@ export function parseMazlat(html) {
     const type = /בקשרי השידוכין|בקשרי שידוכין|שידוכין/.test(text) ? 'shidduch' : (/נולדו|הולדת|לידת|מזל טוב.*(?:בן|בת)/.test(text) ? 'born' : 'other');
     const dateMatch = text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
     const idMatch = candidate.block.match(/(?:data-id|id)="(\d+)"/);
+    const candidateAt=html.indexOf(candidate.block);
+    const nearby=candidateAt>=0?html.slice(Math.max(0,candidateAt-1800),Math.min(html.length,candidateAt+Math.max(candidate.block.length,1800))):candidate.block;
+    const linkedImage=nearby.match(/<a\b[^>]*href=["']((?:https?:)?\/\/media\.col\.org\.il[^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?|\/[^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>/i);
+    const image=imageFrom(candidate.block)||imageFrom(nearby)||(linkedImage?(linkedImage[1].startsWith('//')?'https:'+linkedImage[1]:linkedImage[1].startsWith('/')?ORIGIN+linkedImage[1]:linkedImage[1]):null);
     items.push({
       id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
       text, type, city: cityFromText(text), dateText: dateMatch ? dateMatch[0] : '',
