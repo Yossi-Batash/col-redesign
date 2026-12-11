@@ -29,13 +29,13 @@ export async function onRequestGet(context) {
           seenParagraphs.add(key);return true;
         }).join('\n\n');
       }
-      const sectionSeen=new Set();
+      const sectionSeen=new Set(),bodySeen=new Set();
       parsed.sections=parsed.sections.filter(section=>{
         const title=String(section.title||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
         const body=String(section.text||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
         const identity=title+'|'+body;
-        if(!title||!body||sectionSeen.has(identity))return false;
-        sectionSeen.add(identity);return true;
+        if(!title||!body||sectionSeen.has(identity)||(body.length>30&&bodySeen.has(body)))return false;
+        sectionSeen.add(identity);bodySeen.add(body);return true;
       });
       const upcoming = parseUpcomingWeddings(homePage.html);
       const weddingKey = (w) => {

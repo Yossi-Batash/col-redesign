@@ -10,6 +10,7 @@ on:
       - fix/col-round-3-production-audit-pr8
       - fix/col-round-4-event-layout-media
       - fix/col-round-5-production-polish
+      - fix/col-round-6-home-article-pwa-stories
   pull_request:
     branches:
       - main
@@ -172,7 +173,7 @@ jobs:
               const firstTwo=cards.slice(0,2).map(node=>node.getBoundingClientRect());
               return {layoutColumns:getComputedStyle(layout).gridTemplateColumns.split(' ').length,gridColumns:firstTwo.length===2&&Math.abs(firstTwo[0].top-firstTwo[1].top)>5?1:2,scrollWidth:document.documentElement.scrollWidth};
             });
-            if(mobile.layoutColumns!==1||mobile.gridColumns!==1||mobile.scrollWidth>391)throw new Error('390px mobile layout overflow or multi-column regression: '+JSON.stringify(mobile));
+            if(mobile.layoutColumns!==1||mobile.gridColumns!==2||mobile.scrollWidth>391)throw new Error('390px mobile layout overflow or missing two-column news grid: '+JSON.stringify(mobile));
             const mobileCarousel=await page.evaluate(()=>{
               const slides=[...document.querySelectorAll('#feedCarouselTrack .feed-slide')],dots=[...document.querySelectorAll('[data-feed-dot]')];
               return {slides:slides.length,dots:dots.length,slideWidths:slides.map(x=>Math.round(x.getBoundingClientRect().width)),active:dots.findIndex(x=>x.classList.contains('active'))};
@@ -211,3 +212,5 @@ jobs:
             await browser.close();
           })().catch(error=>{console.error(error);process.exit(1);});
           NODE
+
+# PR #11: keep the two-column 390px requirement covered by the push workflow.
