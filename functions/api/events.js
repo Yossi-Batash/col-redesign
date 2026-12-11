@@ -30,7 +30,7 @@ export async function onRequestGet(context) {
           if(!value)return false;
           const parts=value.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
           const clean=part=>String(part||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-          const key=section.key==='memorial'&&parts?clean(parts[1])+'|'+clean(parts[2]):clean(value);
+          const key=section.key==='memorial'&&parts?clean(parts[1]):clean(value);
           if(!key||seenParagraphs.has(key))return false;
           seenParagraphs.add(key);return true;
         }).join('\n\n');
