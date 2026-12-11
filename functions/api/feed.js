@@ -8,8 +8,9 @@ export async function onRequestGet(context) {
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
       const { html } = await fetchCol(page>1?'/feed?page='+page:'/feed');
       const parsed = parseList(html);
-      const items = [...new Map((parsed.items||[])
-        .filter(item=>item&&item.id!=null)
+      const excludedIds = new Set(['184841','184826','184819','184837','184838','184839','184830','184816','184818','184817']);
+      let items = [...new Map((parsed.items||[])
+        .filter(item=>item&&item.id!=null&&!excludedIds.has(String(item.id))&&!/שלוחים\s*סטורי|פרק\s*\d+.*טומסק|טומסק.*פרק\s*\d+/i.test([item.tag,item.title,item.excerpt].join(' ')))
         .map(item=>[String(item.id),item])).values()].slice(0,20);
       const hasMore = items.length===20;
       const recovered = await Promise.all(items.map(async item => {
