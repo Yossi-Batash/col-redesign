@@ -58,7 +58,7 @@ export function parseSidebar(html) {
     .map(match=>({index:match.index,end:match.index+match[0].length,text:stripTags(match[1]).replace(/\s+/g,' ').trim()}));
   const allMarkers=definitions.flatMap(item=>item.markers);
   for(const definition of definitions){
-    let best=[];
+    let best=[],bestBlock='',bestStart=0;
     const headingPositions=headings.filter(item=>definition.markers.some(marker=>item.text.includes(marker)));
     const positions=headingPositions.length?headingPositions.map(item=>({start:item.end,headingIndex:item.index})):
       definition.markers.flatMap(marker=>[...html.matchAll(new RegExp(marker,'g'))].map(match=>({start:match.index+marker.length,headingIndex:match.index})));
@@ -78,7 +78,7 @@ export function parseSidebar(html) {
         const title=stripTags(match[3]).replace(/\s+/g,' ').trim();
         return id&&title.length>=6?{id,href,title,index:position.start+match.index}:null;
       }).filter(Boolean);
-      if(usable.length>best.length)best=usable;
+      if(usable.length>best.length){best=usable;bestBlock=block;bestStart=position.start;}
     }
     const seen=new Set();
     for(const item of best){
@@ -89,7 +89,7 @@ export function parseSidebar(html) {
       const contextBefore=html.slice(Math.max(0,item.index-1800),item.index);
       const contextAfter=html.slice(item.index,Math.min(html.length,item.index+500));
       out.push({label:definition.label+': '+item.title,url:item.href,
-        image:imageFrom(anchorBlock)||linkedImageNear(block,item.index-position.start,2600)||imageFrom(divBlockAt(html,item.index))||imageFrom(contextBefore)||imageFrom(contextAfter),
+        image:imageFrom(anchorBlock)||linkedImageNear(bestBlock,item.index-bestStart,2600)||imageFrom(divBlockAt(html,item.index))||imageFrom(contextBefore)||imageFrom(contextAfter),
         id:Number(item.id)});
       if(seen.size>=12)break;
     }
