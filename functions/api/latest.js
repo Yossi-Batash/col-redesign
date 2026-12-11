@@ -14,7 +14,8 @@ export async function onRequestGet(context) {
       const parsed=parseList(html),sitemapItems=parseNewsSitemap(sitemap.html||''),dates=new Map(sitemapItems.filter(x=>x.id&&x.dateText).map(x=>[String(x.id),x.dateText])),sitemapTitles=new Map(sitemapItems.filter(x=>x.id&&x.title).map(x=>[String(x.id),x.title]));
       const items=parsed.items.map(item=>({...item,datePublished:item.datePublished||dates.get(String(item.id))||''})).sort((a,b)=>{const da=Date.parse(a.datePublished||'')||0,db=Date.parse(b.datePublished||'')||0;return db-da;});
       const homeSidebar=parseSidebar(homeHtml);
-      const videoSidebar=parseSidebar(videoPage.html||'').filter(item=>/^סרטונים אחרונים:/.test(String(item.label||'')));
+      const parsedVideoSidebar=parseSidebar(videoPage.html||'');
+      const videoSidebar=parsedVideoSidebar.filter(item=>/^סרטונים אחרונים:/.test(String(item.label||'')));
       const sidebar=[...homeSidebar.filter(item=>!/^סרטונים אחרונים:/.test(String(item.label||''))),...(videoSidebar.length?videoSidebar:homeSidebar.filter(item=>/^סרטונים אחרונים:/.test(String(item.label||''))))];
       const sidebarArticleIds=[...new Set(sidebar.map(item=>item.id).filter(Boolean).map(String))];
       const sidebarArticles=new Map(await Promise.all(sidebarArticleIds.map(async id=>{try{const {html:articleHtml}=await fetchCol('/news/'+id);return [id,parseArticle(articleHtml,id)];}catch{return [id,null];}})));
@@ -30,6 +31,7 @@ export async function onRequestGet(context) {
         count: parsed.items.length, cached: false,
         sidebar, shluchimStory: parseShluchimStory(homeHtml),
         source: 'https://col.org.il',
+        ...(url.searchParams.has('debug')?{debug:{videoHtmlLength:String(videoPage.html||'').length,videoHeadings:[...(String(videoPage.html||'').matchAll(/<h[1-6]\\b[^>]*>([\\s\\S]*?)<\\/h[1-6]>/gi))].map(match=>match[1].replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()).filter(text=>/סרטונים אחרונים|הכי נצפים/.test(text)),videoHrefs:[...(String(videoPage.html||'').matchAll(/href=["']([^"']*video[^"']*)["']/gi))].slice(0,20).map(match=>match[1]),videoParsed:parsedVideoSidebar.map(item=>({label:item.label,id:item.id,url:item.url})),homeParsed:homeSidebar.map(item=>({label:item.label,id:item.id,url:item.url}))}}:{}),
       });
     }, 45);
   } catch (err) {
