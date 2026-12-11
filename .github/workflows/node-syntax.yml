@@ -103,6 +103,8 @@ jobs:
           if(new Set(mazalImageKeys).size!==mazalImageKeys.length)fail('Shidduch cards must not reuse the same image');
           if((feed.items||[]).length<3)fail('feed must expose at least three genuine feed items; got '+(feed.items||[]).length);
           if(!String(article27.bodyHtml||'').replace(/<[^>]+>/g,'').trim())fail('article 184830 has no parsed body text');
+          const article184830Text=String(article27.bodyHtml||'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
+          if(article184830Text!=="דודי קפלר פוגש בטומסק את יוסף, שאוהב סופגניות, ומציג דרכו את מה שהוא מכנה 'חינוך יהודי של חב\"ד בסיביר'.")fail('article 184830 body differs from the complete one-sentence source text: '+article184830Text);
           if(!String(articleExtra.bodyHtml||'').replace(/<[^>]+>/g,'').trim()&&!String(articleExtra.excerpt||'').trim()&&String(articleExtra.title||'').length<80)fail('article 184833 has no visible source text');
           if(article27.series?.length!==11||article27.series.some((item,i)=>item.number!==17+i))fail('Tomsk article rail must contain linked episodes 17–27');
           if(!article27.video||!/^https:\/\/media\.col\.org\.il\/.*\.mp4(?:[?#]|$)/i.test(article27.video))fail('article video src must be the direct MP4 URL, not a player page');
