@@ -302,7 +302,8 @@ export function parseArticle(html, id) {
   const allMediaHtml = html;
   const videoM = allMediaHtml.match(/<(?:iframe|video)\b[^>]*(?:src|data-src)=["'](https?:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/(?:embed\/|watch\?v=)[^"']+)["']/i)
     || mediaSection.match(/<(?:iframe|video)[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
-    || allMediaHtml.match(/<source[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+\.(?:mp4|webm)(?:\?[^"']*)?)["']/i);
+    || allMediaHtml.match(/<(?:source|video)\b[^>]*(?:src|data-src)=["']((?:https?:)?\/\/[^"']+\.(?:mp4|webm|m3u8)(?:\?[^"']*)?|\/[^"']+\.(?:mp4|webm|m3u8)(?:\?[^"']*)?)["']/i)
+    || allMediaHtml.match(/<(?:iframe|video)\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
   const directAudioM = allMediaHtml.match(/<audio\b[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
     || allMediaHtml.match(/<audio\b[^>]*>[\s\S]{0,1800}?<source\b[^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i)
     || allMediaHtml.match(/<source\b[^>]*type=["']audio\/[^"']+["'][^>]*(?:src|data-src)=["'](https?:\/\/[^"']+)["']/i);
