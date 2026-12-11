@@ -214,7 +214,7 @@ async function renderHome() {
       mediaWidget('סרטונים אחרונים', widgetItems('סרטונים')) +
       mediaWidget('היום בהיסטוריה', widgetItems('היום לפני')) + '</aside></div>';
     wireFeedCarousel(heroFeed);
-    wireStoryWidget(storyItems);
+    wireStoryWidget(storyItems);\n     wireMazalShidduch(mazalItems);
     wireSidebarZmanim();
     // Secondary panels load after the first screen is interactive.
     feedPromise.then((data) => {
@@ -232,8 +232,8 @@ async function renderHome() {
     mazalPromise.then((data)=>{
       const section=[...document.querySelectorAll('.home-sidebar .sidebar-widget')].find((node)=>node.querySelector('h3')?.textContent.trim()==='מזל טוב');
       if(!section)return;
-      const list=(data.items||[]).slice(0,6);
-      section.innerHTML='<h3>מזל טוב</h3>'+(list.length?list.map((item)=>'<article class="sidebar-mazal">'+(item.image?'<img src="'+esc(item.image)+'" alt="" loading="lazy">':'')+'<p>'+mazalTextHTML({text:clipText(item.text,115),emphasis:item.emphasis})+'</p></article>').join(''):'<p class="source-note">אין כרגע ברכות זמינות במקור.</p>')+'<a href="#/mazal-tov">לכל הברכות ←</a>';
+      const list=(data.items||[]).filter(item=>item.type==='shidduch'&&item.image).slice(0,12);
+      section.outerHTML=mazalShidduchMarkup(list);wireMazalShidduch(list);
     });
     eventsPromise.then((data)=>{
       const sections=[...document.querySelectorAll('.home-sidebar .sidebar-widget')];
@@ -429,12 +429,12 @@ const ZMAN_CITIES = [
 ];
 const ZMAN_ROWS = [['עלות השחר','Alos16Point1Degrees'],['טלית ותפילין','Misheyakir11Point5Degrees'],['הנץ החמה','Sunrise'],['סוף זמן קריאת שמע (מג״א)','SofZmanShmaMGA72Minutes'],['סוף זמן קריאת שמע (גר״א)','SofZmanShmaGRA'],['סוף זמן תפילה (מג״א)','SofZmanTfilaMGA72Minutes'],['סוף זמן תפילה (גר״א)','SofZmanTfilaGRA'],['חצות היום','Chatzos'],['מנחה גדולה','MinchaGedola'],['מנחה קטנה','MinchaKetana'],['פלג המנחה','PlagHamincha'],['שקיעת החמה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];
 function sidebarZmanimMarkup() {
- return '<div class="sidebar-zmanim-controls"><label>עיר<select id="homeZmanCity">'+ZMAN_CITIES.map(c=>'<option value="'+esc(c.name)+'">'+esc(c.name)+'</option>').join('')+'</select></label><div class="zmanim-tabs"><button type="button" class="active" data-home-zman-day="0">היום</button><button type="button" data-home-zman-day="1">מחר</button></div></div><div id="homeZmanDate" class="sidebar-zmanim-date"></div><div id="homeZmanResult" class="sidebar-zmanim-grid"></div>';
+ return '<div class="sidebar-zmanim-place" id="sidebarZmanimPlace"></div><div class="sidebar-zmanim-controls"><label>עיר<select id="homeZmanCity">'+ZMAN_CITIES.map(c=>'<option value="'+esc(c.name)+'">'+esc(c.name)+'</option>').join('')+'</select></label><div class="zmanim-tabs"><button type="button" class="active" data-home-zman-day="0">היום</button><button type="button" data-home-zman-day="1">מחר</button></div></div><div id="homeZmanDate" class="sidebar-zmanim-date"></div><div id="homeZmanResult" class="sidebar-zmanim-grid"></div>';
 }
 function wireSidebarZmanim(){
  const select=$('#homeZmanCity'),result=$('#homeZmanResult');if(!select||!result)return;let city=cityByName(select.value),offset=0;
- const draw=()=>{const date=dateInZone(city.tz,offset);$('#homeZmanDate').textContent=hebrewDate(date)+' · '+city.name;if(!window.KosherZmanim?.getZmanimJson){result.textContent='ספריית זמני היום לא נטענה.';return;}
- try{const data=window.KosherZmanim.getZmanimJson({date,timeZoneId:city.tz,locationName:city.name,latitude:city.lat,longitude:city.lon,elevation:0,complexZmanim:true}),times=data.Zmanim||data.BasicZmanim||{};result.innerHTML=ZMAN_ROWS.map(r=>'<div><span>'+r[0]+'</span><strong>'+zmanTime(times[r[1]],city.tz)+'</strong></div>').join('');}catch{result.textContent='לא ניתן לחשב זמני יום למיקום זה.';}};
+ const draw=()=>{const date=dateInZone(city.tz,offset),nowLabel=new Intl.DateTimeFormat('he-IL',{timeZone:city.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()),zoneLabel=new Intl.DateTimeFormat('en',{timeZone:city.tz,timeZoneName:'short'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName')?.value||'';$('#sidebarZmanimPlace').textContent=city.name+' · '+nowLabel+' · '+(/GMT\\+2|UTC\\+2/.test(zoneLabel)?'שעון חורף':'שעון קיץ');$('#homeZmanDate').textContent=hebrewDate(date);if(!window.KosherZmanim?.getZmanimJson){result.textContent='ספריית זמני היום לא נטענה.';return;}
+ try{const get=day=>window.KosherZmanim.getZmanimJson({date:day,timeZoneId:city.tz,locationName:city.name,latitude:city.lat,longitude:city.lon,elevation:0,complexZmanim:true}),data=get(date),times=data.Zmanim||data.BasicZmanim||{},rows=[['הנץ החמה','Sunrise'],['שקיעה','Sunset'],['צאת הכוכבים','TzaisGeonim8Point5Degrees']];result.innerHTML=rows.map(r=>'<div><span>'+r[0]+'</span><strong>'+zmanTime(times[r[1]],city.tz)+'</strong></div>').join('');const day=date.getDay(),toFriday=day===5?0:(5-day+7)%7,shabbatDate=dateInZone(city.tz,offset+toFriday),shabbat=get(shabbatDate),st=shabbat.Zmanim||shabbat.BasicZmanim||{};result.insertAdjacentHTML('beforeend','<div class="sidebar-shabbat"><strong>השבת הקרובה</strong><span>הדלקת נרות · '+zmanTime(st.CandleLighting,city.tz)+'</span><span>צאת השבת · '+zmanTime(st.TzaisGeonim8Point5Degrees||st.Tzais,city.tz)+'</span></div>');}catch{result.textContent='לא ניתן לחשב זמני יום למיקום זה.';}};
  select.addEventListener('change',()=>{city=cityByName(select.value);draw();});
  document.querySelectorAll('[data-home-zman-day]').forEach(b=>b.addEventListener('click',()=>{offset=Number(b.dataset.homeZmanDay);document.querySelectorAll('[data-home-zman-day]').forEach(x=>x.classList.toggle('active',x===b));draw();}));draw();
 }
