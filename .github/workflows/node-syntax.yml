@@ -284,6 +284,8 @@ jobs:
             await page.setViewportSize({width:1920,height:1080});
             await page.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#storyWidget .story-all',{timeout:10000});
+            const homeEpisodeThumbWidth=await page.locator('#storyWidget .story-episode-thumb img').first().evaluate(image=>Math.round(image.getBoundingClientRect().width));
+            if(homeEpisodeThumbWidth!==180)throw new Error('homepage story episode thumbnail must render at exactly 180px: '+homeEpisodeThumbWidth);
             await page.locator('#storyWidget .story-all').click();
             await page.waitForTimeout(5000);
             if(!(await page.locator('#storyFeedScroll .story-feed-item').count()))throw new Error('full story route did not render: '+(await page.locator('#app').innerText().catch(()=>''))+' | pageErrors='+errors.join(' | '));
@@ -293,6 +295,11 @@ jobs:
             await page.waitForFunction(()=>{const scroller=document.querySelector('#storyFeedScroll');return scroller&&scroller.scrollTop>scroller.clientHeight*.8;},null,{timeout:6000});
             const storyAfter=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll');return {scrollTop:scroller?.scrollTop,clientHeight:scroller?.clientHeight,activeIndex:Math.round((scroller?.scrollTop||0)/(scroller?.clientHeight||1))};});
             if(storyAfter.activeIndex!==1)throw new Error('desktop wheel did not advance to the next full-screen episode: '+JSON.stringify(storyAfter));
+            await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story/184789',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
+            await page.waitForTimeout(1200);
+            const deepStory=await page.evaluate(async()=>{const response=await fetch('/api/shluchim-story'),data=await response.json(),items=(data.items||[]).filter(item=>item.video||item.image).sort((a,b)=>Number(b.number||0)-Number(a.number||0)),expectedIndex=items.findIndex(item=>String(item.id)==='184789'),scroller=document.querySelector('#storyFeedScroll'),visibleIndex=Math.round((scroller?.scrollTop||0)/Math.max(1,scroller?.clientHeight||1));return {expectedIndex,visibleIndex,counter:document.querySelector('#storyFeedCounter')?.textContent,episode:scroller?.querySelectorAll('.story-feed-item')[visibleIndex]?.querySelector('.story-feed-caption>span')?.textContent||''};});
+            if(deepStory.expectedIndex<0||deepStory.visibleIndex!==deepStory.expectedIndex||!deepStory.episode.includes('פרק 17'))throw new Error('direct episode deep link did not open episode 17: '+JSON.stringify(deepStory));
             await page.goto(process.env.PREVIEW_URL+'/#/article/184830',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.article-series-rail',{timeout:15000});
             await page.waitForSelector('video.article-video',{timeout:10000});
