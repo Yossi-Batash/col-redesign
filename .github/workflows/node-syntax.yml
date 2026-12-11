@@ -112,9 +112,13 @@ jobs:
           for(const [name,buffer,size] of [['192',png192,192],['512',png512,512]]){const dimensions=pngSize(buffer);if(dimensions.signature!=='89504e470d0a1a0a'||dimensions.width!==size||dimensions.height!==size)fail(name+' PWA icon is not a valid '+size+'x'+size+' PNG');}
           if((feed.items||[]).length<25||(feed.items||[]).length>30)fail('homepage feed rail should expose 25–30 real cards; got '+(feed.items||[]).length);
           if((feed.items||[]).some(item=>!item.city||!item.dateText||!item.image))fail('every homepage feed card must include a location, relative time and thumbnail');
+          if(!(feed.items||[]).some(item=>(item.gallery||[]).length>0))fail('feed must expose source article gallery images, not empty galleries');
+          if((feed.items||[]).some(item=>!Array.isArray(item.gallery)))fail('every feed item must expose a gallery array');
           if((feed.items||[]).some(item=>String(item.id)==='184637'))fail('most-viewed article 184637 leaked into homepage feed');
           if((feed.items||[]).some(item=>['184841','184826','184819','184837','184838','184839','184830','184816','184818','184817'].includes(String(item.id))))fail('regular articles or story episodes leaked into the genuine feed');
           if((feed.items||[]).filter(item=>item.city).length<1)fail('genuine feed items must retain location metadata');
+          const mostViewed=(latest.sidebar||[]).find(item=>/184637/.test(String(item.url||'')));
+          if(mostViewed&&!mostViewed.image&&!mostViewed.thumbnail&&!mostViewed.img&&!mostViewed.photo)fail('most-viewed article 184637 has no thumbnail field in the rendered source payload');
           const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
           const weddingKeys=(events.weddings||[]).map(item=>norm(item.couple||item.title)+'|'+norm([item.date,item.hall,item.city].join('|'))).filter(Boolean);
           if((events.weddings||[]).some(item=>!/חתונת|שמחת נישואי/.test(String(item.couple||''))))fail('non-wedding weekday or memorial entries leaked into wedding calendar');
@@ -224,7 +228,7 @@ jobs:
             const beforeProgress=await page.evaluate(()=>({cards:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.querySelector('a.feed-slide-link')?.getAttribute('href')||''),page:document.querySelector('#feedCarouselPage')?.textContent||''}));
             await page.waitForTimeout(4300);
             const afterProgress=await page.evaluate(()=>({cards:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.querySelector('a.feed-slide-link')?.getAttribute('href')||''),page:document.querySelector('#feedCarouselPage')?.textContent||''}));
-            if(beforeProgress.cards[0]===afterProgress.cards[0]||!/^\\d+ \/ 28$/.test(afterProgress.page)||Number(afterProgress.page.split(' / ')[0])!==Number(beforeProgress.page.split(' / ')[0])+1)throw new Error('sequential feed card and item counter did not advance after four seconds: '+JSON.stringify({beforeProgress,afterProgress}));
+            if(beforeProgress.cards[0]===afterProgress.cards[0]||!/^\d+ \/ 28$/.test(afterProgress.page)||Number(afterProgress.page.split(' / ')[0])!==Number(beforeProgress.page.split(' / ')[0])+1)throw new Error('sequential feed card and item counter did not advance after four seconds: '+JSON.stringify({beforeProgress,afterProgress}));
             if(mobileCarousel.dots>1){
               await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,pointerType:'touch',clientX:310,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'touch',clientX:180,clientY:302}));});
               await page.waitForTimeout(150);
