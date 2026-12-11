@@ -858,3 +858,6 @@ html,body { max-width:100%; overflow-x:clip; }
 .footer-grid nav .footer-links{margin-top:0}
 .footer-bottom{width:100%;max-width:none;padding-inline:18px}
 @media(max-width:900px){.footer-grid{grid-template-columns:minmax(0,1fr)!important;gap:14px}.footer-grid nav{flex-direction:row;flex-wrap:wrap}.footer-grid>div{width:100%}}
+.home-loading-compact{display:flex;align-items:center;gap:12px;min-height:46px;margin:8px 0 14px;padding:6px 0;color:var(--muted)}
+.home-loading-compact h1{margin:0;font-size:1.15rem;font-weight:850;color:var(--ink)}
+.home-loading-compact p{margin:0;font-size:.82rem}
