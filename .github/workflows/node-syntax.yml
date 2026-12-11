@@ -10,6 +10,7 @@ on:
       - fix/col-round-3-production-audit-pr8
       - fix/col-round-4-event-layout-media
       - fix/col-round-5-production-polish
+      - fix/col-round-6-home-article-pwa-stories
   pull_request:
     branches:
       - main
