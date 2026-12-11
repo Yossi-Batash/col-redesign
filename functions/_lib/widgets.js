@@ -17,8 +17,8 @@ function divBlockAt(html, index) {
 }
 
 function imageFrom(block) {
-  const source=String(block||'');
-  const candidates=[];
+  const source=String(block||''),candidates=[];
+  for(const anchor of source.matchAll(/<a\b[^>]*href=["']([^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>/gi))candidates.push(anchor[1]);
   for(const tag of source.matchAll(/<(?:img|source)\b[^>]*>/gi)){
     const attrs=tag[0];
     const value=attrs.match(/\b(?:data-src|data-lazy-src|data-original|src)=["']([^"']+)["']/i)?.[1];
