@@ -162,7 +162,7 @@ async function loadTicker() {
 
 /* ---------- home ---------- */
 function feedItemImages(item){const clean=url=>String(url||'').split('#')[0].split('?')[0].toLowerCase();return [...new Map([item.image,...(item.gallery||[])].filter(Boolean).map(url=>[clean(url),url])).values()];}
-function feedSlotMarkup(item,slot,imageIndex=0){const images=feedItemImages(item),image=images[imageIndex]||item.image||'',segments=Array.from({length:images.length},(_,i)=>'<i class="'+(i<imageIndex?'seen':i===imageIndex?'active':'')+'"></i>').join(''),when=item.datePublished?relTime(item.datePublished):(String(item.dateText||'').match(/לפני|אתמול|עכשיו/)?item.dateText:(displayHebrewDate(item.dateText)||''));return '<article class="feed-slide"><a class="feed-slide-link" href="/article/'+item.id+'"><div class="feed-slide-image">'+(image?'<img src="'+esc(image)+'" alt="" loading="lazy">':'<span>COL</span>')+'</div><div class="feed-slide-progress">'+segments+'</div><div class="feed-slide-meta"><span>'+(item.city?'<b>📍 '+esc(item.city)+'</b>':'')+'</span><time>'+esc(when)+'</time></div><p>'+esc(item.excerpt||item.title||'')+'</p></a></article>';}
+function feedSlotMarkup(item,slot,imageIndex=0){const images=feedItemImages(item),image=images[imageIndex]||item.image||'',isActive=window.__colFeedActiveSlot===slot,segments=Array.from({length:images.length},(_,i)=>'<i class="'+(i<imageIndex?'seen':i===imageIndex?(isActive?'active':'waiting'):'')+'"></i>').join(''),when=item.datePublished?relTime(item.datePublished):(String(item.dateText||'').match(/לפני|אתמול|עכשיו/)?item.dateText:(displayHebrewDate(item.dateText)||''));return '<article class="feed-slide" data-feed-slot="'+slot+'" data-image-index="'+imageIndex+'"><a class="feed-slide-link" href="/article/'+item.id+'"><div class="feed-slide-image">'+(image?'<img src="'+esc(image)+'" alt="" loading="lazy">':'<span>COL</span>')+'</div><div class="feed-slide-progress">'+segments+'</div><div class="feed-slide-meta"><span>'+(item.city?'<b>📍 '+esc(item.city)+'</b>':'')+'</span><time>'+esc(when)+'</time></div><p>'+esc(item.excerpt||item.title||'')+'</p></a></article>';}
 function uniqueFeedSlides(items){const seen=new Set(),out=[];const key=url=>String(url||'').split('#')[0].split('?')[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\.(jpe?g|png|webp)$/i,'.$1').replace(/\/(?:thumb|thumbnail|small|blur|lowres|lazy)\//gi,'/').toLowerCase();const placeholder=url=>/(?:placeholder|no[-_]?image|blank|share_arrow|sprite|blurhash|loading|default[-_]?image|blur|lowres|lazy|transparent|pixel|tiny|1x1|banners?_payed_links|whats?app|wa[_-]?logo|advert|promo)/i.test(String(url||''))||/^data:image/i.test(String(url||''));for(const item of items||[]){if(!item||item.id==null)continue;const images=feedItemImages(item).filter(url=>!placeholder(url)&&!seen.has(key(url)));const primary=images[0]||'';if(!primary)continue;images.forEach(url=>seen.add(key(url)));out.push({...item,image:primary,gallery:images.slice(1)});if(out.length>=30)break;}return out;}
 function feedCarouselMarkup(items){
  const slides=uniqueFeedSlides(items),visible=Math.min(3,slides.length),pages=Math.ceil(slides.length/3);
@@ -180,7 +180,7 @@ function wireFeedCarousel(items){
  const paint=i=>{const item=slides[indices[i]],holder=track.children[i];if(item&&holder)holder.outerHTML=feedSlotMarkup(item,i,images[i]);};
  const setBase=n=>{
    stop();base=Math.max(0,Math.min(max,n));
-   indices=Array.from({length:visible},(_,i)=>base+i);images=Array(visible).fill(0);slot=0;
+   indices=Array.from({length:visible},(_,i)=>base+i);images=Array(visible).fill(0);slot=0;window.__colFeedActiveSlot=0;
    for(let i=0;i<visible;i++)paint(i);
    dots.forEach((dot,i)=>dot.classList.toggle('active',i===Math.ceil(base/3)));
    start();
@@ -190,8 +190,9 @@ function wireFeedCarousel(items){
    if(!item){slot=(slot+1)%visible;return;}
    const gallery=feedItemImages(item);
    if(images[slot]+1<gallery.length){images[slot]++;paint(slot);return;}
-   slot++;
-   if(slot>=visible){setBase(base>=max?0:Math.min(max,base+3));}
+   images[slot]=gallery.length;paint(slot);slot++;
+   if(slot>=visible){setBase(base>=max?0:Math.min(max,base+3));return;}
+   window.__colFeedActiveSlot=slot;paint(slot);
  };
  const start=()=>{stop();timer=setInterval(advance,4000);window.__colFeedTimers=[timer];};
  $('[data-feed-prev]')?.addEventListener('click',()=>setBase(base-3));
