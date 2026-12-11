@@ -63,10 +63,13 @@ export function parseSidebar(html) {
     const positions=headingPositions.length?headingPositions.map(item=>({start:item.end,headingIndex:item.index})):
       definition.markers.flatMap(marker=>[...html.matchAll(new RegExp(marker,'g'))].map(match=>({start:match.index+marker.length,headingIndex:match.index})));
     for(const position of positions){
-      const nextHeading=headings.find(item=>item.index>position.headingIndex);
-      const nextMarkerPositions=boundaryMarkers.map(marker=>html.indexOf(marker,position.start)).filter(index=>index>position.start);
+      const nextMarkerPositions=boundaryMarkers.map(marker=>html.indexOf(marker,position.start)).filter(index=>{
+        if(index<=position.start)return false;
+        const open=html.lastIndexOf('<a',index),close=html.lastIndexOf('</a>',index);
+        return open<=close;
+      });
       const nextBoundary=nextMarkerPositions.length?Math.min(...nextMarkerPositions):html.length;
-      const end=Math.min(html.length,position.start+18000,headingPositions.length?(nextHeading?.index??html.length):nextBoundary);
+      const end=Math.min(html.length,position.start+18000,nextBoundary);
       const block=html.slice(position.start,end);
       const matches=[...block.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
       const usable=matches.map(match=>{
