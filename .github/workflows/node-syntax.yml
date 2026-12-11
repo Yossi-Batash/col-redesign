@@ -223,8 +223,25 @@ jobs:
             await page.waitForFunction(()=>document.querySelectorAll('#feedNewsGrid a[href^="/article/"]').length>0,{timeout:12000});
             const feedCount=await page.locator('#feedNewsGrid a[href^="/article/"]').count();
             if(!feedCount)throw new Error('/feed remained empty after first load');
+            await page.setViewportSize({width:390,height:844});
+            await page.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#mobileBottomNav');
+            const bottomNav=await page.evaluate(()=>{const nav=document.querySelector('#mobileBottomNav'),r=nav.getBoundingClientRect(),links=[...nav.querySelectorAll('a')];return {display:getComputedStyle(nav).display,left:r.left,right:r.right,width:r.width,center:Math.abs((r.left+r.right)/2-innerWidth/2),radius:getComputedStyle(links[0]).borderRadius,labels:links.map(x=>x.textContent.trim())};});
+            if(bottomNav.display==='none'||bottomNav.center>3||bottomNav.labels.join('|')!=='בית|פיד')throw new Error('mobile bottom nav is missing or not centered: '+JSON.stringify(bottomNav));
+            await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
+            const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||''};});
+            if(storyBefore.count!==27||storyBefore.first!=='0'||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video)throw new Error('full-screen story feed order/header/video is incorrect: '+JSON.stringify(storyBefore));
+            await page.mouse.move(900,400);await page.mouse.wheel(0,650);
+            await page.waitForFunction(()=>document.querySelector('#storyFeedScroll')?.scrollTop>50,{timeout:5000});
+            const storyAfter=await page.evaluate(()=>({scrollTop:document.querySelector('#storyFeedScroll')?.scrollTop,active:document.querySelector('.story-feed-item[style*=""]')?.dataset.storyIndex}));
+            if(storyAfter.scrollTop<=50)throw new Error('desktop wheel did not advance the vertical story feed');
+            await page.goto(process.env.PREVIEW_URL+'/#/article/184830',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('.article-series-rail',{timeout:15000});
+            const series=await page.evaluate(()=>{const rail=document.querySelector('.article-series-rail'),cards=[...rail.querySelectorAll('a.article-series-item')],prev=document.querySelector('.article-series-previous')?.textContent||'';return {count:cards.length,width:Math.round(cards[0]?.getBoundingClientRect().width||0),flex:getComputedStyle(rail).flexDirection,allLinks:cards.every(x=>x.tagName==='A'&&x.href.includes('/article/')),previous:prev};});
+            if(series.count!==11||series.width<160||series.width>200||series.flex!=='row'||!series.allLinks||!series.previous.includes('נובוסיבירסק (10)')||!series.previous.includes('אומסק (6)'))throw new Error('article episode rail/previous series is incorrect: '+JSON.stringify(series));
             if(errors.length)throw new Error('Browser JavaScript errors: '+errors.join(' | '));
-            console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,pageErrors:errors.length}));
+            console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,bottomNav,storyBefore,storyAfter,series,pageErrors:errors.length}));
             await browser.close();
           })().catch(error=>{console.error(error);process.exit(1);});
           NODE
