@@ -231,12 +231,10 @@ function candidateBlocks(html, markers) {
 }
 
 export function parseMazlat(html) {
-  const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.block.length-b.block.length);
-  const imageLinks=[
-    ...[...html.matchAll(/<a\b[^>]*href=["']([^"']*media\.col\.org\.il\/files\/uploads\/default\/2026\/12\/mazal_[^"']+\.jpe?g(?:[?#][^"']*)?)["'][^>]*>/gi)].map(match=>({index:match.index,url:match[1]})),
-    ...[...html.matchAll(/<img\b[^>]*(?:src|data-src)=["']([^"']*media\.col\.org\.il\/files\/uploads\/default\/2026\/12\/mazal_[^"']+\.jpe?g(?:[?#][^"']*)?)["'][^>]*>/gi)].map(match=>({index:match.index,url:match[1]})),
-  ].map(item=>({index:item.index,url:item.url.startsWith('//')?'https:'+item.url:item.url.startsWith('/')?ORIGIN+item.url:item.url}))
-    .filter((item,index,all)=>/^https?:\/\//i.test(item.url)&&all.findIndex(other=>other.url===item.url)===index)
+  const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.index-b.index);
+  const imageLinks=[...html.matchAll(/(?:https?:)?\/\/media\.col\.org\.il\/files\/uploads\/[^"'()<>\s]*mazal_[^"'()<>\s]+\.jpe?g(?:\?[^"'()<>\s]*)?/gi)]
+    .map(match=>({index:match.index,url:match[0].startsWith('//')?'https:'+match[0]:match[0]}))
+    .filter((item,index,all)=>all.findIndex(other=>other.url===item.url)===index)
     .sort((x,y)=>x.index-y.index);
   const items=[],seen=new Set(),usedImages=new Set();
   for(const candidate of candidates){
@@ -250,11 +248,11 @@ export function parseMazlat(html) {
     const dateMatch=text.match(/(?:היום|אתמול|לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|(?:יום\s+)?[א-ת״׳'"]{2,12}\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:[א-ת״׳'"]+\s+){1,3}תשפ[״׳]?[א-ת״׳'"]+)/);
     const idMatch=candidate.block.match(/(?:data-id|id)=["'](\d+)["']/);
     const at=Number.isFinite(candidate.index)?candidate.index:html.indexOf(candidate.block);
-    const linked=imageLinks.filter(item=>!usedImages.has(item.url)).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0];
-    const linkedImage=linked&&Math.abs(linked.index-at)<=5200?linked:null;
+    const linked=type==='shidduch'?imageLinks.filter(item=>!usedImages.has(item.url)).sort((x,y)=>Math.abs(x.index-at)-Math.abs(y.index-at))[0]:null;
+    const linkedImage=linked&&Math.abs(linked.index-at)<=14000?linked:null;
     if(linkedImage)usedImages.add(linkedImage.url);
     const inline=imageFrom(candidate.block);
-    const image=linkedImage?.url|| (inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
+    const image=linkedImage?.url|| (type==='shidduch'&&inline&&!/(?:share_arrow_close|share_arrow|sprite|placeholder|logo)/i.test(inline)?inline:null);
     items.push({
       id:idMatch?idMatch[1]:'mazal-'+items.length+'-'+normalized.length,
       text,type,city:cityFromText(text),dateText:dateMatch?dateMatch[0]:'',
