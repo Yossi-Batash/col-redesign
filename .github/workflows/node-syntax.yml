@@ -272,6 +272,10 @@ jobs:
               if(storyRail.count<11||storyRail.width!==124||!storyRail.images||!storyRail.horizontal||!storyRail.counts.includes('(10)')||!storyRail.counts.includes('(6)'))throw new Error('homepage story rail thumbnails/counts are missing: '+JSON.stringify(storyRail));
               const storyControls=await page.evaluate(()=>({counter:document.querySelector('#storyWidget [data-story-counter]')?.textContent,buttons:document.querySelectorAll('#storyWidget [data-story-prev],#storyWidget [data-story-next]').length,seriesRows:getComputedStyle(document.querySelector('#storyWidget .story-series-counts')).flexWrap,secondCard:document.querySelectorAll('#storyWidget .story-episode-thumb')[1]?.getBoundingClientRect().right<=document.querySelector('#storyWidget .story-episode-rail').getBoundingClientRect().right}));
               if(storyControls.counter!=='1 / 27'||storyControls.buttons!==2||storyControls.seriesRows!=='nowrap'||!storyControls.secondCard)throw new Error('homepage story widget controls, counts or complete rail cards are incorrect: '+JSON.stringify(storyControls));
+              await page.locator('#storyWidget [data-story-next]').click();
+              if(await page.locator('#storyWidget [data-story-counter]').textContent()!=='2 / 27')throw new Error('homepage story widget next arrow did not advance its own counter');
+              await page.locator('#storyWidget [data-story-prev]').click();
+              if(await page.locator('#storyWidget [data-story-counter]').textContent()!=='1 / 27')throw new Error('homepage story widget previous arrow did not return to the first episode');
             }
             const widths=[];for(const width of [500,768,981,1200,1500,1735]){await page.setViewportSize({width,height:900});widths.push(await page.evaluate(()=>({width:innerWidth,layoutColumns:getComputedStyle(document.querySelector('.home-layout')).gridTemplateColumns.split(' ').length,mainWidth:Math.round(document.querySelector('.home-main').getBoundingClientRect().width),sidebarWidth:Math.round(document.querySelector('.home-sidebar').getBoundingClientRect().width),mainLeft:Math.round(document.querySelector('.home-main').getBoundingClientRect().left),sidebarLeft:Math.round(document.querySelector('.home-sidebar').getBoundingClientRect().left)})));}
             if(widths.filter(x=>x.width>=981).some(x=>x.layoutColumns!==2||x.mainWidth<450||x.sidebarWidth<250))throw new Error('responsive desktop sidebar/grid widths are incorrect: '+JSON.stringify(widths));
@@ -318,13 +322,13 @@ jobs:
             await page.waitForFunction(()=>location.pathname==='/'&&location.hash==='#/mazal-tov',{timeout:8000});
             await page.waitForSelector('#mazalGrid',{timeout:12000});
             const footerRoute=await page.evaluate(()=>({pathname:location.pathname,hash:location.hash,heading:document.querySelector('.page-head h1')?.textContent||''}));
-            if(footerRoute.pathname!=='/'||footerRoute.hash!=='#/mazal-tov'||!footerRoute.heading.includes('מזל טוב'))throw new Error('footer navigation from a direct article URL did not reach the mazal page: '+JSON.stringify(footerRoute));
+            if(footerRoute.pathname!=='/'||footerRoute.hash!=='#/mazal-tov'||!footerRoute.heading.includes('מזל טוב')||!footerRoute.heading.includes('48 ברכות')||!footerRoute.heading.includes('45 עם תמונה'))throw new Error('footer navigation or mazal source/image counts are incorrect: '+JSON.stringify(footerRoute));
             const article184847=await page.evaluate(async()=>{const response=await fetch('/api/article?id=184847'),article=await response.json();return {status:response.status,title:article.title||'',bodyLength:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').trim().length,excerptLength:String(article.excerpt||'').trim().length,galleryCount:article.gallery?.length||0,image:!!article.image};});
             console.log('ARTICLE_184847_SOURCE_DIAGNOSTIC',JSON.stringify(article184847));
             await page.goto(process.env.PREVIEW_URL+'/#/podcast',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.podcast-list',{timeout:15000});
             const spotify=await page.evaluate(()=>[...document.querySelectorAll('.audio-embed iframe[src*="spotify.com/embed"]')].map(frame=>({src:frame.src,height:Math.round(frame.getBoundingClientRect().height),width:Math.round(frame.getBoundingClientRect().width)})));
-            if(spotify.some(frame=>frame.height>160||!frame.src.includes('theme=0')))throw new Error('Spotify embed is not a compact light player: '+JSON.stringify(spotify));
+            if(!spotify.length||spotify.some(frame=>frame.height>160||!frame.src.includes('theme=0')))throw new Error('Spotify embed is missing or not a compact light player: '+JSON.stringify(spotify));
             await page.goto(process.env.PREVIEW_URL+'/#/article/184830',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.article-series-rail',{timeout:15000});
             await page.waitForSelector('video.article-video',{timeout:10000});
