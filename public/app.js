@@ -166,8 +166,8 @@ function feedSlotMarkup(item,slot,imageIndex=0){const images=feedItemImages(item
 function uniqueFeedSlides(items){const seen=new Set(),out=[];const key=url=>String(url||'').split('#')[0].split('?')[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\.(jpe?g|png|webp)$/i,'.$1').replace(/\/(?:thumb|thumbnail|small|blur|lowres|lazy)\//gi,'/').toLowerCase();const placeholder=url=>/(?:placeholder|no[-_]?image|blank|share_arrow|sprite|blurhash|loading|default[-_]?image|blur|lowres|lazy|transparent|pixel|tiny|1x1|banners?_payed_links|whats?app|wa[_-]?logo|advert|promo)/i.test(String(url||''))||/^data:image/i.test(String(url||''));for(const item of items||[]){if(!item||item.id==null)continue;const images=feedItemImages(item).filter(url=>!placeholder(url)&&!seen.has(key(url)));const primary=images[0]||'';if(!primary)continue;images.forEach(url=>seen.add(key(url)));out.push({...item,image:primary,gallery:images.slice(1)});if(out.length>=30)break;}return out;}
 function feedCarouselMarkup(items){
  const slides=uniqueFeedSlides(items),visible=Math.min(3,slides.length),pages=Math.ceil(slides.length/3);
- if(!slides.length)return '<section class="home-feed"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="feed-empty" aria-live="polite">לא נמצאו עדכונים כרגע.</div></section>';
- return '<section class="home-feed"><div class="section-head"><h2>הפיד</h2><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><button class="carousel-arrow feed-arrow feed-next" data-feed-next aria-label="הבא">‹</button><div class="feed-carousel-viewport" id="feedCarouselViewport"><div class="feed-carousel-track" id="feedCarouselTrack">'+Array.from({length:visible},(_,i)=>feedSlotMarkup(slides[i],i)).join('')+'</div></div><button class="carousel-arrow feed-arrow feed-prev" data-feed-prev aria-label="הקודם">›</button><div class="feed-carousel-dots" id="feedCarouselDots">'+Array.from({length:pages},(_,i)=>'<button data-feed-dot="'+i+'" class="'+(i===0?'active':'')+'" aria-label="עמוד '+(i+1)+'"></button>').join('')+'</div></div></section>';
+ if(!slides.length)return '<section class="home-feed"><div class="section-head"><span aria-hidden="true"></span><a href="#/feed">לכל הפיד ←</a></div><div class="feed-empty" aria-live="polite">לא נמצאו עדכונים כרגע.</div></section>';
+ return '<section class="home-feed"><div class="section-head"><span aria-hidden="true"></span><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><button class="carousel-arrow feed-arrow feed-next" data-feed-next aria-label="הבא">‹</button><div class="feed-carousel-viewport" id="feedCarouselViewport"><div class="feed-carousel-track" id="feedCarouselTrack">'+Array.from({length:visible},(_,i)=>feedSlotMarkup(slides[i],i)).join('')+'</div></div><button class="carousel-arrow feed-arrow feed-prev" data-feed-prev aria-label="הקודם">›</button><div class="feed-carousel-dots" id="feedCarouselDots">'+Array.from({length:pages},(_,i)=>'<button data-feed-dot="'+i+'" class="'+(i===0?'active':'')+'" aria-label="עמוד '+(i+1)+'"></button>').join('')+'</div></div></section>';
 }
 function wireFeedCarousel(items){
  const track=$('#feedCarouselTrack'),viewport=$('#feedCarouselViewport'),dots=[...document.querySelectorAll('[data-feed-dot]')];
@@ -175,34 +175,25 @@ function wireFeedCarousel(items){
  window.__colFeedTimers?.forEach(clearInterval);
  const slides=uniqueFeedSlides(items),visible=Math.min(3,slides.length),max=Math.max(0,slides.length-visible);
  if(!slides.length)return;
- let base=0,indices=Array.from({length:visible},(_,i)=>i),images=Array(visible).fill(0),timer=null,slot=0;
+ let base=0,images=Array(visible).fill(0),timer=null;
  const stop=()=>{if(timer)clearInterval(timer);timer=null;};
- const paint=i=>{const item=slides[indices[i]],holder=track.children[i];if(item&&holder)holder.outerHTML=feedSlotMarkup(item,i,images[i]);};
- const setBase=n=>{
-   stop();base=Math.max(0,Math.min(max,n));
-   indices=Array.from({length:visible},(_,i)=>base+i);images=Array(visible).fill(0);slot=0;window.__colFeedActiveSlot=0;
-   for(let i=0;i<visible;i++)paint(i);
-   dots.forEach((dot,i)=>dot.classList.toggle('active',i===Math.ceil(base/3)));
-   start();
+ const render=()=>{
+   const indices=Array.from({length:visible},(_,i)=>(base+i)%slides.length);
+   window.__colFeedActiveSlot=0;
+   track.innerHTML=indices.map((index,slot)=>feedSlotMarkup(slides[index],slot,images[slot]||0)).join('');
+   dots.forEach((dot,i)=>dot.classList.toggle('active',i===Math.floor(base/3)));
  };
- const advance=()=>{
-   const item=slides[indices[slot]];
-   if(!item){slot=(slot+1)%visible;return;}
-   const gallery=feedItemImages(item);
-   if(images[slot]+1<gallery.length){images[slot]++;paint(slot);return;}
-   images[slot]=gallery.length;paint(slot);slot++;
-   if(slot>=visible){setBase(base>=max?0:Math.min(max,base+3));return;}
-   window.__colFeedActiveSlot=slot;paint(slot);
- };
+ const setBase=n=>{base=(n+slides.length)%slides.length;images=Array(visible).fill(0);render();};
+ const advance=()=>{setBase(base+1);};
  const start=()=>{stop();timer=setInterval(advance,4000);window.__colFeedTimers=[timer];};
- $('[data-feed-prev]')?.addEventListener('click',()=>setBase(base-3));
- $('[data-feed-next]')?.addEventListener('click',()=>setBase(base+3));
- dots.forEach(dot=>dot.addEventListener('click',()=>setBase(Number(dot.dataset.feedDot)*3)));
+ $('[data-feed-prev]')?.addEventListener('click',()=>{setBase(base-1);});
+ $('[data-feed-next]')?.addEventListener('click',()=>{setBase(base+1);});
+ dots.forEach(dot=>dot.addEventListener('click',()=>{setBase(Number(dot.dataset.feedDot)*3);}));
  let x=0,y=0,down=false;
  viewport.addEventListener('pointerdown',ev=>{if(ev.pointerType==='mouse'&&ev.button!==0)return;x=ev.clientX;y=ev.clientY;down=true;viewport.classList.add('is-dragging');try{viewport.setPointerCapture(ev.pointerId);}catch{}});
- viewport.addEventListener('pointerup',ev=>{if(!down)return;const dx=ev.clientX-x,dy=ev.clientY-y;down=false;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy))setBase(base+(dx>0?3:-3));});
+ viewport.addEventListener('pointerup',ev=>{if(!down)return;const dx=ev.clientX-x,dy=ev.clientY-y;down=false;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){setBase(base+(dx<0?1:-1));}});
  viewport.addEventListener('pointercancel',()=>{down=false;viewport.classList.remove('is-dragging');});
- setBase(0);window.addEventListener('pagehide',stop,{once:true});
+ render();start();
 }
 function storyPlayerMarkup(item,className='',withControls=true){
  let url=String(item.video||'');const cls=className?' class="'+className+'"':'';
@@ -245,7 +236,7 @@ function wireStoryWidget(items){
 }
 async function renderHome() {
   setActiveNav('#/');app.style.minHeight='';
-  app.innerHTML = '<section class="home-loading home-loading-compact" role="status"><h1>חדשות חב״ד</h1><p>מעדכן את החדשות…</p></section>';
+  app.innerHTML = '';
   try {
     const cacheKey='col-home-latest-v1';
     let cachedLatest=null;
