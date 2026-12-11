@@ -1332,3 +1332,30 @@ body.home-loading-state #app{min-height:0!important}
 /* Prioritize and soften the first viewport's news-card image placeholders. */
 .news-card .thumb{background:linear-gradient(110deg,var(--surface-2) 8%,var(--surface) 18%,var(--surface-2) 33%);background-size:200% 100%;animation:colMediaSkeleton 1.25s linear infinite}
 .news-card .thumb img{display:block;background:var(--surface-2)}
+
+
+/* PR #15 follow-up: preserve complete Hebrew headlines and announcement copy. */
+.article-head,
+.article-head h1,
+.story-feed-caption,
+.story-feed-caption h2,
+.story-episode-nav button,
+.story-episode-nav button span,
+.story-episode-thumb strong,
+.article-series-item strong,
+.mazal-card,
+.mazal-card p {
+  display:block!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  white-space:normal!important;
+  -webkit-line-clamp:unset!important;
+  -webkit-box-orient:initial!important;
+  overflow-wrap:normal!important;
+  word-break:normal!important;
+}
+.article-head h1,.story-feed-caption h2,.article-series-item strong,.story-episode-thumb strong,.mazal-card p {
+  line-height:1.55;
+}
