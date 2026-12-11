@@ -1,9 +1,9 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList, parseArticle } from '../_lib/parse.js';
+import { parseArticle } from '../_lib/parse.js';
 import { parseShluchimStory } from '../_lib/widgets.js';
 
 function normalizeMediaUrl(raw) {
-  const value=String(raw||'').trim();
+  const value=String(raw||'').trim().replace(/&amp;/g,'&').replace(/&#38;/g,'&');
   if(!value)return '';
   return value.startsWith('//')?'https:'+value:value.startsWith('/')?'https://col.org.il'+value:value;
 }
@@ -12,68 +12,100 @@ function episodeNumber(text) {
   const n=matches.length?Number(matches[matches.length-1][1]||matches[matches.length-1][2]):null;
   return Number.isInteger(n)&&n>=1&&n<=27?n:null;
 }
-function cityForEpisode(number, text) {
+function cityForEpisode(number) {
   if(number>=17&&number<=27)return 'טומסק';
   if(number>=15&&number<=16)return 'נובוסיבירסק';
   if(number>=9&&number<=14)return 'אומסק';
   if(number>=1&&number<=8)return 'נובוסיבירסק';
-  return String(text||'').match(/טומסק|נובוסיבירסק|אומסק/)?.[0]||'';
+  return '';
+}
+function articleSeriesCity(html) {
+  const match=String(html||'').match(/(?:שלוחים\s*סטורי\s*[|·-]\s*|פרקי\s*)(טומסק|נובוסיבירסק|אומסק)/i);
+  return match?.[1]||'';
+}
+function extractEpisodeLinks(html) {
+  const source=String(html||''),out=[];
+  const anchors=/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi;
+  let match;
+  while((match=anchors.exec(source))){
+    const href=match[2],id=href.match(/\/(?:news|article)\/(\d+)/)?.[1];
+    if(!id)continue;
+    const title=String(match[3]).replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/\s+/g,' ').trim();
+    const number=episodeNumber(title);
+    if(!number)continue;
+    const before=source.slice(Math.max(0,match.index-1400),match.index);
+    const headings=[...before.matchAll(/פרקי\s*(טומסק|נובוסיבירסק|אומסק)/gi)];
+    const city=headings.length?headings[headings.length-1][1]:cityForEpisode(number);
+    if(city!==cityForEpisode(number))continue;
+    out.push({id:Number(id),number,city,title});
+  }
+  return out;
 }
 function videoFromHtml(html) {
+  const source=String(html||'').replace(/&amp;/g,'&');
   const patterns=[
-    /<(?:video|source)\b[^>]*(?:src|data-src)=["']([^"']+)["']/i,
+    /<(?:video|source)\b[^>]*(?:src|data-src|data-video)=["']([^"']+)["']/i,
     /<iframe\b[^>]*(?:src|data-src)=["']([^"']+)["']/i,
     /<meta\b[^>]*(?:property|name)=["']og:video(?::url)?["'][^>]*content=["']([^"']+)["']/i,
-    /["'](?:file|videoUrl|video_url|src)["']\s*:\s*["']([^"']+\.(?:mp4|m3u8|webm)(?:\?[^"']*)?)["']/i,
+    /["'](?:file|videoUrl|video_url|src)["']\s*:\s*["']([^"']+)["']/i,
+    /(?:file|videoUrl|video_url)\s*:\s*["']([^"']+)["']/i,
   ];
-  for(const pattern of patterns){const match=String(html||'').match(pattern);if(match)return normalizeMediaUrl(match[1]);}
+  for(const pattern of patterns){
+    const match=source.match(pattern);
+    if(!match)continue;
+    const url=normalizeMediaUrl(match[1]);
+    if(/(?:\.mp4|\.m3u8|\.webm)(?:[?#]|$)|youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|player\./i.test(url))return url;
+  }
   return '';
 }
 
 export async function onRequestGet(context) {
   try {
     return await cachedEndpoint(context, async () => {
-      const [home, taggedPages] = await Promise.all([
-        fetchCol('/main'),
-        Promise.all([1,2,3,4].map(page => fetchCol('/feed?id=136389&type=tags' + (page > 1 ? '&page=' + page : '')).catch(() => ({html:''})))),
-      ]);
-      const merged = new Map();
-      const sourceItems=[...parseShluchimStory(home.html),...taggedPages.flatMap(page=>parseList(page.html||'').items||[])];
-      for(const item of sourceItems){
-        if(!item?.id)continue;
-        const title=[item.title,item.excerpt,item.tag].filter(Boolean).join(' ');
-        const detectedNumber=item.number||episodeNumber(title);
-        if(!/שלוחים\s*סטורי|טומסק|נובוסיבירסק|אומסק|קמינסקי|דודי קפלר/i.test(title)&&!detectedNumber)continue;
-        const previous=merged.get(String(item.id))||{};
-        const number=detectedNumber||previous.number||null;
-        const city=cityForEpisode(number,[item.city,previous.city,title].join(' '));
-        merged.set(String(item.id),{...previous,...item,number,city,title:item.title||previous.title||title});
-      }
-      const enriched=await Promise.all([...merged.values()].map(async item=>{
-        try{
-          const {html}=await fetchCol('/news/'+item.id);
-          const article=parseArticle(html,item.id);
-          const text=[item.title,article.title,article.excerpt,article.bodyHtml].filter(Boolean).join(' ').replace(/<[^>]+>/g,' ');
-          const number=item.number||episodeNumber(text);
-          const city=cityForEpisode(number,[item.city,text].join(' '));
-          const rawVideo=article.media?.find(x=>x.type==='video')?.url||article.video||item.video||videoFromHtml(html);
-          const image=item.image||article.image||article.gallery?.[0]||'';
-          return {...item,number,city,title:article.title||item.title,excerpt:article.excerpt||item.excerpt||'',image,video:normalizeMediaUrl(rawVideo),subtitles:article.media?.find(x=>x.type==='subtitle')?.url||'',gallery:article.gallery||[],url:'/article/'+item.id};
-        }catch{return {...item,url:'/article/'+item.id,city:cityForEpisode(item.number,item.city)};}
+      const {html:homeHtml}=await fetchCol('/main');
+      const seeds=parseShluchimStory(homeHtml).filter(item=>item?.id).slice(0,30);
+      const seedPages=await Promise.all(seeds.map(async seed=>{
+        try{return {seed,html:(await fetchCol('/news/'+seed.id)).html};}
+        catch{return {seed,html:''};}
       }));
-      const numbered=new Map();
-      const unnumbered=[];
-      for(const item of enriched){
-        if(Number.isInteger(item.number)&&item.number>=1&&item.number<=27){
-          if(!numbered.has(item.number))numbered.set(item.number,item);
-        }else unnumbered.push(item);
+      const episodes=new Map();
+      for(const {seed,html} of seedPages){
+        const pageCity=articleSeriesCity(html);
+        for(const item of extractEpisodeLinks(html)){
+          if(!episodes.has(item.number))episodes.set(item.number,item);
+        }
+        const seedNumber=Number(seed.number)||episodeNumber(seed.title);
+        if(seedNumber&&!episodes.has(seedNumber)){
+          const city=cityForEpisode(seedNumber);
+          if(city)episodes.set(seedNumber,{id:Number(seed.id),number:seedNumber,city,title:seed.title||''});
+        }
+        if(!pageCity&&seedNumber&&!episodes.has(seedNumber)){
+          const city=cityForEpisode(seedNumber);
+          if(city)episodes.set(seedNumber,{id:Number(seed.id),number:seedNumber,city,title:seed.title||''});
+        }
       }
-      const ordered=[...numbered.values()].sort((a,b)=>b.number-a.number);
-      const extras=unnumbered.filter(item=>!ordered.some(known=>String(known.id)===String(item.id))).sort((a,b)=>Number(b.id)-Number(a.id));
-      const items=[...ordered,...extras];
-      return jsonResponse({items,count:items.length,source:'https://col.org.il/main'});
-    }, 900);
-  } catch (err) {
+      const ordered=[...episodes.values()].filter(item=>item.number>=1&&item.number<=27&&item.city===cityForEpisode(item.number))
+        .sort((a,b)=>b.number-a.number).slice(0,27);
+      const pageCache=new Map(seedPages.filter(x=>x.html).map(x=>[String(x.seed.id),x.html]));
+      const items=await Promise.all(ordered.map(async item=>{
+        try{
+          let html=pageCache.get(String(item.id));
+          if(!html)html=(await fetchCol('/news/'+item.id)).html;
+          const article=parseArticle(html,item.id);
+          const directVideo=article.media?.find(media=>media.type==='video')?.url||'';
+          const video=normalizeMediaUrl(directVideo)||videoFromHtml(html);
+          return {
+            ...item,title:article.title||item.title||'שלוחים סטורי · פרק '+item.number,
+            excerpt:article.excerpt||'',image:article.image||article.gallery?.[0]||null,
+            video,city:cityForEpisode(item.number),url:'/article/'+item.id,
+          };
+        }catch{
+          return {...item,city:cityForEpisode(item.number),video:'',url:'/article/'+item.id};
+        }
+      }));
+      return jsonResponse({items,count:items.length,source:'https://col.org.il/main',expectedCount:27});
+    },900);
+  } catch(err) {
     console.error('COL /api/shluchim-story failed:',err);
     return errorResponse('לא הצלחנו לטעון את פרקי שלוחים סטורי כרגע.');
   }
