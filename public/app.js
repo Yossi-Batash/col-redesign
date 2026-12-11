@@ -257,9 +257,7 @@ async function renderHome() {
     const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
     const storyPromise = api('/api/shluchim-story').catch(() => ({items:[]}));
     const feed = await feedPromise;
-    const mazal = {items:[]};
-    const events = {weddings:[],sections:[]};
-    const storyData = {items:[]};
+    const [mazal,events,storyData] = await Promise.all([mazalPromise,eventsPromise,storyPromise]);
     const items = (latest.items || []).filter((item) => item && item.id != null).sort((a, b) => newsTimestamp(b) - newsTimestamp(a));
     if (!items.length) { app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
     const hero = latest.hero && latest.hero.id != null ? latest.hero : items[0];
