@@ -31,12 +31,14 @@ jobs:
             functions/api/article.js \
             functions/api/feed.js \
             functions/api/sitemap.js \
+            functions/api/shluchim-story.js \
             functions/api/meta.js \
             functions/api/mazlat.js \
             functions/api/events.js \
             functions/api/search/news.js \
             functions/api/search.js \
             functions/api/section.js \
-            public/app.js; do
+            public/app.js \
+            public/sw.js; do
             node --check --input-type=module < "$file"
           done
