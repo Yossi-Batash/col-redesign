@@ -12,8 +12,14 @@ export async function onRequestGet(context) {
         if (existing) {
           const unique=new Map();
           for(const paragraph of [existing.text,section.text].filter(Boolean).join('\n').split(/\n+/)){
-            const value=paragraph.trim(),key=value.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').toLowerCase();
-            if(value&&key&&!unique.has(key))unique.set(key,value);
+            const value=paragraph.trim();
+            if(!value)continue;
+            const memorial=value.replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד)\s*$/,' ').replace(/\s+/g,' ').trim();
+            const memorialParts=memorial.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
+            const key=section.key==='memorial'&&memorialParts
+              ? memorialParts[1].normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()+'|'+memorialParts[2].normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase()
+              : value.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').toLowerCase();
+            if(key&&!unique.has(key))unique.set(key,value);
           }
           existing.text=[...unique.values()].join('\n\n');
         } else parsed.sections.push(section);
