@@ -261,7 +261,7 @@ export function parseMazlat(html) {
   for(const candidate of candidates){
     if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
     const text=candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g,' ').replace(/\s+/g,' ').trim();
-    if(text.length<30||text.length>700)continue;
+    if(text.length<30||text.length>2400)continue;
     const normalized=text.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ');
     if(seen.has(normalized))continue;
     seen.add(normalized);
