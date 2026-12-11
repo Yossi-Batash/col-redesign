@@ -207,7 +207,7 @@ export function parseMazlat(html) {
     items.push({
       id: idMatch ? idMatch[1] : 'mazal-' + items.length + '-' + normalized.length,
       text, type, city: cityFromText(text), dateText: dateMatch ? dateMatch[0] : '',
-      image: imageFrom(candidate.block), url: linkFrom(candidate.block) || ORIGIN + '/mazlat',
+      image, url: linkFrom(candidate.block) || ORIGIN + '/mazlat',
       emphasis: [...candidate.block.matchAll(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi)].map((match) => stripTags(match[1]).trim()).filter((value) => value.length > 2 && text.includes(value)),
     });
     if (items.length >= 80) break;
