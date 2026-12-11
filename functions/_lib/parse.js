@@ -52,7 +52,7 @@ export function stripTags(s = '') {
 function sourceImage(block) {
   const lazy = block.match(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/i);
   const normal = block.match(/<(?:img|source)\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i);
-  const background=block.match(/background-image\\s*:\\s*url\\((?:&quot;|[\"']?)(https?:\\/\\/[^\"')&]+)(?:&quot;|[\"']?)\\)/i);
+  const background=block.match(/background-image\s*:\s*url\((?:&quot;|[\"']?)(https?:\/\/[^\"')&]+)(?:&quot;|[\"']?)\)/i);
   const raw = lazy ? lazy[1] : (normal ? normal[1] : (background ? decodeEntities(background[1]) : ''));
   if (!raw || /^(?:data:image|about:blank|#)/i.test(raw)) return null;
   const url = raw.startsWith('//') ? 'https:' + raw : (raw.startsWith('/') ? ORIGIN + raw : raw);
