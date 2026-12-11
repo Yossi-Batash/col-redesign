@@ -179,7 +179,7 @@ export function parseSwiperFeedSlides(html) {
     if(!item||/מקודם|ממומן|פרסומת/.test(item.tag||''))continue;
     // The site's Swiper keeps city inside the slide, but puts the relative
     // timestamp and lazy thumbnail on adjacent wrapper nodes.
-    const contextStart=Math.max(0,match.index-1800),contextEnd=Math.min(source.length,match.index+block.length+1800);
+    const contextStart=Math.max(0,match.index-8000),contextEnd=Math.min(source.length,match.index+block.length+8000);
     const context=source.slice(contextStart,contextEnd);
     const dateMatches=[...context.matchAll(/לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעתיים|שעות|ימים|שבוע|שבועות)|אתמול/g)];
     const nearestDate=dateMatches.map(value=>({index:value.index,text:value[0]})).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
