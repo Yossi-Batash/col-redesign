@@ -133,14 +133,14 @@ export function parseList(html) {
     }
   }
   // Feed page variant: <div class="feed_item news" data-type="news" data-id="...">
-  if (items.length < 3) {
-    const feedRe = /<div class="feed_item[^"]*" data-type="news" data-id="(\d+)"[^>]*>([\s\S]*?)(?=<div class="feed_item|$)/g;
-    while ((m = feedRe.exec(html)) !== null) {
-      const item = parseCard(m[2], m[1]);
-      if (item && !/מקודם|ממומן|פרסומת/.test(item.tag || '') && !seen.has(item.id)) {
-        items.push(item);
-        seen.add(item.id);
-      }
+  // Homepage markup mixes article cards with feed_item cards. Parse both
+  // collections unconditionally; the seen set removes cross-markup duplicates.
+  const feedRe = /<div class="feed_item[^"]*" data-type="news" data-id="(\d+)"[^>]*>([\s\S]*?)(?=<div class="feed_item|$)/g;
+  while ((m = feedRe.exec(html)) !== null) {
+    const item = parseCard(m[2], m[1]);
+    if (item && !/מקודם|ממומן|פרסומת/.test(item.tag || '') && !seen.has(item.id)) {
+      items.push(item);
+      seen.add(item.id);
     }
   }
   // Some list pages render cards without <article> (older markup)
