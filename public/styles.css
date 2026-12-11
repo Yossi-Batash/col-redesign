@@ -1176,3 +1176,68 @@ body.home-loading-state #app{min-height:0!important}
  .story-episode-nav img{height:112px}
  .story-feed-top{padding-top:8px}
 }
+
+
+/* תיקון תשיעי לסבב COL: טקסט מלא, תמונות פרקים בגודל קבוע ומודאל סטורי. */
+.article-body p,
+.article-body .excerpt,
+.article-body [style*="-webkit-line-clamp"],
+.story-widget .story-episode-thumb,
+.story-widget .story-episode-thumb strong,
+.story-feed-caption,
+.story-feed-caption h2,
+.story-feed-caption span {
+  display:block!important;
+  -webkit-line-clamp:unset!important;
+  -webkit-box-orient:initial!important;
+  max-height:none!important;
+  height:auto!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+}
+.story-widget .story-episode-rail{overflow-x:auto!important;overflow-y:visible!important;align-items:stretch!important}
+.story-widget .story-episode-thumb{
+  display:flex!important;
+  flex:0 0 180px!important;
+  width:180px!important;
+  min-width:180px!important;
+  max-width:180px!important;
+  height:auto!important;
+  white-space:normal!important;
+  overflow:visible!important;
+}
+.story-widget .story-episode-thumb img{
+  display:block!important;
+  flex:0 0 180px!important;
+  width:180px!important;
+  min-width:180px!important;
+  max-width:180px!important;
+  height:112px!important;
+  min-height:112px!important;
+  max-height:112px!important;
+  object-fit:cover!important;
+}
+.story-view-large{
+  display:inline-flex;align-items:center;justify-content:center;
+  margin:12px 0 4px;padding:9px 18px;border:0;border-radius:999px;
+  background:var(--red);color:#fff;font:700 .9rem var(--font);cursor:pointer;
+}
+.story-view-large:hover{background:var(--red-2)}
+.story-modal{box-sizing:border-box;overflow:auto}
+.story-modal-player{display:flex;align-items:center;justify-content:center;width:min(92vw,900px);max-height:calc(100svh - 110px);min-height:0}
+.story-modal-player video,.story-modal-player iframe{
+  display:block;width:min(92vw,900px);height:min(78svh,760px);max-height:calc(100svh - 130px);
+  border:0;object-fit:contain;background:#000;
+}
+.story-modal-player iframe{aspect-ratio:16/9}
+.story-modal-player video{aspect-ratio:9/16}
+.story-modal-counter{direction:ltr}
+.story-feed-item video,.story-feed-item>img{cursor:zoom-in}
+@media(max-width:520px){
+  .story-modal{padding:12px}
+  .story-modal-player{width:100%;max-height:calc(100svh - 100px)}
+  .story-modal-player video,.story-modal-player iframe{width:100%;height:auto;max-height:calc(100svh - 130px)}
+  .story-widget .story-episode-thumb,.story-widget .story-episode-thumb img{
+    flex-basis:180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;
+  }
+}
