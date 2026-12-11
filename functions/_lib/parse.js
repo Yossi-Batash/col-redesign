@@ -303,15 +303,20 @@ export function cityFromArticleText(value = '') {
 
 function extractArticleTextBlocks(html) {
   const source=String(html||''),out=[];
-  const opening=/<div\b[^>]*class=["'][^"']*\barticleText\b[^"']*["'][^>]*>/gi;
-  const tokens=/<div\b[^>]*>|<\/div>/gi;
+  const opening=/<([a-z][a-z0-9:-]*)\b([^>]*class=["'][^"']*\b(?:articleText|articleBody|articleContent|article-body|article-content|entry-content)\b[^"']*["'][^>]*)>/gi;
   let match;
   while((match=opening.exec(source))!==null){
-    const openEnd=opening.lastIndex;tokens.lastIndex=match.index;
-    let depth=0,token,end=-1;
-    while((token=tokens.exec(source))!==null){if(token[0].startsWith('</'))depth--;else depth++;if(depth===0){end=token.index;break;}}
-    if(end>=openEnd)out.push({attrs:match[0],html:source.slice(openEnd,end)});
-    if(end>=0)opening.lastIndex=end+6;
+    const tag=match[1].toLowerCase(),attrs=match[0],openEnd=opening.lastIndex;
+    if(/\bshort\b/i.test(attrs))continue;
+    const token=new RegExp('<\\/?'+tag+'\\b[^>]*>','gi');token.lastIndex=match.index;
+    let depth=0,current,end=-1;
+    while((current=token.exec(source))!==null){
+      if(/^<\s*\//.test(current[0]))depth--;
+      else if(!/\/\s*>$/.test(current[0]))depth++;
+      if(depth===0){end=current.index;break;}
+    }
+    if(end>=openEnd)out.push({attrs,html:source.slice(openEnd,end)});
+    if(end>=0)opening.lastIndex=end+tag.length+3;
   }
   return out;
 }
