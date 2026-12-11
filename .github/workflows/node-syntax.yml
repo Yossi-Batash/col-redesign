@@ -74,7 +74,7 @@ jobs:
           echo "GET /api/latest?page=1&fast=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
           echo "GET /api/shluchim-story"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/shluchim-story" -o /tmp/story.json
           echo "GET /api/mazlat"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
-          echo "GET /api/feed?page=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
+          echo "GET /api/feed?page=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/feed?page=1&debug=1" -o /tmp/feed.json
           echo "GET /api/events"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/events" -o /tmp/events.json
           echo "GET /api/article?id=184830"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184830&fresh=1" -o /tmp/article-184830.json
           echo "GET /api/article?id=184833"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184833&fresh=1" -o /tmp/article-184833.json
@@ -88,6 +88,7 @@ jobs:
           const story=read('story'),maz=read('mazlat'),feed=read('feed'),events=read('events'),latest=read('latest');
           const article27=read('article-184830'),articleExtra=read('article-184833'),manifest=read('manifest');
           console.log('FEED_DIAGNOSTICS',JSON.stringify((feed.items||[]).map(({id,title,excerpt,city,dateText})=>({id,title,excerpt,city,dateText}))));
+          console.log('FEED_PARSE_DEBUG',JSON.stringify(feed.debug||{}));
           console.log('ARTICLE_BODY_DIAGNOSTICS',JSON.stringify({article184830:String(article27.bodyHtml||'').replace(/<[^>]+>/g,'').trim().length,article184833:String(articleExtra.bodyHtml||'').replace(/<[^>]+>/g,'').trim().length,excerpt184833:String(articleExtra.excerpt||'').length}));
           const png192=fs.readFileSync('/tmp/icon-192.png'),png512=fs.readFileSync('/tmp/icon-512.png');
           const pngSize=buffer=>({width:buffer.readUInt32BE(16),height:buffer.readUInt32BE(20),signature:buffer.subarray(0,8).toString('hex')});
