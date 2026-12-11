@@ -4,7 +4,7 @@ import { parseEvents, parseUpcomingWeddings, parseHomepageDiary } from '../_lib/
 export async function onRequestGet(context) {
   try {
     return await cachedEndpoint(context, async () => {
-      const [eventsPage, homePage] = await Promise.all([fetchCol('/events'), fetchCol('/')]);
+      const [eventsPage, homePage] = await Promise.all([fetchCol('/events'), fetchCol('/main')]);
       const parsed = parseEvents(eventsPage.html);
       const homepageSections = parseHomepageDiary(homePage.html);
       for (const section of homepageSections) {
