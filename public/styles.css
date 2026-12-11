@@ -1146,3 +1146,6 @@ body.home-loading-state #app{min-height:0!important}
 .article-series-carousel>.article-series-rail>.article-series-item img{display:block!important;width:180px!important;height:112px!important;min-height:112px!important;object-fit:cover!important}
 @media(max-width:700px){.article-series-carousel>.article-series-rail>.article-series-item{flex-basis:160px!important;width:160px!important;min-width:160px!important;max-width:160px!important}.article-series-carousel>.article-series-rail>.article-series-item img{width:160px!important;height:100px!important}}
 .sidebar-media-link>img{display:block!important;visibility:visible!important;opacity:1!important;object-fit:cover!important}
+
+#feedCarouselTrack[data-feed-validating="true"] .feed-slide-image img{visibility:hidden!important}
+#feedCarouselTrack[data-feed-validating="true"] .feed-slide-image{background:transparent!important}
