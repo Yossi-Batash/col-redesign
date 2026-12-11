@@ -1094,3 +1094,14 @@ body.home-loading-state #app{min-height:0!important;background:transparent!impor
 .home-feed .feed-slide p{display:block!important;-webkit-line-clamp:unset!important;max-height:none!important;overflow:visible!important;font-size:1rem!important;line-height:1.55!important}
 
 .feed-carousel-page{display:inline-flex;align-items:center;justify-content:center;min-width:48px;padding:3px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums;direction:ltr}
+
+/* PR #13 fourth correction: keep episode cards in one horizontal scrolling row. */
+.article-series-carousel{min-width:0;width:100%;grid-template-columns:30px minmax(0,1fr) 30px}
+.article-series-rail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;min-width:0!important;width:100%!important;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important}
+.article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important}
+.article-series-item img{width:180px!important;max-width:180px!important;height:112px!important}
+@media(max-width:700px){.article-series-item{flex-basis:168px!important;width:168px!important;min-width:168px!important;max-width:168px!important}.article-series-item img{width:168px!important;max-width:168px!important;height:104px!important}}
+/* No large empty beige loading surface. */
+#app:has(.feed-loading-placeholder),#app:has(.home-loading){min-height:0!important}
+.feed-loading-placeholder{display:none!important;min-height:0!important}
+body.home-loading-state #app{min-height:0!important}
