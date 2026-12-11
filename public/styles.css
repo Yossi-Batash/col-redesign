@@ -1149,3 +1149,30 @@ body.home-loading-state #app{min-height:0!important}
 
 #feedCarouselTrack[data-feed-validating="true"] .feed-slide-image img{visibility:hidden!important}
 #feedCarouselTrack[data-feed-validating="true"] .feed-slide-image{background:transparent!important}
+
+
+/* PR #13 round eight — cold-load episode rail, visible story thumbnails and readable cards. */
+.story-widget{max-width:100%;width:100%;min-width:0}
+.story-episode-rail{display:flex;flex-direction:row;flex-wrap:nowrap;gap:10px;overflow-x:auto;overflow-y:hidden;direction:rtl;padding:4px 2px 10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.story-episode-thumb{display:flex!important;flex:0 0 180px;flex-direction:column;gap:5px;min-width:180px;max-width:180px;scroll-snap-align:start}
+.story-episode-thumb img{display:block;width:180px;height:112px;object-fit:cover;border-radius:9px;background:var(--surface-2)}
+.story-episode-thumb strong{font-size:.82rem;text-align:center}
+.story-episode-nav{display:flex;flex:0 0 auto;flex-direction:row;gap:10px;overflow-x:auto;overflow-y:hidden;direction:rtl;padding:10px 14px;background:#111;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.story-episode-nav button{display:flex;flex:0 0 180px;flex-direction:column;gap:4px;min-width:180px;width:180px;border:1px solid #444;border-radius:10px;padding:5px;background:#202329;color:#fff;cursor:pointer}
+.story-episode-nav button.active{border-color:#ef6670;box-shadow:0 0 0 2px #ef667055}
+.story-episode-nav img{display:block;width:100%;height:112px;object-fit:cover;border-radius:6px;background:#333}
+.story-episode-nav span{font-size:.82rem;font-weight:800}
+.story-feed-page{display:flex;flex-direction:column}
+.story-feed-top{flex:0 0 auto}
+.story-feed-scroll{flex:1 1 auto;height:auto!important;min-height:0!important}
+.story-feed-item{height:100%!important;min-height:100%!important}
+.story-feed-item video,.story-feed-item>img{max-height:100%;max-width:100%;object-fit:contain}
+.news-card p.excerpt,.feed-slide p{display:block!important;-webkit-line-clamp:unset!important;max-height:none!important;overflow:visible!important}
+.news-card .body{height:auto!important;min-height:0!important}
+.feed-slide-progress i.active{animation:colFeedProgress 4s linear forwards!important}
+.footer-logo-link{display:inline-flex;align-items:center;width:fit-content}
+@media(max-width:700px){
+ .story-episode-thumb,.story-episode-nav button{flex-basis:180px;min-width:180px;width:180px}
+ .story-episode-nav img{height:112px}
+ .story-feed-top{padding-top:8px}
+}
