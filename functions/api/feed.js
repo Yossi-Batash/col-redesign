@@ -50,3 +50,16 @@ export async function onRequestGet(context) {
     return errorResponse('לא הצלחנו לטעון את הפיד כרגע. נא לנסות שוב.');
   }
 }
+
+
+async function mapLimit(items, limit, mapper) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  await Promise.all(Array.from({length: Math.min(limit, items.length)}, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await mapper(items[index], index);
+    }
+  }));
+  return results;
+}
