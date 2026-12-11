@@ -325,6 +325,11 @@ jobs:
             if(footerRoute.pathname!=='/'||footerRoute.hash!=='#/mazal-tov'||!footerRoute.heading.includes('מזל טוב')||!footerRoute.heading.includes('48 ברכות')||!footerRoute.heading.includes('45 עם תמונה'))throw new Error('footer navigation or mazal source/image counts are incorrect: '+JSON.stringify(footerRoute));
             const article184847=await page.evaluate(async()=>{const response=await fetch('/api/article?id=184847'),article=await response.json();return {status:response.status,title:article.title||'',bodyText:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(),bodyLength:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').trim().length,excerptLength:String(article.excerpt||'').trim().length,galleryCount:article.gallery?.length||0,image:!!article.image};});
             console.log('ARTICLE_184847_SOURCE_DIAGNOSTIC',JSON.stringify(article184847));
+            await page.goto(process.env.PREVIEW_URL+'/article/184847',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('.article-wrap',{timeout:15000});
+            const article184847Ui=await page.evaluate(()=>({body:document.querySelector('.article-body')?.innerText.trim()||'',lead:document.querySelector('.article-wrap .lead')?.innerText.trim()||'',galleryImages:document.querySelectorAll('.article-gallery img').length,heading:document.querySelector('.article-head h1')?.textContent||''}));
+            if(article184847Ui.body||article184847Ui.lead||article184847Ui.galleryImages!==3)throw new Error('184847 should render as a source-faithful gallery article without a fabricated body: '+JSON.stringify(article184847Ui));
+            console.log('ARTICLE_184847_RENDERED_UI',JSON.stringify(article184847Ui));
             const originalArticlePage=await context.newPage();
             let originalArticleDiagnostic={accessible:false};
             try{
