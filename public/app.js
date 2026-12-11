@@ -242,15 +242,18 @@ async function renderHome() {
     const cacheKey='col-home-latest-v1';
     let cachedLatest=null;
     try{cachedLatest=JSON.parse(localStorage.getItem(cacheKey)||'null');}catch{}
+    const cachedFeedKey='col-home-feed-v1';
+    let cachedFeed=null;try{cachedFeed=JSON.parse(localStorage.getItem(cachedFeedKey)||'null');}catch{}
     const latestPromise=api('/api/latest?page=1&fast=1&fresh='+Date.now());
-    const feedPromise = Promise.all([api('/api/feed?page=1&fresh=1'),api('/api/feed?page=2'),api('/api/feed?page=3')]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,45)})).catch(()=>({items:[]}));
+    const feedPromise = Promise.all([api('/api/feed?page=1&fresh=1'),api('/api/feed?page=2'),api('/api/feed?page=3')]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,45)})).catch(()=>cachedFeed||({items:[]}));
     const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
     const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
     const storyPromise = api('/api/shluchim-story').catch(() => ({items:[]}));
-    const latest=await latestPromise;
-    try{localStorage.setItem(cacheKey,JSON.stringify(latest));}catch{}
-    const feed = await feedPromise;
-    const [mazal,events,storyData] = await Promise.all([mazalPromise,eventsPromise,storyPromise]);
+    const latest=cachedLatest?.items?.length?cachedLatest:await latestPromise;
+    latestPromise.then(data=>{if(data?.items?.length)try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch{}});
+    const feed = cachedFeed?.items?.length?cachedFeed:await feedPromise;
+    if(feed?.items?.length)try{localStorage.setItem(cachedFeedKey,JSON.stringify(feed));}catch{}
+    const mazal={items:[]},events={weddings:[],sections:[]},storyData={items:[]};
     const items = (latest.items || []).filter((item) => item && item.id != null).sort((a, b) => newsTimestamp(b) - newsTimestamp(a));
     if (!items.length) { document.body.classList.remove('home-loading-state');app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
     const hero = latest.hero && latest.hero.id != null ? latest.hero : items[0];
