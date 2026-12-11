@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList, parseFlashList, parseSwiperFeedSlides, parseArticle, cityFromArticleText } from '../_lib/parse.js';
+import { parseList, parseSwiperFeedSlides, parseArticle, cityFromArticleText } from '../_lib/parse.js';
 
 export async function onRequestGet(context) {
   try {
