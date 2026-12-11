@@ -232,9 +232,12 @@ function candidateBlocks(html, markers) {
 
 export function parseMazlat(html) {
   const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.block.length-b.block.length);
-  const imageLinks=[...html.matchAll(/<a\b[^>]*href=["']([^"']*media\.col\.org\.il\/files\/uploads\/default\/2026\/12\/mazal_[^"']+\.jpe?g(?:[?#][^"']*)?)["'][^>]*>/gi)]
-    .map(match=>({index:match.index,url:match[1].startsWith('//')?'https:'+match[1]:match[1].startsWith('/')?ORIGIN+match[1]:match[1]}))
-    .filter(item=>/^https?:\/\//i.test(item.url));
+  const imageLinks=[
+    ...[...html.matchAll(/<a\b[^>]*href=["']([^"']*media\.col\.org\.il\/files\/uploads\/default\/2026\/12\/mazal_[^"']+\.jpe?g(?:[?#][^"']*)?)["'][^>]*>/gi)].map(match=>({index:match.index,url:match[1]})),
+    ...[...html.matchAll(/<img\b[^>]*(?:src|data-src)=["']([^"']*media\.col\.org\.il\/files\/uploads\/default\/2026\/12\/mazal_[^"']+\.jpe?g(?:[?#][^"']*)?)["'][^>]*>/gi)].map(match=>({index:match.index,url:match[1]})),
+  ].map(item=>({index:item.index,url:item.url.startsWith('//')?'https:'+item.url:item.url.startsWith('/')?ORIGIN+item.url:item.url}))
+    .filter((item,index,all)=>/^https?:\/\//i.test(item.url)&&all.findIndex(other=>other.url===item.url)===index)
+    .sort((x,y)=>x.index-y.index);
   const items=[],seen=new Set(),usedImages=new Set();
   for(const candidate of candidates){
     if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
