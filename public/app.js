@@ -351,7 +351,7 @@ async function renderFeed(){
  setActiveNav('#/feed');
  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';
  try{
-  const first=await api('/api/feed?page=1').catch(()=>({items:[],hasMore:false}));
+  const first=await api('/api/feed?page=1&fresh=1').catch(()=>({items:[],hasMore:false}));
   let items=(first.items||[]).filter(item=>item&&item.id!=null),usingFeed=items.length>0;
   if(!items.length){
     const latest=await api('/api/latest?page=1').catch(()=>({items:[]}));
