@@ -52,7 +52,8 @@ export function stripTags(s = '') {
 function sourceImage(block) {
   const lazy = block.match(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/i);
   const normal = block.match(/<(?:img|source)\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i);
-  const raw = lazy ? lazy[1] : (normal ? normal[1] : '');
+  const background=block.match(/background-image\s*:\s*url\((?:&quot;|[\"']?)(https?:\/\/[^\"')&]+)(?:&quot;|[\"']?)\)/i);
+  const raw = lazy ? lazy[1] : (normal ? normal[1] : (background ? decodeEntities(background[1]) : ''));
   if (!raw || /^(?:data:image|about:blank|#)/i.test(raw)) return null;
   const url = raw.startsWith('//') ? 'https:' + raw : (raw.startsWith('/') ? ORIGIN + raw : raw);
   return /^https?:\/\//i.test(url) ? url : null;
@@ -68,10 +69,10 @@ function parseCard(block, id) {
   const titleM = linkM ? [linkM[0], titleAttr ? decodeEntities(titleAttr[1]) : stripTags(linkM[3]), linkM[2]] : null;
   const excerptM = block.match(/<p[^>]*class=["'][^"']*(?:articleText|feedText|excerpt|description)[^"']*["'][^>]*>([\s\S]*?)<\/p>/i) || block.match(/<p class="articleText">([\s\S]*?)<a class="readmore"/);
   const dateM = block.match(/<a class="bottomtip" rel="date" href="\/date\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
-  const timeM = !dateM && block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:time|relative|ago)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
+  const timeM = !dateM && block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:timestamp|relative|ago|published-time)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const cityM = block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:city|location)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const flatLabel = stripTags(block).replace(/\s+/g, ' ');
-  const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול)/);
+  const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–|·]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעתיים|שעות|יום|יומיים|ימים|שבוע|שבועיים|שבועות|חודש)|אתמול)/);
   if (!titleM) return null;
   return {
     id: Number(id || titleM[2]),
@@ -82,7 +83,7 @@ function parseCard(block, id) {
     category: categoryInfo.category,
     categoryId: categoryInfo.categoryId,
     kind: 'news',
-    dateText: dateM ? stripTags(dateM[2]) : timeM ? stripTags(timeM[1]) : (cityTimeM ? cityTimeM[2] : ''),
+    dateText: dateM ? stripTags(dateM[2]) : (timeM && stripTags(timeM[1]).trim() ? stripTags(timeM[1]) : (cityTimeM ? cityTimeM[2] : '')),
     city: cityM ? stripTags(cityM[1]).trim() : (cityTimeM ? cityTimeM[1].trim() : ''),
     datePath: dateM ? dateM[1] : '',
     url: `${ORIGIN}/news/${id || titleM[2]}`,
@@ -159,25 +160,67 @@ export function parseList(html) {
   return { hero: hero || null, items };
 }
 
+// Extract every item from the actual homepage swiper rail, not only the first visible cards.
+export function parseSwiperFeedSlides(html) {
+  const htmlSource=String(html||'');
+  const homeStart=htmlSource.search(/<div\b[^>]*id=[\"']home_top_photos[\"']/i);
+  const source=homeStart>=0?extractDivInner(htmlSource,homeStart):htmlSource;
+  const items=[],seen=new Set();
+  const slideRe=/<div\b[^>]*class=["'][^"']*\bswiper-slide\b[^"']*["'][^>]*>/gi;
+  let match;
+  while((match=slideRe.exec(source))!==null){
+    const block=extractDivInner(source,match.index);
+    if(!block)continue;
+    const links=[...block.matchAll(/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/(?:news|article)\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+    const link=links.find(x=>stripTags(x[3]).trim().length>5);
+    if(!link)continue;
+    const id=Number(link[2]);if(!id||seen.has(id))continue;
+    const item=parseCard(block,id);
+    if(!item||/מקודם|ממומן|פרסומת/.test(item.tag||''))continue;
+    // The site's Swiper keeps city inside the slide, but puts the relative
+    // timestamp and lazy thumbnail on adjacent wrapper nodes.
+    const contextStart=Math.max(0,match.index-8000),contextEnd=Math.min(source.length,match.index+block.length+8000);
+    const context=source.slice(contextStart,contextEnd);
+    const dateMatches=[...context.matchAll(/לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעתיים|שעות|ימים|שבוע|שבועות)|אתמול/g)];
+    const nearestDate=dateMatches.map(value=>({index:value.index,text:value[0]})).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
+    const imageMatches=[...context.matchAll(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original|src)=["']([^"']+)["'][^>]*>/gi)];
+    const nearestImage=imageMatches.map(value=>({index:value.index,url:value[1]}))
+      .filter(value=>/media\.col\.org\.il|\/files\/uploads\//i.test(value.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(value.url))
+      .sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
+    let image=item.image||nearestImage?.url||'';
+    if(image.startsWith('//'))image='https:'+image;else if(image.startsWith('/'))image=ORIGIN+image;
+    items.push({...item,image:image||null,dateText:item.dateText||nearestDate?.text||''});
+    seen.add(id);
+  }
+  return items;
+}
+
 // Parse only the short breaking-news strip that precedes the homepage hero.
 export function parseFlashList(html) {
-  const heroAt = html.search(/<div\b[^>]*class=["'][^"']*\bitem\s+wgr/i);
-  if (heroAt <= 0) return [];
-  const top = html.slice(0, heroAt);
-  const items = [], seen = new Set();
-  const re = /<a\b[^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  let m;
-  while ((m = re.exec(top))) {
-    const id = Number(m[1]), title = stripTags(m[2]).replace(/\s+/g,' ').trim();
-    if (!id || title.length < 18 || title.length > 260 || seen.has(id)) continue;
-    const previousAnchor = top.lastIndexOf('</a>',m.index);
-    const label = stripTags(top.slice(previousAnchor >= 0 ? previousAnchor + 4 : Math.max(0,m.index-120),m.index)).replace(/\s+/g,' ').trim();
-    const context = top.slice(Math.max(0,m.index-1800),Math.min(top.length,re.lastIndex+1800));
-    const imageMatch = context.match(/<(?:img|source)[^>]*(?:src|data-src|data-lazy-src)=["'](https?:)?(\/\/media\.col\.org\.il[^"']+|[^"']*media\.col\.org\.il[^"']*)["']/i);
-    const date = label.match(/לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול/);
-    const city = label.match(/^([א-ת][א-ת״׳ -]{1,28})\s*[-–]\s*(?:לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים)|אתמול)/);
+  const source=String(html||'');
+  const storyAt=source.search(/שלוחים\s*סטורי/i);
+  const top=storyAt>0?source.slice(0,storyAt):source;
+  const items=[],seen=new Set();
+  const re=/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/(?:news|article)\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi;
+  let match;
+  while((match=re.exec(top))){
+    const id=Number(match[2]);
+    const titleAttr=match[1].match(/\btitle=["']([^"']+)["']/i);
+    const title=(titleAttr?decodeEntities(titleAttr[1]):stripTags(match[3])).replace(/\s+/g,' ').trim();
+    if(!id||title.length<18||title.length>300||seen.has(id))continue;
+    const previousAnchor=top.lastIndexOf('</a>',match.index);
+    const label=stripTags(top.slice(previousAnchor>=0?previousAnchor+4:Math.max(0,match.index-500),match.index)).replace(/\s+/g,' ').trim();
+    const cityTime=label.match(/([א-ת][א-ת״׳ ,.'-]{1,36}?)\s*[-–]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעה|שעות|ימים|שבועות)|אתמול)/);
+    if(!cityTime)continue;
+    const contextStart=Math.max(0,match.index-2200),contextEnd=Math.min(top.length,re.lastIndex+1600);
+    const context=top.slice(contextStart,contextEnd);
+    const imageTags=[...context.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/gi)];
+    const nearest=imageTags.map(item=>({index:item.index,url:item[1]})).filter(item=>/media\.col\.org\.il|\/files\/uploads\//i.test(item.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite)/i.test(item.url)).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
+    let image=nearest?.url||'';
+    if(image.startsWith('//'))image='https:'+image;else if(image.startsWith('/'))image=ORIGIN+image;
+    if(!/^https?:\/\//i.test(image))continue;
     seen.add(id);
-    items.push({ id, title, excerpt:'', image:imageMatch?(imageMatch[1]?'https:':'')+imageMatch[2]:null, tag:'', dateText:date?date[0]:'', datePath:'', city:city?city[1].trim():'', url:ORIGIN + '/news/' + id });
+    items.push({id,title,excerpt:'',image,tag:'',dateText:cityTime[2],datePath:'',city:cityTime[1].trim(),url:ORIGIN+'/news/'+id});
     if(items.length>=40)break;
   }
   return items;
@@ -303,15 +346,20 @@ export function cityFromArticleText(value = '') {
 
 function extractArticleTextBlocks(html) {
   const source=String(html||''),out=[];
-  const opening=/<div\b[^>]*class=["'][^"']*\barticleText\b[^"']*["'][^>]*>/gi;
-  const tokens=/<div\b[^>]*>|<\/div>/gi;
+  const opening=/<([a-z][a-z0-9:-]*)\b([^>]*(?:class=["'][^"']*\b(?:articleText|articleBody|articleContent|article-body|article-content|entry-content)\b[^"']*["']|itemprop=["']articleBody["'])[^>]*)>/gi;
   let match;
   while((match=opening.exec(source))!==null){
-    const openEnd=opening.lastIndex;tokens.lastIndex=match.index;
-    let depth=0,token,end=-1;
-    while((token=tokens.exec(source))!==null){if(token[0].startsWith('</'))depth--;else depth++;if(depth===0){end=token.index;break;}}
-    if(end>=openEnd)out.push({attrs:match[0],html:source.slice(openEnd,end)});
-    if(end>=0)opening.lastIndex=end+6;
+    const tag=match[1].toLowerCase(),attrs=match[0],openEnd=opening.lastIndex;
+    if(/\bshort\b/i.test(attrs))continue;
+    const token=new RegExp('<\\/?'+tag+'\\b[^>]*>','gi');token.lastIndex=match.index;
+    let depth=0,current,end=-1;
+    while((current=token.exec(source))!==null){
+      if(/^<\s*\//.test(current[0]))depth--;
+      else if(!/\/\s*>$/.test(current[0]))depth++;
+      if(depth===0){end=current.index;break;}
+    }
+    if(end>=openEnd)out.push({attrs,html:source.slice(openEnd,end)});
+    if(end>=0)opening.lastIndex=end+tag.length+3;
   }
   return out;
 }
@@ -374,12 +422,18 @@ export function parseArticle(html, id) {
     const id=seriesMatch[1].match(/\/(?:news|article)\/(\d+)/)?.[1];
     const title=stripTags(seriesMatch[2]).replace(/\s+/g,' ').trim();
     const number=Number(title.match(/(?:פרק|פרקי)\s*(\d{1,2})/i)?.[1]||0);
-    const contextStart=Math.max(0,seriesMatch.index-900);
-    const context=html.slice(contextStart,Math.min(html.length,seriesLinks.lastIndex+900));
+    const contextStart=Math.max(0,seriesMatch.index-5000);
+    const context=html.slice(contextStart,Math.min(html.length,seriesLinks.lastIndex+5000));
     const anchorOffset=seriesMatch.index-contextStart;
-    const nearbyImages=[...context.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"'][^>]*>/gi)];
+    const nearbyImages=[...context.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-original|data-lazy-src)=["']([^"']+)["'][^>]*>/gi)]
+      .map(match=>({index:match.index,url:match[1]}))
+      .filter(match=>(match.url.startsWith('http:')||match.url.startsWith('https:')||match.url.startsWith('//'))&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(match.url));
     const nearestImage=nearbyImages.sort((left,right)=>Math.abs(left.index-anchorOffset)-Math.abs(right.index-anchorOffset))[0];
-    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"']/i)?.[1]||nearestImage?.[1]||'';
+    const backgrounds=[...context.matchAll(/(?:background(?:-image)?\s*:\s*url\(["']?([^"')]+)["']?\)|(?:data-bg|data-background|data-image)=["']([^"']+)["'])/gi)]
+      .map(match=>({index:match.index,url:match[1]||match[2]}))
+      .filter(match=>(match.url.startsWith('http:')||match.url.startsWith('https:')||match.url.startsWith('//'))&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(match.url));
+    const nearestBackground=backgrounds.sort((left,right)=>Math.abs(left.index-anchorOffset)-Math.abs(right.index-anchorOffset))[0];
+    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src|data-original|data-lazy-src)=["']([^"']+)["']/i)?.[1]||nearestImage?.url||nearestBackground?.url||'';
     const image=rawImage?(rawImage.startsWith('//')?'https:'+rawImage:rawImage.startsWith('/')?ORIGIN+rawImage:decodeEntities(rawImage)):'';
     if(id&&number&&!seriesSeen.has(id)){seriesSeen.add(id);series.push({id:Number(id),number,title:title||'פרק '+number,url:'/article/'+id,image});}
   }
@@ -436,10 +490,10 @@ export function parseArticle(html, id) {
     if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
   }
 
+  const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
   const firstParagraph = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
     .map((match) => stripTags(match[1]))
-    .find((value) => value.length > 55 && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || '';
-  const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
+    .find((value) => value.length > 55 && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || (titleM ? stripTags(titleM[1]) : '');
   const categoryInfo = categoryFromMarkup(meta.articleSection || html.match(/<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category)["'][^>]*content=["']([^"']+)["']/i)?.[1] || '');
   const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   const tagCategory = categoryFromMarkup(tagM ? tagM[1] : '');
@@ -465,7 +519,7 @@ export function parseArticle(html, id) {
     video: resolvedVideo,
     audio: audioM ? audioM[1] : null,
     audioEmbed: resolvedAudioEmbed,
-    gallery: [...new Set([...html.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["']/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url) && !isPromotionalArticleImage(url)))],
+                gallery: [...new Set([...html.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["'][^>]*>/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url) && !isPromotionalArticleImage(url) && !/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url) && !url.toLowerCase().split('?')[0].endsWith('.gif')))],
     media: [
       ...[...html.matchAll(/<(?:video|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp4|webm|m3u8)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'video',url:match[1]})),
       ...[...html.matchAll(/<(?:audio|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'audio',url:match[1]})),

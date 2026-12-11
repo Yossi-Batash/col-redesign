@@ -962,3 +962,314 @@ html,body { max-width:100%; overflow-x:clip; }
 /* PR #12 story route diagnostic build */
 
 /* PR #12: route full Shluchim Story feed from the homepage widget */
+
+
+/* PR #13 — compact horizontal episode rail, stable loading and mobile navigation. */
+.article-series{overflow:hidden;min-width:0}
+.article-series-carousel{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;gap:8px;direction:rtl}
+.article-series-rail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;direction:rtl;min-width:0;width:100%;overflow-x:auto!important;overflow-y:hidden!important;gap:10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain}
+.article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;scroll-snap-align:start}
+.article-series-item img{width:100%!important;height:112px!important;object-fit:cover}
+.article-series-arrow{width:32px;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--ink);font-size:1.5rem;cursor:pointer}
+.article-series-arrow:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.feed-title{font-size:1.15rem;font-weight:900;line-height:1.5;margin:0 0 8px}
+.feed-title a{color:var(--ink);text-decoration:none}
+.feed-loading-placeholder{min-height:42vh;display:grid;place-items:center;color:var(--muted);font-size:.9rem}
+#app:has(.home-loading),#app:has(.feed-loading-placeholder){min-height:68vh}
+.feed-slide-progress i.active{transform:scaleX(0);transform-origin:right center;animation:colFeedProgress 4s linear forwards;background:#fff}
+@keyframes colFeedProgress{to{transform:scaleX(1)}}
+.story-modal{z-index:1000;isolation:isolate}
+.story-modal>video,.story-modal>img,.story-modal>iframe{position:relative;z-index:1;max-height:calc(100svh - 110px);object-fit:contain}
+.story-modal .spin,.story-modal .spinner,.story-modal .loading-spinner{display:none!important}
+.story-modal-close{z-index:5;position:absolute;top:12px;right:12px}
+.story-modal>a{position:relative;z-index:5;display:block;margin:12px auto 0;max-width:90%;text-align:center;white-space:normal;overflow-wrap:anywhere}
+.story-feed-caption{box-sizing:border-box;padding-inline:24px;max-width:100%;overflow-wrap:anywhere}
+.story-feed-caption h2{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.story-feed-top{box-sizing:border-box;padding-inline:max(16px,env(safe-area-inset-left));}
+.story-feed-logo{flex:0 1 auto;min-width:0;max-width:45vw;overflow:hidden}
+.story-feed-logo img{display:block;max-width:100%;max-height:36px;object-fit:contain;object-position:left center}
+@media(max-width:700px){
+ .mobile-bottom-nav{display:flex!important;position:fixed!important;z-index:300!important;left:50%!important;right:auto!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(300px,calc(100vw - 32px))!important;min-height:48px;align-items:center;justify-content:center;gap:4px;padding:5px;border-radius:999px;background:var(--surface);box-shadow:0 8px 30px #0003}
+ .mobile-bottom-nav a{display:flex!important;flex:1;align-items:center;justify-content:center;min-width:0;min-height:38px;border-radius:999px;text-decoration:none}
+ .feed-news-list .news-card .body{min-width:0}
+ .feed-title{font-size:1rem;line-height:1.45}
+ .article-series-carousel{grid-template-columns:30px minmax(0,1fr) 30px;gap:5px}
+ .article-series-item{flex-basis:168px!important;width:168px!important;min-width:168px!important;max-width:168px!important}
+ .article-series-item img{height:104px!important}
+ .story-feed-caption{padding:24px 18px calc(40px + env(safe-area-inset-bottom))}
+ .story-feed-top{padding-inline:12px}
+ .story-feed-logo img{max-width:112px}
+}
+
+.feed-slide-progress i.waiting{background:#555b65;transform:none;animation:none}
+
+/* PR #13 follow-up: force the episode rail to remain horizontal despite legacy grid rules. */
+.article-series .article-series-carousel{display:grid!important;grid-template-columns:34px minmax(0,1fr) 34px!important;min-width:0!important;width:100%!important}
+.article-series .article-series-rail{display:flex!important;flex-flow:row nowrap!important;grid-template-columns:none!important;min-width:0!important;width:100%!important;overflow-x:auto!important;overflow-y:hidden!important}
+.article-series .article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important}
+.story-feed-counter{position:absolute;z-index:6;top:72px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:#0009;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
+.story-feed-prev,.story-feed-next{position:absolute;z-index:6;top:50%;transform:translateY(-50%);width:40px;height:48px;border:0;border-radius:10px;background:#0008;color:#fff;font-size:30px}
+.story-feed-prev{left:10px}.story-feed-next{right:10px}
+.home-hero-copy .hero-share{margin-inline-start:10px}
+.feed-news-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.feed-news-list .news-card{min-width:0;min-height:260px}
+.feed-news-list .news-card .thumb{aspect-ratio:16/10;overflow:hidden}
+.feed-news-list .news-card .thumb img{width:100%;height:100%;object-fit:cover}
+@media(max-width:600px){.feed-news-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.feed-news-list .news-card{min-height:220px}}
+
+.story-feed-scroll{scroll-snap-type:none!important;overflow:hidden!important;touch-action:pan-x!important}
+.story-feed-item{scroll-snap-align:none!important}
+@media(max-width:700px){.mobile-bottom-nav{display:flex!important}}
+
+#app:has(.home-loading),#app:has(.feed-loading-placeholder){min-height:0!important}
+.home-loading-compact{min-height:0!important;height:auto!important;margin:0!important;padding:2px 0!important}
+.feed-loading-placeholder{min-height:0!important;padding:12px 0!important}
+
+
+/* PR #13 follow-up: enforce compact episode rail, avoid blank cold-load panels,
+   and keep the mobile navigation mounted above all page content. */
+.article-series,.article-series-carousel,.article-series-rail{min-width:0!important;max-width:100%!important}
+.article-series-carousel{display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important}
+.article-series-rail{flex:1 1 auto!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;overflow-x:auto!important;overflow-y:hidden!important;height:auto!important;max-height:220px!important}
+.article-series-item{display:flex!important;flex:0 0 180px!important;flex-direction:column!important;width:180px!important;min-width:180px!important;max-width:180px!important;height:auto!important;min-height:0!important}
+.article-series-item img{display:block!important;width:180px!important;height:112px!important;max-height:112px!important;object-fit:cover!important}
+.article-series-arrow{flex:0 0 32px!important}
+.home-loading{min-height:0!important;padding:8px 0!important;background:transparent!important}
+#app:has(.home-loading),#app:has(.feed-loading-placeholder){min-height:0!important}
+.feed-loading-placeholder{min-height:0!important;padding:14px!important;background:transparent!important}
+.story-feed-scroll{scroll-snap-type:none!important;overflow-y:auto!important;overscroll-behavior-y:contain}
+.story-feed-item{scroll-snap-align:none!important;scroll-snap-stop:normal!important}
+.mobile-bottom-nav{display:none}
+@media(max-width:700px){
+  body{padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+  nav.mobile-bottom-nav#mobileBottomNav{display:grid!important;position:fixed!important;z-index:99999!important;left:12px!important;right:12px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+}
+.feed-news-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important}
+.feed-news-list .news-card,.feed-news-list .feed-news-card{min-width:0!important;height:auto!important;min-height:0!important}
+.feed-news-list img{width:100%!important;height:auto!important;aspect-ratio:16/9!important;object-fit:cover!important}
+@media(max-width:600px){.feed-news-list{grid-template-columns:1fr!important}}
+
+.story-modal-counter{position:absolute;z-index:6;top:14px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:#000b;color:#fff;font-weight:900;direction:ltr}
+.story-modal-prev,.story-modal-next{position:absolute;z-index:6;top:50%;transform:translateY(-50%);width:42px;height:48px;border:0;border-radius:12px;background:#000b;color:#fff;font-size:2rem;cursor:pointer}
+.story-modal-prev{right:12px}.story-modal-next{left:12px}
+
+.sidebar-media-link{display:grid!important;grid-template-columns:92px minmax(0,1fr)!important;align-items:center!important;gap:10px!important;min-height:76px!important}
+.sidebar-media-link img{display:block!important;width:92px!important;height:68px!important;min-width:92px!important;object-fit:cover!important;border-radius:9px!important;opacity:1!important;visibility:visible!important}
+
+
+/* PR #13 third pass: article rail, single-column feed page, compact cold start,
+   readable homepage feed cards and robust mobile bottom navigation. */
+.article-series .article-series-carousel{display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important;width:100%!important;min-width:0!important;overflow:hidden!important}
+.article-series .article-series-rail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:10px!important;flex:1 1 auto!important;width:0!important;min-width:0!important;max-width:100%!important;height:auto!important;max-height:230px!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:normal!important;direction:rtl!important}
+.article-series .article-series-item{display:flex!important;flex:0 0 180px!important;flex-direction:column!important;align-items:stretch!important;width:180px!important;min-width:180px!important;max-width:180px!important;height:auto!important;min-height:0!important;max-height:220px!important;overflow:hidden!important}
+.article-series .article-series-item img{display:block!important;flex:0 0 112px!important;width:100%!important;height:112px!important;min-height:112px!important;max-height:112px!important;object-fit:cover!important}
+.article-series .article-series-item strong{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden!important;font-size:.82rem!important;line-height:1.35!important;padding:6px!important}
+.feed-page .feed-news-list{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:16px!important;width:100%!important}
+.feed-page .feed-news-list .news-card{display:grid!important;grid-template-columns:220px minmax(0,1fr)!important;align-items:start!important;gap:16px!important;width:100%!important;min-height:0!important;height:auto!important}
+.feed-page .feed-news-list .news-card .thumb{display:block!important;width:220px!important;aspect-ratio:16/10!important;overflow:hidden!important}
+.feed-page .feed-news-list .news-card .thumb img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important}
+.feed-page .feed-news-list .news-card .body{min-width:0!important}
+.feed-page .feed-news-list .feed-title{font-size:1.12rem!important;line-height:1.55!important}
+.home-feed>.section-head{justify-content:flex-end!important;margin-bottom:8px!important}
+.home-feed>.section-head h2{display:none!important}
+.feed-slide p{font-size:1rem!important;line-height:1.55!important;display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:5!important;max-height:none!important;overflow:hidden!important}
+.feed-slide .feed-slide-meta{font-size:.82rem!important}
+.home-loading,.home-loading-compact,.feed-loading-placeholder{display:none!important;min-height:0!important;height:0!important;margin:0!important;padding:0!important;background:transparent!important}
+#app:has(.home-loading),#app:has(.feed-loading-placeholder){min-height:0!important}
+@media(max-width:700px){
+ .feed-page .feed-news-list .news-card{grid-template-columns:112px minmax(0,1fr)!important;gap:10px!important}
+ .feed-page .feed-news-list .news-card .thumb{width:112px!important}
+ .feed-page .feed-news-list .feed-title{font-size:.98rem!important}
+ .article-series .article-series-item{flex-basis:168px!important;width:168px!important;min-width:168px!important;max-width:168px!important}
+ .article-series .article-series-item img{height:104px!important;min-height:104px!important;flex-basis:104px!important}
+}
+
+body.home-loading-state .site-footer{display:none!important}
+body.home-loading-state #app{min-height:0!important;background:transparent!important}
+
+@media(max-width:700px){
+  nav.mobile-bottom-nav#mobileBottomNav{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(300px,calc(100vw - 32px))!important}
+}
+
+.home-feed .feed-slide p{display:block!important;-webkit-line-clamp:unset!important;max-height:none!important;overflow:visible!important;font-size:1rem!important;line-height:1.55!important}
+
+.feed-carousel-page{display:inline-flex;align-items:center;justify-content:center;min-width:48px;padding:3px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums;direction:ltr}
+
+/* PR #13 fourth correction: keep episode cards in one horizontal scrolling row. */
+.article-series-carousel{min-width:0;width:100%;grid-template-columns:30px minmax(0,1fr) 30px}
+.article-series-rail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;min-width:0!important;width:100%!important;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important}
+.article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important}
+.article-series-item img{width:180px!important;max-width:180px!important;height:112px!important}
+@media(max-width:700px){.article-series-item{flex-basis:168px!important;width:168px!important;min-width:168px!important;max-width:168px!important}.article-series-item img{width:168px!important;max-width:168px!important;height:104px!important}}
+/* No large empty beige loading surface. */
+#app:has(.feed-loading-placeholder),#app:has(.home-loading){min-height:0!important}
+.feed-loading-placeholder{display:none!important;min-height:0!important}
+body.home-loading-state #app{min-height:0!important}
+
+/* Cold-start content skeleton: visible structure, never an empty beige viewport. */
+.home-cold-shell{display:grid;gap:22px;padding:18px 0;min-height:0!important}
+.home-cold-hero{display:grid;grid-template-columns:1fr 1fr;gap:18px;min-height:190px}
+.home-cold-image,.home-cold-card>div,.home-cold-widget{background:linear-gradient(100deg,var(--surface-2),var(--surface),var(--surface-2));background-size:200% 100%;animation:colColdPulse 1.2s ease-in-out infinite;border-radius:12px}
+.home-cold-copy,.home-cold-card{display:grid;align-content:start;gap:12px}
+.home-cold-copy i,.home-cold-card i{display:block;height:12px;border-radius:8px;background:var(--surface-2)}
+.home-cold-copy i:nth-child(2){width:80%}.home-cold-copy i:nth-child(3){width:55%}
+.home-cold-card>div{height:125px}.home-cold-card i{height:9px}
+.home-cold-widget{height:140px}
+@keyframes colColdPulse{0%,100%{opacity:.55}50%{opacity:1}}
+.article-series-carousel{display:flex!important;grid-template-columns:none!important;align-items:center;gap:8px;min-width:0;width:100%;overflow:hidden}
+.article-series-carousel>*{min-width:0}
+.article-series-rail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:12px!important;width:100%!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important}
+.article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important}
+.article-series-item img{display:block!important;width:180px!important;height:112px!important;max-width:180px!important;object-fit:cover!important}
+.sidebar-widget:has(>.sidebar-media-link){display:block}
+.sidebar-media-link img{display:block!important;visibility:visible!important;opacity:1!important}
+.feed-slide-progress i.active{animation:colFeedProgress 2.5s linear forwards!important}
+@media(max-width:700px){.home-cold-hero{grid-template-columns:1fr;min-height:0}.home-cold-image{height:170px}.article-series-item{flex-basis:168px!important;width:168px!important;min-width:168px!important;max-width:168px!important}.article-series-item img{width:168px!important;height:104px!important}}
+
+/* PR #13 round six: enforce the episode strip layout against article-body defaults. */
+.article-series .article-series-carousel{display:flex!important;align-items:center;gap:8px;min-width:0;width:100%;overflow:hidden}
+.article-series .article-series-carousel .article-series-rail{display:flex!important;flex:1 1 auto!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch;gap:12px;min-width:0;width:0;overflow-x:auto!important;overflow-y:hidden!important;white-space:normal;scroll-snap-type:x mandatory;direction:rtl;-webkit-overflow-scrolling:touch}
+.article-series .article-series-carousel .article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;flex-direction:column!important}
+.article-series .article-series-carousel .article-series-item img{display:block!important;width:180px!important;height:112px!important;min-height:112px!important;object-fit:cover!important}
+.article-series .article-series-carousel .article-series-arrow{display:inline-flex;flex:0 0 34px;align-items:center;justify-content:center}
+.feed-slide-image{background:transparent!important}
+.feed-slide-image img{background:transparent!important;opacity:1;transition:opacity .12s ease}
+.feed-slide-progress{display:flex!important;gap:3px;background:transparent!important}
+.feed-slide-progress i{flex:1 1 0;width:auto!important;height:3px;background:var(--line)!important;border-radius:99px}
+.feed-slide-progress i.active{background:var(--red)!important}
+.sidebar-media-link img{display:block!important;visibility:visible!important;opacity:1!important}
+@media(max-width:700px){.article-series .article-series-carousel .article-series-item{flex-basis:160px!important;width:160px!important;min-width:160px!important;max-width:160px!important}.article-series .article-series-carousel .article-series-item img{width:160px!important;height:100px!important}}
+
+.article-series-carousel{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;width:100%!important;min-width:0!important;overflow:hidden!important}
+.article-series-carousel>.article-series-rail{display:flex!important;flex:1 1 0!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:12px!important;min-width:0!important;width:0!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory!important;direction:rtl!important;-webkit-overflow-scrolling:touch!important}
+.article-series-carousel>.article-series-rail>.article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;flex-direction:column!important;scroll-snap-align:start}
+.article-series-carousel>.article-series-rail>.article-series-item img{display:block!important;width:180px!important;height:112px!important;min-height:112px!important;object-fit:cover!important}
+@media(max-width:700px){.article-series-carousel>.article-series-rail>.article-series-item{flex-basis:160px!important;width:160px!important;min-width:160px!important;max-width:160px!important}.article-series-carousel>.article-series-rail>.article-series-item img{width:160px!important;height:100px!important}}
+.sidebar-media-link>img{display:block!important;visibility:visible!important;opacity:1!important;object-fit:cover!important}
+
+#feedCarouselTrack[data-feed-validating="true"] .feed-slide-image img{visibility:hidden!important}
+#feedCarouselTrack[data-feed-validating="true"] .feed-slide-image{background:transparent!important}
+
+
+/* PR #13 round eight — cold-load episode rail, visible story thumbnails and readable cards. */
+.story-widget{max-width:100%;width:100%;min-width:0}
+.story-episode-rail{display:flex;flex-direction:row;flex-wrap:nowrap;gap:10px;overflow-x:auto;overflow-y:hidden;direction:rtl;padding:4px 2px 10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.story-episode-thumb{display:flex!important;flex:0 0 180px;flex-direction:column;gap:5px;min-width:180px;max-width:180px;scroll-snap-align:start}
+.story-episode-thumb img{display:block;width:180px;height:112px;object-fit:cover;border-radius:9px;background:var(--surface-2)}
+.story-episode-thumb strong{font-size:.82rem;text-align:center}
+.story-episode-nav{display:flex;flex:0 0 auto;flex-direction:row;gap:10px;overflow-x:auto;overflow-y:hidden;direction:rtl;padding:10px 14px;background:#111;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.story-episode-nav button{display:flex;flex:0 0 180px;flex-direction:column;gap:4px;min-width:180px;width:180px;border:1px solid #444;border-radius:10px;padding:5px;background:#202329;color:#fff;cursor:pointer}
+.story-episode-nav button.active{border-color:#ef6670;box-shadow:0 0 0 2px #ef667055}
+.story-episode-nav img{display:block;width:100%;height:112px;object-fit:cover;border-radius:6px;background:#333}
+.story-episode-nav span{font-size:.82rem;font-weight:800}
+.story-feed-page{display:flex;flex-direction:column}
+.story-feed-top{flex:0 0 auto}
+.story-feed-scroll{flex:1 1 auto;height:auto!important;min-height:0!important}
+.story-feed-item{height:100%!important;min-height:100%!important}
+.story-feed-item video,.story-feed-item>img{max-height:100%;max-width:100%;object-fit:contain}
+.news-card p.excerpt,.feed-slide p{display:block!important;-webkit-line-clamp:unset!important;max-height:none!important;overflow:visible!important}
+.news-card .body{height:auto!important;min-height:0!important}
+.feed-slide-progress i.active{animation:colFeedProgress 4s linear forwards!important}
+.footer-logo-link{display:inline-flex;align-items:center;width:fit-content}
+@media(max-width:700px){
+ .story-episode-thumb,.story-episode-nav button{flex-basis:180px;min-width:180px;width:180px}
+ .story-episode-nav img{height:112px}
+ .story-feed-top{padding-top:8px}
+}
+
+
+/* תיקון תשיעי לסבב COL: טקסט מלא, תמונות פרקים בגודל קבוע ומודאל סטורי. */
+.article-body p,
+.article-body .excerpt,
+.article-body [style*="-webkit-line-clamp"],
+.story-widget .story-episode-thumb,
+.story-widget .story-episode-thumb strong,
+.story-feed-caption,
+.story-feed-caption h2,
+.story-feed-caption span {
+  display:block!important;
+  -webkit-line-clamp:unset!important;
+  -webkit-box-orient:initial!important;
+  max-height:none!important;
+  height:auto!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+}
+.story-widget .story-episode-rail{overflow-x:auto!important;overflow-y:visible!important;align-items:stretch!important}
+.story-widget .story-episode-thumb{
+  display:flex!important;
+  flex:0 0 180px!important;
+  width:180px!important;
+  min-width:180px!important;
+  max-width:180px!important;
+  height:auto!important;
+  white-space:normal!important;
+  overflow:visible!important;
+}
+.story-widget .story-episode-thumb img{
+  display:block!important;
+  flex:0 0 180px!important;
+  width:180px!important;
+  min-width:180px!important;
+  max-width:180px!important;
+  height:112px!important;
+  min-height:112px!important;
+  max-height:112px!important;
+  object-fit:cover!important;
+}
+.story-view-large{
+  display:inline-flex;align-items:center;justify-content:center;
+  margin:12px 0 4px;padding:9px 18px;border:0;border-radius:999px;
+  background:var(--red);color:#fff;font:700 .9rem var(--font);cursor:pointer;
+}
+.story-view-large:hover{background:var(--red-2)}
+.story-modal{box-sizing:border-box;overflow:auto}
+.story-modal-player{display:flex;align-items:center;justify-content:center;width:min(92vw,900px);max-height:calc(100svh - 110px);min-height:0}
+.story-modal-player video,.story-modal-player iframe{
+  display:block;width:min(92vw,900px);height:min(78svh,760px);max-height:calc(100svh - 130px);
+  border:0;object-fit:contain;background:#000;
+}
+.story-modal-player iframe{aspect-ratio:16/9}
+.story-modal-player video{aspect-ratio:9/16}
+.story-modal-counter{direction:ltr}
+.story-feed-item video,.story-feed-item>img{cursor:zoom-in}
+@media(max-width:520px){
+  .story-modal{padding:12px}
+  .story-modal-player{width:100%;max-height:calc(100svh - 100px)}
+  .story-modal-player video,.story-modal-player iframe{width:100%;height:auto;max-height:calc(100svh - 130px)}
+  .story-widget .story-episode-thumb,.story-widget .story-episode-thumb img{
+    flex-basis:180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;
+  }
+}
+
+
+/* תיקון עשירי: ממדי תמונות פרקים אינם מתכווצים במסילת הסטורי. */
+.story-widget .story-episode-rail{
+  display:flex!important;
+  flex-wrap:nowrap!important;
+  gap:10px!important;
+}
+.story-widget .story-episode-thumb{
+  box-sizing:border-box!important;
+  flex:0 0 180px!important;
+  width:180px!important;
+  min-width:180px!important;
+  max-width:180px!important;
+}
+.story-widget .story-episode-thumb img{
+  box-sizing:border-box!important;
+  display:block!important;
+  flex:0 0 180px!important;
+  width:180px!important;
+  min-width:180px!important;
+  max-width:none!important;
+  height:112px!important;
+  min-height:112px!important;
+  max-height:112px!important;
+  object-fit:cover!important;
+}
+@media(max-width:520px){
+  .story-widget .story-episode-rail{gap:10px!important}
+  .story-widget .story-episode-thumb{flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important}
+  .story-widget .story-episode-thumb img{flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:none!important}
+}
