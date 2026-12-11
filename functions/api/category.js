@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseList, parseArticle } from '../_lib/parse.js';
+import { parseList, parseArticle, parseNewsSitemap } from '../_lib/parse.js';
 import { CATEGORIES } from '../_lib/categories.js';
 
 export { CATEGORIES };
@@ -13,21 +13,20 @@ export async function onRequestGet(context) {
       const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
       if (!id || !CATEGORIES[id]) return errorResponse('מדור לא מוכר.', 400);
       const path = '/feed?type=categories&id=' + encodeURIComponent(id) + (page > 1 ? '&page=' + page : '');
-      const { html } = await fetchCol(path);
+      const [{ html }, sitemap] = await Promise.all([fetchCol(path),fetchCol('/news-sitemap.xml').catch(()=>({html:''}))]);
       const parsed = parseList(html);
       const sourceItems = (parsed.items || []).filter((item) => item && item.id != null);
-      let lastUpdated = sourceItems[0]?.datePath || '';
-      let publishedAt = Date.parse(lastUpdated);
-      if (sourceItems[0]) {
-        try {
-          const { html: articleHtml } = await fetchCol('/news/' + sourceItems[0].id);
-          const article = parseArticle(articleHtml, sourceItems[0].id);
-          lastUpdated = article.datePublished || lastUpdated;
-          publishedAt = Date.parse(lastUpdated);
-        } catch { /* retain the source card's date path when available */ }
-      }
+      const sitemapDates=new Map(parseNewsSitemap(sitemap.html||'').filter(item=>item.id&&item.dateText).map(item=>[String(item.id),item.dateText]));
+      const datedItems=await Promise.all(sourceItems.map(async item=>{
+        const sitemapDate=sitemapDates.get(String(item.id))||'';
+        if(item.datePublished||sitemapDate)return {...item,datePublished:item.datePublished||sitemapDate};
+        try{const {html:articleHtml}=await fetchCol('/news/'+item.id);const article=parseArticle(articleHtml,item.id);return {...item,datePublished:article.datePublished||item.datePath||''};}
+        catch{return {...item,datePublished:item.datePath||''};}
+      }));
+      const lastUpdated=datedItems[0]?.datePublished||'';
+      const publishedAt=Date.parse(lastUpdated);
       const stale = !Number.isFinite(publishedAt) || (Date.now() - publishedAt > FRESHNESS_WINDOW_MS);
-      const items = stale ? [] : sourceItems;
+      const items = stale ? [] : datedItems;
       return jsonResponse({
         id: Number(id), name: CATEGORIES[id], page,
         hero: items[0] || null, items, count: items.length,
