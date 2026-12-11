@@ -1,6 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseArticle } from '../_lib/parse.js';
-import { parseShluchimStory } from '../_lib/widgets.js';
 
 function normalizeMediaUrl(raw) {
   let value=String(raw||'').trim().replace(/&amp;/g,'&').replace(/&#38;/g,'&');
@@ -68,34 +67,29 @@ function videoFromHtml(html) {
 export async function onRequestGet(context) {
   try {
     return await cachedEndpoint(context, async () => {
-      const {html:homeHtml}=await fetchCol('/main');
-      const seedCandidates=parseShluchimStory(homeHtml).filter(item=>item?.id&&item?.number>=1&&item?.number<=27);
-      const seedMap=new Map();
-      for(const seed of seedCandidates){if(!seedMap.has(Number(seed.number)))seedMap.set(Number(seed.number),seed);}
-      const seeds=[...seedMap.values()].sort((a,b)=>b.number-a.number).slice(0,27);
-      const seedPages=await Promise.all(seeds.map(async seed=>{
-        try{return {seed,html:(await fetchCol('/news/'+seed.id)).html};}
-        catch{return {seed,html:''};}
+      const series=[
+        {id:184816,city:'טומסק',numbers:Array.from({length:11},(_,i)=>i+17)},
+        {id:184752,city:'נובוסיבירסק',numbers:[1,2,3,4,5,6,7,8,15,16]},
+        {id:184714,city:'אומסק',numbers:[9,10,11,12,13,14]},
+      ];
+      const roots=await Promise.all(series.map(async group=>{
+        try{return {...group,html:(await fetchCol('/news/'+group.id)).html};}
+        catch{return {...group,html:''};}
       }));
       const episodes=new Map();
-      for(const {seed,html} of seedPages){
-        const pageCity=articleSeriesCity(html);
-        for(const item of extractEpisodeLinks(html)){
-          if(!episodes.has(item.number))episodes.set(item.number,item);
+      for(const group of roots){
+        for(const item of extractEpisodeLinks(group.html)){
+          if(group.numbers.includes(item.number)&&!episodes.has(item.number))episodes.set(item.number,{...item,city:group.city});
         }
-        const seedNumber=Number(seed.number)||episodeNumber(seed.title);
-        if(seedNumber&&!episodes.has(seedNumber)){
-          const city=cityForEpisode(seedNumber);
-          if(city)episodes.set(seedNumber,{id:Number(seed.id),number:seedNumber,city,title:seed.title||''});
-        }
-        if(!pageCity&&seedNumber&&!episodes.has(seedNumber)){
-          const city=cityForEpisode(seedNumber);
-          if(city)episodes.set(seedNumber,{id:Number(seed.id),number:seedNumber,city,title:seed.title||''});
+        const missing=group.numbers.filter(number=>!episodes.has(number));
+        if(missing.length===1){
+          const number=missing[0];
+          episodes.set(number,{id:group.id,number,city:group.city,title:'שלוחים סטורי · פרק '+number});
         }
       }
       const ordered=[...episodes.values()].filter(item=>item.number>=1&&item.number<=27&&item.city===cityForEpisode(item.number))
         .sort((a,b)=>b.number-a.number).slice(0,27);
-      const pageCache=new Map(seedPages.filter(x=>x.html).map(x=>[String(x.seed.id),x.html]));
+      const pageCache=new Map(roots.filter(x=>x.html).map(x=>[String(x.id),x.html]));
       const items=await Promise.all(ordered.map(async item=>{
         try{
           let html=pageCache.get(String(item.id));
@@ -103,19 +97,34 @@ export async function onRequestGet(context) {
           const article=parseArticle(html,item.id);
           const directVideo=article.media?.find(media=>media.type==='video')?.url||'';
           const video=normalizeMediaUrl(directVideo)||normalizeMediaUrl(article.video)||videoFromHtml(html);
+          const verification=await verifyVideoFile(video);
           return {
             ...item,title:article.title||item.title||'שלוחים סטורי · פרק '+item.number,
             excerpt:article.excerpt||'',image:article.image||article.gallery?.[0]||null,
-            video,city:cityForEpisode(item.number),url:'/article/'+item.id,
+            video:verification.ok?video:'',videoVerified:verification.ok,
+            videoStatus:verification.status,videoContentType:verification.contentType,
+            city:cityForEpisode(item.number),url:'/article/'+item.id,
           };
         }catch{
-          return {...item,city:cityForEpisode(item.number),video:'',url:'/article/'+item.id};
+          return {...item,city:cityForEpisode(item.number),video:'',videoVerified:false,url:'/article/'+item.id};
         }
       }));
-      return jsonResponse({items,count:items.length,source:'https://col.org.il/main',expectedCount:27});
+      return jsonResponse({items,count:items.length,source:'https://col.org.il/main',expectedCount:27,
+        videoVerifiedCount:items.filter(item=>item.videoVerified).length,
+        seriesCounts:{tomsk:items.filter(x=>x.city==='טומסק').length,novosibirsk:items.filter(x=>x.city==='נובוסיבירסק').length,omsk:items.filter(x=>x.city==='אומסק').length}});
     },900);
   } catch(err) {
     console.error('COL /api/shluchim-story failed:',err);
     return errorResponse('לא הצלחנו לטעון את פרקי שלוחים סטורי כרגע.');
   }
+}
+
+async function verifyVideoFile(url){
+  if(!url||!/^https?:\/\//i.test(url))return {ok:false,status:0,contentType:''};
+  try{
+    const response=await fetch(url,{method:'HEAD',redirect:'follow',signal:AbortSignal.timeout(9000)});
+    const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+    const ok=response.ok&&contentType.startsWith('video/');
+    return {ok,status:response.status,contentType};
+  }catch{return {ok:false,status:0,contentType:''};}
 }
