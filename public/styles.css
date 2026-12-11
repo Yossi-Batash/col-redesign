@@ -1327,3 +1327,8 @@ body.home-loading-state #app{min-height:0!important}
 .sidebar-diary p{display:block;max-height:4.8em;overflow:hidden;line-height:1.6;overflow-wrap:break-word}
 .story-feed-item video,.story-feed-item>img{cursor:zoom-in}
 @media(max-width:700px){.story-feed-top{gap:6px;padding-inline:8px}.story-feed-logo img{max-width:90px}.story-feed-view-large{font-size:.75rem;padding:6px 8px}.story-feed-counter{font-size:.75rem;padding:4px 7px}}
+
+
+/* Prioritize and soften the first viewport's news-card image placeholders. */
+.news-card .thumb{background:linear-gradient(110deg,var(--surface-2) 8%,var(--surface) 18%,var(--surface-2) 33%);background-size:200% 100%;animation:colMediaSkeleton 1.25s linear infinite}
+.news-card .thumb img{display:block;background:var(--surface-2)}
