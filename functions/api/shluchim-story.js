@@ -101,7 +101,7 @@ export async function onRequestGet(context) {
           return {
             ...item,title:article.title||item.title||'שלוחים סטורי · פרק '+item.number,
             excerpt:article.excerpt||'',image:article.image||article.gallery?.[0]||null,
-            video:verification.ok?video:'',videoVerified:verification.ok,
+            video:verification.ok?video:'',videoCandidate:video,videoVerified:verification.ok,
             videoStatus:verification.status,videoContentType:verification.contentType,
             city:cityForEpisode(item.number),url:'/article/'+item.id,
           };
@@ -122,7 +122,7 @@ export async function onRequestGet(context) {
 async function verifyVideoFile(url){
   if(!url||!/^https?:\/\//i.test(url))return {ok:false,status:0,contentType:''};
   try{
-    const response=await fetch(url,{method:'HEAD',redirect:'follow'});
+    const response=await fetch(url,{method:'HEAD',redirect:'follow',headers:{'User-Agent':'Mozilla/5.0 (compatible; COLPreview/1.0)','Referer':'https://col.org.il/','Origin':'https://col.org.il'}});
     const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
     const ok=response.ok&&contentType.startsWith('video/');
     return {ok,status:response.status,contentType};
