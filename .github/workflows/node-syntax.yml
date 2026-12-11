@@ -66,11 +66,11 @@ jobs:
           if [ -z "$preview" ]; then echo "No successful Cloudflare Preview URL found for $GITHUB_SHA"; exit 1; fi
           echo "url=$preview" >> "$GITHUB_OUTPUT"
           echo "Smoke testing $preview"
-          curl -fsSL "$preview/api/shluchim-story" -o /tmp/story.json
-          curl -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
-          curl -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
-          curl -fsSL "$preview/api/events" -o /tmp/events.json
-          curl -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
+          echo "GET /api/shluchim-story"; curl -fsSL "$preview/api/shluchim-story" -o /tmp/story.json
+          echo "GET /api/mazlat"; curl -fsSL "$preview/api/mazlat" -o /tmp/mazlat.json
+          echo "GET /api/feed?page=1"; curl -fsSL "$preview/api/feed?page=1" -o /tmp/feed.json
+          echo "GET /api/events"; curl -fsSL "$preview/api/events" -o /tmp/events.json
+          echo "GET /api/latest?page=1&fast=1"; curl -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
           node <<'NODE'
           const fs=require('node:fs');
           const read=name=>JSON.parse(fs.readFileSync('/tmp/'+name+'.json','utf8'));
