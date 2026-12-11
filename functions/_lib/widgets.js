@@ -1,4 +1,4 @@
-import { stripTags, parseList } from './parse.js';
+import { stripTags, parseList, decodeEntities } from './parse.js';
 
 const ORIGIN = 'https://col.org.il';
 
