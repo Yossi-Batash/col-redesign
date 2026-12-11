@@ -1002,3 +1002,17 @@ html,body { max-width:100%; overflow-x:clip; }
 }
 
 .feed-slide-progress i.waiting{background:#555b65;transform:none;animation:none}
+
+/* PR #13 follow-up: force the episode rail to remain horizontal despite legacy grid rules. */
+.article-series .article-series-carousel{display:grid!important;grid-template-columns:34px minmax(0,1fr) 34px!important;min-width:0!important;width:100%!important}
+.article-series .article-series-rail{display:flex!important;flex-flow:row nowrap!important;grid-template-columns:none!important;min-width:0!important;width:100%!important;overflow-x:auto!important;overflow-y:hidden!important}
+.article-series .article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important}
+.story-feed-counter{position:absolute;z-index:6;top:72px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:#0009;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
+.story-feed-prev,.story-feed-next{position:absolute;z-index:6;top:50%;transform:translateY(-50%);width:40px;height:48px;border:0;border-radius:10px;background:#0008;color:#fff;font-size:30px}
+.story-feed-prev{left:10px}.story-feed-next{right:10px}
+.home-hero-copy .hero-share{margin-inline-start:10px}
+.feed-news-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.feed-news-list .news-card{min-width:0;min-height:260px}
+.feed-news-list .news-card .thumb{aspect-ratio:16/10;overflow:hidden}
+.feed-news-list .news-card .thumb img{width:100%;height:100%;object-fit:cover}
+@media(max-width:600px){.feed-news-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.feed-news-list .news-card{min-height:220px}}
