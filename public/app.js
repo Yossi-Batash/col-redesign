@@ -252,7 +252,7 @@ async function renderHome() {
   setActiveNav('#/');app.style.minHeight='';document.body.classList.add('home-loading-state');
   app.innerHTML = '<div class="home-cold-shell"><div class="home-cold-hero"><div class="home-cold-image"></div><div class="home-cold-copy"><i></i><i></i><i></i></div></div><div class="home-layout"><main class="home-main"><div class="grid">'+Array.from({length:6},()=>'<div class="home-cold-card"><div></div><i></i><i></i></div>').join('')+'</div></main><aside class="home-sidebar"><div class="home-cold-widget"></div><div class="home-cold-widget"></div></aside></div></div>';
   try {
-    const cacheKey='col-home-latest-v1';
+    const cacheKey='col-home-latest-v2';
     let cachedLatest=null;
     try{cachedLatest=JSON.parse(localStorage.getItem(cacheKey)||'null');}catch{}
     const cachedFeedKey='col-home-feed-v1';
