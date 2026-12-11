@@ -15,6 +15,7 @@ on:
       - fix/col-round-8-feed-article-calendar
       - fix/col-round-9-production-audit
       - fix/col-round-10-production-audit
+      - fix/col-round-11-feed-timer-story-deeplink
   pull_request:
     branches:
       - main
