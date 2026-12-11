@@ -102,7 +102,7 @@ export async function onRequestGet(context) {
             ...item,title:article.title||item.title||'שלוחים סטורי · פרק '+item.number,
             excerpt:article.excerpt||'',image:article.image||article.gallery?.[0]||null,
             video:verification.ok?video:'',videoCandidate:video,videoVerified:verification.ok,
-            videoStatus:verification.status,videoContentType:verification.contentType,
+            videoStatus:verification.status,videoContentType:verification.contentType,videoError:verification.error,videoFinalUrl:verification.finalUrl,
             city:cityForEpisode(item.number),url:'/article/'+item.id,
           };
         }catch{
@@ -120,11 +120,24 @@ export async function onRequestGet(context) {
 }
 
 async function verifyVideoFile(url,articleId){
-  if(!url||!/^https?:\/\//i.test(url))return {ok:false,status:0,contentType:''};
+  if(!url||!/^https?:\/\//i.test(url))return {ok:false,status:0,contentType:'',error:'invalid media URL'};
   try{
-    const response=await fetch(url,{method:'HEAD',redirect:'follow',headers:{'User-Agent':'Mozilla/5.0 (compatible; COLPreview/1.0)','Referer':'https://col.org.il/news/'+articleId,'Origin':'https://col.org.il'}});
-    const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-    const ok=response.ok&&contentType.startsWith('video/');
-    return {ok,status:response.status,contentType};
-  }catch{return {ok:false,status:0,contentType:''};}
+    const headers={'User-Agent':'Mozilla/5.0 (compatible; COLPreview/1.0)','Referer':'https://col.org.il/news/'+articleId,'Origin':'https://col.org.il','Accept':'video/*,*/*;q=0.9'};
+    let current=url;
+    for(let attempt=0;attempt<6;attempt++){
+      const response=await fetch(current,{method:'HEAD',redirect:'manual',headers});
+      if([301,302,303,307,308].includes(response.status)){
+        const location=response.headers.get('location');
+        if(!location)return {ok:false,status:response.status,contentType:'',error:'redirect without Location',finalUrl:current};
+        current=new URL(location,current).href;
+        continue;
+      }
+      const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+      const ok=response.ok&&contentType.startsWith('video/');
+      return {ok,status:response.status,contentType,finalUrl:current,error:ok?'':'HTTP '+response.status+' '+contentType};
+    }
+    return {ok:false,status:0,contentType:'',error:'too many redirects',finalUrl:current};
+  }catch(error){
+    return {ok:false,status:0,contentType:'',error:String(error?.message||error),finalUrl:url};
+  }
 }
