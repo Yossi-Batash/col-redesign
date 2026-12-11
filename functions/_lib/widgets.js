@@ -314,10 +314,13 @@ export function diaryIdentity(value,key='other') {
 
 function memorialParagraphs(html) {
   const clean=html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'');
-  const names=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)]
+  const linkedNames=[...clean.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)]
     .map(m=>stripTags(m[1]).replace(/\s+/g,' ').trim())
     .filter(x=>/ע[״"]ה|ע״ה|ע'ה/.test(x))
     .flatMap(value=>value.split(/[,;·]\s*(?=[^,;·]{1,100}ע[״"']ה)/).map(part=>part.trim()).filter(part=>/ע[״"']ה/.test(part)));
+  const plainText=stripTags(clean).replace(/\s+/g,' ');
+  const plainNames=[...plainText.matchAll(/(?:מרת|הרה["״]ח(?:\s+הת["׳']?)?|הרב|ר['״׳])\s*[^|·]{1,100}?ע[״"']ה(?:\s*(?:תש|תר)[א-ת״׳'" ]{2,8})?/g)].map(value=>value[0].trim());
+  const names=[...linkedNames,...plainNames];
   const byIdentity=new Map();
   for(const name of names){
     const identity=diaryIdentity(name,'memorial');
