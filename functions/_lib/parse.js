@@ -519,7 +519,7 @@ export function parseArticle(html, id) {
     video: resolvedVideo,
     audio: audioM ? audioM[1] : null,
     audioEmbed: resolvedAudioEmbed,
-            gallery: [...new Set([...html.matchAll(/<(?:img|source)\\b[^>]*(?:src|data-src|data-lazy-src)=[\"']([^\"']+)[\"'][^>]*>/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\\/\\//i.test(url) && /media\\.col\\.org\\.il/i.test(url) && !isPromotionalArticleImage(url) && !/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1|\\.gif(?:[?#]|$))/i.test(url)))],
+            gallery: [...new Set([...html.matchAll(/<(?:img|source)\\b[^>]*(?:src|data-src|data-lazy-src)=[\"']([^\"']+)[\"'][^>]*>/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\\/\\//i.test(url) && /media\\.col\\.org\\.il/i.test(url) && !isPromotionalArticleImage(url) && !/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url) && !url.toLowerCase().split('?')[0].endsWith('.gif')))],
     media: [
       ...[...html.matchAll(/<(?:video|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp4|webm|m3u8)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'video',url:match[1]})),
       ...[...html.matchAll(/<(?:audio|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'audio',url:match[1]})),
