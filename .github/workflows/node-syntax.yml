@@ -224,7 +224,7 @@ jobs:
             const beforeProgress=await page.evaluate(()=>({cards:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.querySelector('a.feed-slide-link')?.getAttribute('href')||''),page:document.querySelector('#feedCarouselPage')?.textContent||''}));
             await page.waitForTimeout(4300);
             const afterProgress=await page.evaluate(()=>({cards:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.querySelector('a.feed-slide-link')?.getAttribute('href')||''),page:document.querySelector('#feedCarouselPage')?.textContent||''}));
-            if(JSON.stringify(beforeProgress.cards)===JSON.stringify(afterProgress.cards)||beforeProgress.page===afterProgress.page)throw new Error('sequential feed card and item counter did not advance after four seconds: '+JSON.stringify({beforeProgress,afterProgress}));
+            if(beforeProgress.cards[0]===afterProgress.cards[0]||!/^\\d+ \/ 28$/.test(afterProgress.page)||Number(afterProgress.page.split(' / ')[0])!==Number(beforeProgress.page.split(' / ')[0])+1)throw new Error('sequential feed card and item counter did not advance after four seconds: '+JSON.stringify({beforeProgress,afterProgress}));
             if(mobileCarousel.dots>1){
               await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,pointerType:'touch',clientX:310,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'touch',clientX:180,clientY:302}));});
               await page.waitForTimeout(150);
@@ -240,9 +240,9 @@ jobs:
             if(!hiddenHeader||!revealedHeader)throw new Error('header did not hide on downward scroll and return on slight upward scroll');
             const storyWidget=page.locator('#storyWidget');
             if(await storyWidget.count()){
-              await page.waitForFunction(()=>document.querySelector('#storyWidget .story-city-tag')?.textContent.includes('פרק 1'),{timeout:8000});
+              await page.waitForFunction(()=>document.querySelector('#storyWidget .story-city-tag')?.textContent.includes('פרק 27'),{timeout:8000});
               await page.locator('#storyWidget [data-story-prev]').click();
-              await page.waitForFunction(()=>document.querySelector('#storyWidget .story-city-tag')?.textContent.includes('פרק 2'),{timeout:3000});
+              await page.waitForFunction(()=>document.querySelector('#storyWidget .story-city-tag')?.textContent.includes('פרק 26'),{timeout:3000});
               const storyGeometry=await page.evaluate(()=>{const stage=document.querySelector('#storyStage'),main=stage?.querySelector('.story-card:not(.story-card-side)'),sides=[...(stage?.querySelectorAll('.story-card-side')||[])];const a=main?.getBoundingClientRect();return {main:a&&{left:a.left,right:a.right},sides:sides.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right}})};});
               if(storyGeometry.sides.some(r=>r.right>storyGeometry.main.left&&r.left<storyGeometry.main.right))throw new Error('story side thumbnails overlap the main player: '+JSON.stringify(storyGeometry));
             }
@@ -265,8 +265,8 @@ jobs:
             await page.locator('#storyWidget .story-all').click();
             await page.waitForTimeout(5000);
             if(!(await page.locator('#storyFeedScroll .story-feed-item').count()))throw new Error('full story route did not render: '+(await page.locator('#app').innerText().catch(()=>''))+' | pageErrors='+errors.join(' | '));
-            const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||''};});
-            if(storyBefore.count!==27||storyBefore.first!=='0'||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video)throw new Error('full-screen story feed order/header/video is incorrect: '+JSON.stringify(storyBefore));
+            const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,episode:cards[0]?.querySelector('.story-feed-caption>span')?.textContent||'',logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||''};});
+            if(storyBefore.count!==27||storyBefore.first!=='0'||!storyBefore.episode.includes('פרק 27')||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video)throw new Error('full-screen story feed order/header/video is incorrect: '+JSON.stringify(storyBefore));
             await page.mouse.move(900,400);await page.mouse.wheel(0,650);
             await page.waitForFunction(()=>{const scroller=document.querySelector('#storyFeedScroll');return scroller&&scroller.scrollTop>scroller.clientHeight*.8;},null,{timeout:6000});
             const storyAfter=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll');return {scrollTop:scroller?.scrollTop,clientHeight:scroller?.clientHeight,activeIndex:Math.round((scroller?.scrollTop||0)/(scroller?.clientHeight||1))};});
@@ -276,8 +276,8 @@ jobs:
             await page.waitForSelector('video.article-video',{timeout:10000});
             const articleVideoSrc=await page.locator('video.article-video').first().getAttribute('src');
             if(!/^https:\/\/media\.col\.org\.il\/.*\.mp4(?:[?#]|$)/i.test(articleVideoSrc||''))throw new Error('article video DOM src is not a direct MP4: '+articleVideoSrc);
-            const series=await page.evaluate(()=>{const rail=document.querySelector('.article-series-rail'),cards=[...rail.querySelectorAll('a.article-series-item')],prev=document.querySelector('.article-series-previous')?.textContent||'';return {count:cards.length,width:Math.round(cards[0]?.getBoundingClientRect().width||0),flex:getComputedStyle(rail).flexDirection,allLinks:cards.every(x=>x.tagName==='A'&&x.href.includes('/article/')),allImages:cards.every(x=>x.querySelector('img')?.getAttribute('src')),previous:prev};});
-            if(series.count!==11||series.width<160||series.width>200||series.flex!=='row'||!series.allLinks||!series.allImages||!series.previous.includes('נובוסיבירסק (10)')||!series.previous.includes('אומסק (6)'))throw new Error('article episode rail/previous series is incorrect: '+JSON.stringify(series));
+            const series=await page.evaluate(()=>{const rail=document.querySelector('.article-series-rail'),cards=[...rail.querySelectorAll('a.article-series-item')],prev=document.querySelector('.article-series-previous')?.textContent||'';return {count:cards.length,width:Math.round(cards[0]?.getBoundingClientRect().width||0),flex:getComputedStyle(rail).flexDirection,scrollWidth:rail.scrollWidth,clientWidth:rail.clientWidth,allLinks:cards.every(x=>x.tagName==='A'&&x.href.includes('/article/')),allImages:cards.every(x=>x.querySelector('img')?.getAttribute('src')),previous:prev};});
+            if(series.count!==11||series.width<160||series.width>200||series.flex!=='row'||series.scrollWidth<=series.clientWidth||!series.allLinks||!series.allImages||!series.previous.includes('נובוסיבירסק (10)')||!series.previous.includes('אומסק (6)'))throw new Error('article episode rail/previous series is incorrect: '+JSON.stringify(series));
             if(errors.length)throw new Error('Browser JavaScript errors: '+errors.join(' | '));
             console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,bottomNav,storyBefore,storyAfter,articleVideoSrc,series,pageErrors:errors.length}));
             await browser.close();
