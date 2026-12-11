@@ -8,9 +8,9 @@ export async function onRequestGet(context) {
       const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
       const { html } = await fetchCol(page>1?'/feed?page='+page:'/');
       const parsed = parseList(html);
-      const railItems = parseFlashList(html);
-      const swiperItems = railItems.length ? railItems : parseSwiperFeedSlides(html);
-      let items = [...new Map([...(swiperItems.length ? swiperItems : parsed.items||[])]
+      const swiperItems = parseSwiperFeedSlides(html);
+      const railItems = swiperItems.length ? swiperItems : parseFlashList(html);
+      let items = [...new Map([...(swiperItems.length ? swiperItems : railItems.length ? railItems : parsed.items||[])]
         .filter(item=>item&&item.id!=null)
         .map(item=>[String(item.id),item])).values()].slice(0,40);
       const hasMore = items.length===40;
@@ -42,7 +42,7 @@ export async function onRequestGet(context) {
           city: item.city || article.city || cityFromArticleText([item.title, item.excerpt, article.excerpt, article.bodyHtml].join(' ').replace(/<[^>]+>/g,' ')) || '',
         };
       });
-      items = items.filter(item => item.city && /לפני|אתמול/.test(String(item.dateText || '')));
+      items = items.filter(item => item.city && /לפני|אתמול/.test(String(item.dateText || '')) && item.image);
       return jsonResponse({ page, hero: null, items, count: items.length, hasMore: items.length >= 40, cached: false, source: 'https://col.org.il/feed' });
     }, 45);
   } catch (err) {
