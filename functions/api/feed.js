@@ -19,7 +19,19 @@ export async function onRequestGet(context) {
       const excludedHeroIds = new Set([184836, parsed.hero?.id, homeHeroId, heroMarkupId].filter(id => id != null).map(String));
       const sitemapItems = parseNewsSitemap(sitemap.html || '');
       const sitemapDates = new Map(sitemapItems.filter(item => item.id && item.dateText).map(item => [String(item.id), item.dateText]));
-      const firstPage = (parsed.items || []).filter(item => item && item.id != null && !excludedHeroIds.has(String(item.id)));
+      const combinedFirstPage = [...(parsed.items || []), ...(homeParsed.items || [])];
+      const firstPage = [...new Map(combinedFirstPage
+        .filter(item => item && item.id != null && !excludedHeroIds.has(String(item.id)))
+        .map(item => [String(item.id), item])).values()];
+      const firstPageIds = new Set(firstPage.map(item => String(item.id)));
+      for (const item of sitemapItems) {
+        if (firstPage.length >= 20) break;
+        if (item.id != null && !excludedHeroIds.has(String(item.id)) && !firstPageIds.has(String(item.id))) {
+          firstPage.push(item);
+          firstPageIds.add(String(item.id));
+        }
+      }
+      firstPage.splice(20);
       let items;
       let hasMore = false;
       if (page === 1) {
