@@ -17,7 +17,7 @@ export async function onRequestGet(context) {
             const memorialParts=value.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
             const clean=value=>String(value||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
             const key=section.key==='memorial'&&memorialParts
-              ? clean(memorialParts[1])+'|'+clean(memorialParts[2])
+              ? clean(memorialParts[1])
               : clean(value);
             if(key&&!unique.has(key))unique.set(key,value);
           }
@@ -38,7 +38,7 @@ export async function onRequestGet(context) {
       const upcoming = parseUpcomingWeddings(homePage.html);
       const weddingKey = (w) => {
         const normalize = (value) => String(value || '').normalize('NFKC').replace(/[׳״'’]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-        const name=normalize(w.couple || w.title).replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״\"]ד)\s*$/,' ').replace(/\s+/g,' ').trim(); return name+'|'+normalize(w.date);
+        const name=normalize(w.couple || w.title).replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״\"]ד)\s*$/,' ').replace(/\s+/g,' ').trim(); return name;
       };
       const weddings = new Map();
       for (const wedding of [...upcoming, ...(parsed.weddings || [])]) {
