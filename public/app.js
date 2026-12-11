@@ -295,7 +295,7 @@ async function renderHome() {
       feedCarouselMarkup(heroFeed) +
       '<section class="home-hero" aria-label="כתבה אחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
       '<div class="home-hero-copy"><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
-      (hero.excerpt ? '<p>' + esc(clipText(hero.excerpt, 250)) + '</p>' : '') + '<a class="hero-read" href="/article/' + hero.id + '">לכתבה המלאה ←</a></div></section>' +
+      (hero.excerpt ? '<p>' + esc(clipText(hero.excerpt, 250)) + '</p>' : '') + '<a class="hero-read" href="/article/' + hero.id + '">לכתבה המלאה ←</a><button class="share-btn native-share hero-share" type="button" data-share-id="'+hero.id+'">שיתוף</button></div></section>' +
       '<div class="home-layout"><main class="home-main"><div class="section-head"><h2>כל החדשות</h2></div><div class="grid" id="homeGrid">' + gridItems.map(cardHTML).join('') + '</div><div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div></main>' +
       '<aside class="home-sidebar" aria-label="תוכן נוסף">' + storyWidget + mazalWidget +
       '<section class="sidebar-widget sidebar-zmanim-widget"><h3>זמני היום</h3><div id="sidebarZmanim">' + sidebarZmanimMarkup() + '</div><a href="#/zmanim">לכל זמני היום ←</a></section>' +
@@ -303,6 +303,7 @@ async function renderHome() {
       mediaWidget('הכי נצפים', widgetItems('הכי נצפים')) +
       mediaWidget('סרטונים אחרונים', widgetItems('סרטונים')) +
       mediaWidget('היום בהיסטוריה', widgetItems('היום בהיסטוריה')) + '</aside></div>';
+    document.querySelector('.hero-share')?.addEventListener('click',()=>shareCurrentArticle(hero.id,hero.title));
     wireFeedCarousel(heroFeed);
     wireStoryWidget(storyItems);
      wireMazalShidduch(mazalItems);
@@ -589,7 +590,8 @@ async function renderShluchimStory(selectedId=''){
   app.innerHTML='<section class="story-feed-page"><header class="story-feed-top"><a class="story-feed-logo" href="/" aria-label="דף הבית"><img src="https://col.org.il/files/website/img/col/logo_temp.jpg" alt="COL"></a><a class="story-feed-back" href="/">← חזרה</a></header><div class="story-feed-scroll" id="storyFeedScroll">'+items.map((item,index)=>'<article class="story-feed-item" data-story-index="'+index+'">'+(item.video&&/\.(?:mp4|webm)(?:[?#]|$)/i.test(item.video)?'<video src="'+esc(item.video)+'" muted playsinline loop preload="metadata"></video>':item.video?'<video data-hls-src="'+esc(item.video)+'" muted playsinline loop preload="metadata"></video>':(item.image?'<img src="'+esc(item.image)+'" alt="">':''))+'<div class="story-feed-caption"><span>'+esc(item.city||'שלוחים סטורי')+' · פרק '+esc(String(item.number||index+1))+'</span><h2>'+esc(item.title||'')+'</h2><a href="'+esc(item.url||'/article/'+item.id)+'">לכתבה המלאה ←</a></div></article>').join('')+'</div></section>';
   const scroller=$('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')];
   let activeIndex=initial,wheelLocked=false;
-  const goTo=index=>{const next=Math.max(0,Math.min(cards.length-1,index));activeIndex=next;scroller.scrollTo({top:next*scroller.clientHeight,behavior:'smooth'});};
+  const goTo=index=>{const next=Math.max(0,Math.min(cards.length-1,index));activeIndex=next;scroller.scrollTo({top:cards[next].offsetTop-scroller.offsetTop,behavior:'smooth'});const counter=document.querySelector('#storyFeedCounter');if(counter)counter.textContent=(next+1)+' / '+cards.length;};
+  app.querySelector('.story-feed-prev')?.addEventListener('click',()=>goTo(activeIndex-1));app.querySelector('.story-feed-next')?.addEventListener('click',()=>goTo(activeIndex+1));
   if(initial>0)requestAnimationFrame(()=>goTo(initial));
   scroller.addEventListener('wheel',event=>{event.preventDefault();if(wheelLocked)return;wheelLocked=true;goTo(activeIndex+(event.deltaY>0?1:-1));setTimeout(()=>{wheelLocked=false;},650);},{passive:false});
   scroller.addEventListener('keydown',event=>{if(event.key==='ArrowDown'||event.key==='PageDown'){event.preventDefault();goTo(activeIndex+1);}else if(event.key==='ArrowUp'||event.key==='PageUp'){event.preventDefault();goTo(activeIndex-1);}});
