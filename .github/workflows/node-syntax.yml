@@ -14,6 +14,7 @@ on:
       - fix/col-round-7-article-calendar-pwa
       - fix/col-round-8-feed-article-calendar
       - fix/col-round-9-production-audit
+      - fix/col-round-10-production-audit
   pull_request:
     branches:
       - main
@@ -178,6 +179,11 @@ jobs:
             const firstLoadMs=Date.now()-started;
             if(firstLoadMs>2000)throw new Error('homepage visible structure did not appear within 2 seconds on a clean context: '+firstLoadMs+'ms');
             await page.waitForFunction(()=>document.querySelectorAll('#homeGrid .news-card').length>0,{timeout:12000});
+            const homeBeforeMore=await page.locator('#homeGrid .news-card').count();
+            await page.locator('#loadMore').click();
+            await page.waitForFunction(before=>document.querySelectorAll('#homeGrid .news-card').length>before,homeBeforeMore,{timeout:12000});
+            const homeAfterMore=await page.locator('#homeGrid .news-card').count();
+            if(homeAfterMore<=homeBeforeMore)throw new Error('homepage load more did not append new news cards');
             await page.waitForFunction(()=>document.querySelectorAll('#feedCarouselTrack .feed-slide').length>0,{timeout:10000});
             const desktop=await page.evaluate(()=>{
               const layout=document.querySelector('.home-layout'),main=document.querySelector('.home-main'),grid=document.querySelector('#homeGrid'),track=document.querySelector('#feedCarouselTrack');
@@ -243,9 +249,9 @@ jobs:
             const galleryBefore=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length})));
             await page.locator('#feedCarouselTrack .feed-slide').first().hover();
             await page.waitForTimeout(3300);
-            const galleryAfter=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length,paused:card.dataset.galleryPaused==='true'})));
+            const galleryAfter=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length,paused:card.dataset.galleryPaused==='true',progressState:getComputedStyle(card.querySelector('.feed-slide-progress i.active')).animationPlayState})));
             if(galleryBefore.length!==3||galleryAfter.some((card,i)=>card.id!==galleryBefore[i].id))throw new Error('feed carousel advanced before its four-second boundary: '+JSON.stringify({galleryBefore,galleryAfter}));
-            if(galleryAfter[0].image!==galleryBefore[0].image||galleryAfter[0].index!==galleryBefore[0].index||!galleryAfter[0].paused)throw new Error('hovering a feed card must pause only that card gallery: '+JSON.stringify({galleryBefore,galleryAfter}));
+            if(galleryAfter[0].image!==galleryBefore[0].image||galleryAfter[0].index!==galleryBefore[0].index||!galleryAfter[0].paused||galleryAfter[0].progressState!=='paused')throw new Error('hovering a feed card must pause only that card gallery and its progress animation: '+JSON.stringify({galleryBefore,galleryAfter}));
             if(galleryAfter.slice(1).some((card,i)=>card.image===galleryBefore[i+1].image||card.index===galleryBefore[i+1].index||card.progress!==1))throw new Error('non-hovered feed cards did not rotate independently: '+JSON.stringify({galleryBefore,galleryAfter}));
             if(new Set(galleryAfter.map(card=>card.image)).size!==3||new Set(galleryAfter.slice(1).map(card=>card.updated)).size!==2)throw new Error('visible feed galleries are duplicated or synchronized: '+JSON.stringify(galleryAfter));
             const pageBeforeAdvance=await page.locator('#feedCarouselPage').textContent();
@@ -298,9 +304,16 @@ jobs:
             if(homeEpisodeThumbWidth!==124)throw new Error('homepage story episode thumbnail must render at 124px so two complete cards fit in the sidebar: '+homeEpisodeThumbWidth);
             await page.locator('#storyWidget .story-all').click();
             await page.waitForTimeout(5000);
+            const storyViewLarge=page.locator('.story-feed-view-large');
+            if(!(await storyViewLarge.isVisible()))throw new Error('story page view-large button disappeared after media load');
+            await storyViewLarge.click();await page.waitForSelector('.story-modal',{timeout:3000});
+            await page.locator('.story-modal-close').click();
+            await page.locator('#storyFeedScroll .story-feed-item').first().locator('video,img').first().click({force:true});
+            await page.waitForSelector('.story-modal',{timeout:3000});
+            await page.locator('.story-modal-close').click();
             if(!(await page.locator('#storyFeedScroll .story-feed-item').count()))throw new Error('full story route did not render: '+(await page.locator('#app').innerText().catch(()=>''))+' | pageErrors='+errors.join(' | '));
-            const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],nav=[...document.querySelectorAll('.story-episode-nav button')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,episode:cards[0]?.querySelector('.story-feed-caption>span')?.textContent||'',logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||'',navCount:nav.length,navWidth:Math.round(nav[0]?.getBoundingClientRect().width||0),navImages:nav.every(button=>button.querySelector('img')?.tagName==='IMG'&&button.querySelector('img')?.getAttribute('src'))};});
-            if(storyBefore.count!==27||storyBefore.first!=='0'||!storyBefore.episode.includes('פרק 27')||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video||storyBefore.navCount!==27||storyBefore.navWidth<170||storyBefore.navWidth>190||!storyBefore.navImages)throw new Error('full-screen story feed order/header/video/thumbnail navigation is incorrect: '+JSON.stringify(storyBefore));
+            const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],nav=[...document.querySelectorAll('.story-episode-nav button')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,episode:cards[0]?.querySelector('.story-feed-caption>span')?.textContent||'',logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||'',navCount:nav.length,navWidth:Math.round(nav[0]?.getBoundingClientRect().width||0),navImageWidth:Math.round(nav[0]?.querySelector('img')?.getBoundingClientRect().width||0),navImages:nav.every(button=>button.querySelector('img')?.tagName==='IMG'&&button.querySelector('img')?.getAttribute('src'))};});
+            if(storyBefore.count!==27||storyBefore.first!=='0'||!storyBefore.episode.includes('פרק 27')||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video||storyBefore.navCount!==27||storyBefore.navWidth<190||storyBefore.navWidth>200||storyBefore.navImageWidth!==180||!storyBefore.navImages)throw new Error('full-screen story feed order/header/video/thumbnail navigation is incorrect: '+JSON.stringify(storyBefore));
             await page.mouse.move(900,400);await page.mouse.wheel(0,650);
             await page.waitForFunction(()=>{const scroller=document.querySelector('#storyFeedScroll');return scroller&&scroller.scrollTop>scroller.clientHeight*.8;},null,{timeout:6000});
             const storyAfter=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll');return {scrollTop:scroller?.scrollTop,clientHeight:scroller?.clientHeight,activeIndex:Math.round((scroller?.scrollTop||0)/(scroller?.clientHeight||1))};});
@@ -327,8 +340,8 @@ jobs:
             console.log('ARTICLE_184847_SOURCE_DIAGNOSTIC',JSON.stringify(article184847));
             await page.goto(process.env.PREVIEW_URL+'/article/184847',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.article-wrap',{timeout:15000});
-            const article184847Ui=await page.evaluate(()=>({body:document.querySelector('.article-body')?.innerText.trim()||'',lead:document.querySelector('.article-wrap .lead')?.innerText.trim()||'',galleryImages:document.querySelectorAll('.article-gallery img').length,heading:document.querySelector('.article-head h1')?.textContent||''}));
-            if(article184847Ui.body||article184847Ui.lead||article184847Ui.galleryImages!==3)throw new Error('184847 should render as a source-faithful gallery article without a fabricated body: '+JSON.stringify(article184847Ui));
+            const article184847Ui=await page.evaluate(async()=>{const article=await fetch('/api/article?id=184847').then(response=>response.json());return {body:document.querySelector('.article-body')?.innerText.trim()||'',lead:document.querySelector('.article-wrap .lead')?.innerText.trim()||'',galleryImages:document.querySelectorAll('.article-gallery img').length,heading:document.querySelector('.article-head h1')?.textContent||'',sourceTitle:article.title||''};});
+            if(article184847Ui.body||article184847Ui.lead||article184847Ui.galleryImages!==3||article184847Ui.heading!==article184847Ui.sourceTitle)throw new Error('184847 should render as a source-faithful gallery article without a fabricated body: '+JSON.stringify(article184847Ui));
             console.log('ARTICLE_184847_RENDERED_UI',JSON.stringify(article184847Ui));
             const originalArticlePage=await context.newPage();
             let originalArticleDiagnostic={accessible:false};
