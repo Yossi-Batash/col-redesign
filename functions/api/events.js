@@ -1,5 +1,5 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
-import { parseEvents, parseUpcomingWeddings, parseHomepageDiary, dedupeDiaryText } from '../_lib/widgets.js';
+import { parseEvents, parseUpcomingWeddings, parseHomepageDiary, dedupeDiaryText, diaryIdentity } from '../_lib/widgets.js';
 
 export async function onRequestGet(context) {
   try {
@@ -14,11 +14,7 @@ export async function onRequestGet(context) {
           for(const paragraph of [existing.text,section.text].filter(Boolean).join('\n').split(/\n+/)){
             const value=paragraph.trim();
             if(!value)continue;
-            const memorialParts=value.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
-            const clean=value=>String(value||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-            const key=section.key==='memorial'&&memorialParts
-              ? clean(memorialParts[1])
-              : clean(value);
+            const key=diaryIdentity(value,section.key);
             if(key&&!unique.has(key))unique.set(key,value);
           }
           existing.text=dedupeDiaryText(existing.title,[...unique.values()].join('\n\n'),existing.key);
@@ -28,9 +24,7 @@ export async function onRequestGet(context) {
         const seenParagraphs=new Set();
         section.text=dedupeDiaryText(section.title,String(section.text||''),section.key).split(/\n+/).map(value=>value.trim()).filter(value=>{
           if(!value)return false;
-          const parts=value.match(/^(.*?)\s*ע[״"']ה\s*[·,–-]?\s*(.*)$/);
-          const clean=part=>String(part||'').replace(/\([^)]*\)/g,' ').replace(/\s*[·,–-]\s*(?:לוד|קרית אתא|קריית אתא|הר המנוחות|ירושלים|כפר חב[״"]ד|נתניה|תל אביב|בני ברק|חיפה|צפת|אשדוד|רחובות|בית שמש)\s*$/,' ').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-          const key=section.key==='memorial'&&parts?clean(parts[1]):clean(value);
+          const key=diaryIdentity(value,section.key);
           if(!key||seenParagraphs.has(key))return false;
           seenParagraphs.add(key);return true;
         }).join('\n\n');
