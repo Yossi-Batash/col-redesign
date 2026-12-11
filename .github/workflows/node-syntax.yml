@@ -318,7 +318,7 @@ jobs:
             await page.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#storyWidget .story-all',{timeout:10000});
             const homeEpisodeThumbWidth=await page.locator('#storyWidget .story-episode-thumb img').first().evaluate(image=>Math.round(image.getBoundingClientRect().width));
-            if(homeEpisodeThumbWidth!==124)throw new Error('homepage story episode thumbnail must render at 124px so two complete cards fit in the sidebar: '+homeEpisodeThumbWidth);
+            if(homeEpisodeThumbWidth!==180)throw new Error('homepage story episode thumbnail must match the 180px story rail: '+homeEpisodeThumbWidth);
             await page.locator('#storyWidget .story-all').click();
             await page.waitForTimeout(5000);
             const storyViewLarge=page.locator('.story-feed-view-large');
@@ -337,6 +337,11 @@ jobs:
             await page.waitForFunction(()=>{const scroller=document.querySelector('#storyFeedScroll');return scroller&&scroller.scrollTop>scroller.clientHeight*.8;},null,{timeout:6000});
             const storyAfter=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll');return {scrollTop:scroller?.scrollTop,clientHeight:scroller?.clientHeight,activeIndex:Math.round((scroller?.scrollTop||0)/(scroller?.clientHeight||1))};});
             if(storyAfter.activeIndex!==1)throw new Error('desktop wheel did not advance to the next full-screen episode: '+JSON.stringify(storyAfter));
+            await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story/17',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
+            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+            const numericEpisodeDeepLink=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...(scroller?.querySelectorAll('.story-feed-item')||[])],visibleIndex=Math.round((scroller?.scrollTop||0)/Math.max(1,scroller?.clientHeight||1));return {visibleIndex,counter:document.querySelector('#storyFeedCounter')?.textContent,episode:cards[visibleIndex]?.querySelector('.story-feed-caption>span')?.textContent||''};});
+            if(numericEpisodeDeepLink.visibleIndex!==10||!numericEpisodeDeepLink.episode.includes('פרק 17')||numericEpisodeDeepLink.counter!=='11 / 27')throw new Error('numeric episode deep link /17 must land on episode 17 (11 / 27): '+JSON.stringify(numericEpisodeDeepLink));
             await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story/184789',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
             await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
