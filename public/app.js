@@ -297,15 +297,17 @@ async function renderFeed(){
  setActiveNav('#/feed');
  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';
  try{
-  const firstFeedPromise=api('/api/feed?page=1').catch(()=>({items:[],hasMore:false}));
-  let latest={items:[]};
-  try{latest=await api('/api/latest?page=1&fast=1');}catch{}
-  let items=(latest.items||[]).filter(item=>item&&item.id!=null&&String(item.id)!==String(latest.hero?.id??'')).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,15);
+  let cachedFeed=null,cachedLatest=null;
+  try{cachedFeed=JSON.parse(localStorage.getItem('col-feed-page1-v1')||'null');cachedLatest=JSON.parse(localStorage.getItem('col-home-latest-v1')||'null');}catch{}
+  const firstFeedPromise=api('/api/feed?page=1').then(data=>{try{localStorage.setItem('col-feed-page1-v1',JSON.stringify(data));}catch{}return data;}).catch(()=>({items:[],hasMore:false}));
+  const latestPromise=api('/api/latest?page=1&fast=1').then(data=>{try{localStorage.setItem('col-home-latest-v1',JSON.stringify(data));}catch{}return data;});
+  const latest=cachedLatest||await latestPromise.catch(()=>({items:[]}));
+  let items=(cachedFeed?.items?.length?cachedFeed.items:(latest.items||[]).filter(item=>item&&item.id!=null&&String(item.id)!==String(latest.hero?.id??'')).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,15));
   if(!items.length){const fallback=await firstFeedPromise;items=(fallback.items||[]).filter(item=>item&&item.id!=null);}
   const known=new Set(items.map(item=>String(item.id)));
   app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';
   if(!items.length){$('#feedNewsGrid')?.insertAdjacentHTML('beforeend','<div class="state">לא נמצאו כתבות כרגע. אפשר לנסות שוב בעוד רגע.</div>');}
-  let page=1,loading=true,done=false,usingFeed=false;
+  let page=1,loading=true,done=Boolean(cachedFeed&&!cachedFeed.hasMore),usingFeed=Boolean(cachedFeed?.items?.length);
   const loadMore=async()=>{
    if(loading||done)return;
    loading=true;page++;
