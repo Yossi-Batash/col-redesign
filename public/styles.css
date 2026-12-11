@@ -726,3 +726,18 @@ html,body { max-width:100%; overflow-x:clip; }
 .home-main>.grid{align-content:start}
 @media(max-width:700px){.feed-news-list .news-card{grid-template-columns:1fr;gap:10px;padding:12px}.feed-news-list .news-card .thumb{aspect-ratio:16/9}.feed-news-list .news-card .body h3{font-size:1.2rem}.feed-news-list .news-card .excerpt{font-size:.95rem}.footer-grid{gap:14px!important}}
 @media(min-width:901px){.feed-news-list{max-width:1100px}.feed-news-list .news-card{grid-template-columns:minmax(280px,36%) minmax(0,1fr);padding:20px 22px}.feed-news-list .news-card .excerpt{font-size:1.05rem}}
+
+/* Round 6 responsive density and simplified zmanim panel. */
+.home-main>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:22px;align-content:start}
+.home-main .news-card .body h3{font-size:clamp(1.12rem,1.3vw,1.4rem);line-height:1.4}
+.home-main .news-card .excerpt{font-size:.96rem;line-height:1.8}
+.sidebar-zmanim-widget>h3{color:#1687c9}
+.sidebar-zmanim-place{font-size:.82rem;color:var(--muted);font-weight:700;line-height:1.5}
+.sidebar-zmanim-widget .sidebar-zmanim-controls{gap:8px}
+.sidebar-zmanim-widget .sidebar-zmanim-date{color:#1687c9;font-weight:800}
+.sidebar-zmanim-widget .sidebar-zmanim-grid{display:grid;grid-template-columns:1fr;gap:6px}
+.sidebar-zmanim-widget .sidebar-zmanim-grid>div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--surface-2);border-radius:9px}
+.sidebar-zmanim-widget .sidebar-zmanim-grid .sidebar-shabbat{display:grid;grid-column:1/-1;gap:6px;margin-top:5px;padding:10px;background:#e4f4ff;color:#17476b}
+.sidebar-zmanim-widget .sidebar-shabbat strong{color:#087bb9}
+.story-widget iframe{display:block;width:100%;height:100%;min-height:240px;border:0;background:#000}
+@media(max-width:700px){.home-main>.grid{grid-template-columns:1fr;gap:16px}}
