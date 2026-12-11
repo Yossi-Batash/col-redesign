@@ -234,7 +234,7 @@ jobs:
             const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||''};});
             if(storyBefore.count!==27||storyBefore.first!=='0'||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video)throw new Error('full-screen story feed order/header/video is incorrect: '+JSON.stringify(storyBefore));
             await page.mouse.move(900,400);await page.mouse.wheel(0,650);
-            await page.waitForFunction(()=>document.querySelector('#storyFeedScroll')?.scrollTop>50,{timeout:5000});
+            await page.waitForFunction(()=>document.querySelector('#storyFeedScroll')?.scrollTop>50,null,{timeout:5000});
             const storyAfter=await page.evaluate(()=>({scrollTop:document.querySelector('#storyFeedScroll')?.scrollTop,active:document.querySelector('.story-feed-item[style*=""]')?.dataset.storyIndex}));
             if(storyAfter.scrollTop<=50)throw new Error('desktop wheel did not advance the vertical story feed');
             await page.goto(process.env.PREVIEW_URL+'/#/article/184830',{waitUntil:'domcontentloaded',timeout:45000});
