@@ -243,7 +243,7 @@ function wireStoryWidget(items){
  render();
 }
 async function renderHome() {
-  setActiveNav('#/');
+  setActiveNav('#/');app.style.minHeight='68vh';
   app.innerHTML = '<section class="home-loading home-loading-compact" role="status"><h1>חדשות חב״ד</h1><p>מעדכן את החדשות…</p></section>';
   try {
     const cacheKey='col-home-latest-v1';
@@ -290,7 +290,7 @@ async function renderHome() {
       const gridIds=new Set(gridItems.map(item=>String(item.id)));
       for(const item of items){if(gridItems.length>=20)break;if(item?.id!=null&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item)&&!carouselIds.has(String(item.id))&&!gridIds.has(String(item.id))){gridItems.push(item);gridIds.add(String(item.id));}}
     }
-    app.innerHTML =
+    app.style.minHeight='';app.innerHTML =
       feedCarouselMarkup(heroFeed) +
       '<section class="home-hero" aria-label="כתבה אחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
       '<div class="home-hero-copy"><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
@@ -343,7 +343,7 @@ async function renderHome() {
     const moreButton=$('#loadMore');
     if(moreButton&&'IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting)&&moreButton.isConnected&&!moreButton.disabled)moreButton.click();},{rootMargin:'600px'});observer.observe(moreButton);}
     observeReveals();
-  } catch (err) { app.innerHTML = errorHTML(err.message); }
+  } catch (err) { app.style.minHeight='';app.innerHTML = errorHTML(err.message); }
 }
 
 async function renderFeed(){
