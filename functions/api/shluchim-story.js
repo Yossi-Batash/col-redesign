@@ -122,7 +122,7 @@ export async function onRequestGet(context) {
 async function verifyVideoFile(url){
   if(!url||!/^https?:\/\//i.test(url))return {ok:false,status:0,contentType:''};
   try{
-    const response=await fetch(url,{method:'HEAD',redirect:'follow',signal:AbortSignal.timeout(9000)});
+    const response=await fetch(url,{method:'HEAD',redirect:'follow'});
     const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
     const ok=response.ok&&contentType.startsWith('video/');
     return {ok,status:response.status,contentType};
