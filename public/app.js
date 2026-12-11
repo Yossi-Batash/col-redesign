@@ -280,7 +280,7 @@ async function renderHome() {
     const excludedStoryText = /טומסק|קמינסקי|שלוחים\s*סטורי/i;
     const excludedHeroIds = new Set([hero.id, latest.hero && latest.hero.id, feed.hero && feed.hero.id].filter((id) => id != null).map(String));
     const isStoryDuplicate = (item) => story && (String(item.id) === String(story.id) || excludedStoryText.test([item.title,item.excerpt].join(' ')));
-    const orderedFeed = (feed.items || []).filter((item) => item && item.id != null && !excludedHeroIds.has(String(item.id)) && !isStoryDuplicate(item));
+    const orderedFeed = (feed.items || []).filter((item) => item && item.id != null);
     const heroFeed = orderedFeed.slice(0,28);
     const carouselIds = new Set(heroFeed.map(item=>String(item.id)));
     let gridItems = orderedFeed.filter(item=>!carouselIds.has(String(item.id))).slice(0,20);
