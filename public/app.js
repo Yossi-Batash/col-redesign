@@ -108,7 +108,7 @@ function cardHTML(it, i = 0) {
 function feedPageCardHTML(it){
  const img=it.image?'<img src="'+esc(it.image)+'" alt="" loading="lazy">':'';
  const date=it.datePublished?hebrewDate(it.datePublished):(displayHebrewDate(it.dateText)||'');
- return '<article class="news-card"><a class="thumb" href="/article/'+it.id+'">'+img+'</a><div class="body"><small class="feed-category">חדשות »</small><h3><a href="/article/'+it.id+'">'+esc(it.title||'')+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(it.excerpt)+'</p>':'')+'<div class="meta"><span>'+esc(date)+'</span></div><button type="button" class="share-btn card-share" data-share-id="'+it.id+'" data-share-title="'+esc(it.title||'')+'">שיתוף '+IC.link+'</button></div></article>';
+ return '<article class="news-card"><a class="thumb" href="/article/'+it.id+'">'+img+'</a><div class="body"><small class="feed-category">חדשות »</small><p class="feed-title"><a href="/article/'+it.id+'">'+esc(it.title||'')+'</a></p>'+(it.excerpt?'<p class="excerpt">'+esc(it.excerpt)+'</p>':'')+'<div class="meta"><span>'+esc(date)+'</span></div><button type="button" class="share-btn card-share" data-share-id="'+it.id+'" data-share-title="'+esc(it.title||'')+'">שיתוף '+IC.link+'</button></div></article>';
 }
 function skeletonHTML(n = 8) {
   return `<div class="grid">${Array.from({ length: n }, () => `
@@ -352,10 +352,7 @@ async function renderFeed(){
  try{
   const first=await api('/api/feed?page=1&fresh=1').catch(()=>({items:[],hasMore:false}));
   let items=(first.items||[]).filter(item=>item&&item.id!=null),usingFeed=items.length>0;
-  if(!items.length){
-    const latest=await api('/api/latest?page=1').catch(()=>({items:[]}));
-    items=(latest.items||[]).filter(item=>item&&item.id!=null).slice(0,20);
-  }else{try{localStorage.setItem('col-feed-page1-v1',JSON.stringify(first));}catch{}}
+  if(items.length){try{localStorage.setItem('col-feed-page1-v1',JSON.stringify(first));}catch{}}
   const known=new Set(items.map(item=>String(item.id)));
   app.style.minHeight='';app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';
   if(!items.length){$('#feedNewsGrid')?.insertAdjacentHTML('beforeend','<div class="state">לא נמצאו פריטי פיד כרגע.</div>');}
@@ -377,7 +374,7 @@ async function renderFeed(){
    const io=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))loadMore();},{rootMargin:'700px'});
    io.observe(sentinel);
   }else sentinel?.remove();
- }catch(err){app.innerHTML=errorHTML(err.message);}
+ }catch(err){app.style.minHeight='';app.innerHTML=errorHTML(err.message);}
 }
 
 
