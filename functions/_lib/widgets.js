@@ -350,7 +350,7 @@ export function parseEvents(html) {
     const next=headings.slice(i+1).find((x)=>x.level<=h.level);
     const body=html.slice(h.end,next?next.start:Math.min(html.length,h.end+18000));
     const title=h.title;
-    const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
+    const key=/דף גמרא יומי/.test(title)?'daf':(/לוח מנהגים|מנהגי היום|דחנוכה|חנוכה/.test(title)?'customs':(/ימי חב/.test(title)?'chabad':(/זכרון להולכים|זיכרון להולכים/.test(title)?'memorial':'other')));
     const titleKey=title.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
     const sectionText=dedupeDiaryText(title,key==='memorial'?memorialParagraphs(body):plainSection(body),key);
     const bodyKey=sectionText.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
