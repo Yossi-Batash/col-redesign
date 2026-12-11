@@ -358,11 +358,22 @@ export function parseArticle(html, id) {
     const id=seriesMatch[1].match(/\/(?:news|article)\/(\d+)/)?.[1];
     const title=stripTags(seriesMatch[2]).replace(/\s+/g,' ').trim();
     const number=Number(title.match(/(?:פרק|פרקי)\s*(\d{1,2})/i)?.[1]||0);
-    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src)=["']([^"']+)["']/i)?.[1]||'';
+    const parentStart=html.lastIndexOf('<div',seriesMatch.index);
+    const parentHtml=parentStart>=0?extractDivInner(html,parentStart):'';
+    const context=html.slice(Math.max(0,seriesMatch.index-900),Math.min(html.length,seriesLinks.lastIndex+900));
+    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src)=[\"']([^\"']+)[\"']/i)?.[1]
+      || parentHtml.match(/<(?:img|source)\b[^>]*(?:src|data-src)=[\"']([^\"']+)[\"']/i)?.[1]
+      || context.match(/<(?:img|source)\b[^>]*(?:src|data-src)=[\"']([^\"']+)[\"']/i)?.[1]||'';
     const image=rawImage?(rawImage.startsWith('//')?'https:'+rawImage:rawImage.startsWith('/')?ORIGIN+rawImage:decodeEntities(rawImage)):'';
     if(id&&number&&!seriesSeen.has(id)){seriesSeen.add(id);series.push({id:Number(id),number,title:title||'פרק '+number,url:'/article/'+id,image});}
   }
   series.sort((x,y)=>x.number-y.number);
+  if(seriesCity&&!series.some(item=>item.id===Number(id))){
+    const currentTitle=meta.headline?decodeEntities(meta.headline):stripTags(html.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1]||'');
+    const currentNumber=Math.max(16,...series.map(item=>item.number))+1;
+    series.push({id:Number(id),number:currentNumber,title:currentTitle||'פרק '+currentNumber,url:'/article/'+id,image:imgM?.[1]?(imgM[1].startsWith('/')?ORIGIN+imgM[1]:imgM[1]):''});
+    series.sort((x,y)=>x.number-y.number);
+  }
   const previousStart=html.indexOf('סדרות קודמות');
   const previousSeries=[];
   if(previousStart>=0){
@@ -371,7 +382,9 @@ export function parseArticle(html, id) {
     let previousMatch;
     while((previousMatch=previousLinks.exec(previousHtml))!==null){
       const title=stripTags(previousMatch[2]).trim();
-      if(/טומסק|נובוסיבירסק|אומסק/.test(title))previousSeries.push({title,url:decodeEntities(previousMatch[1])});
+      const after=previousHtml.slice(previousLinks.lastIndex,previousLinks.lastIndex+40);
+      const count=Number(after.match(/^\s*\((\d+)\)/)?.[1]||0);
+      if(/טомск|טומסק|נובוסיבירסק|אומסק/.test(title))previousSeries.push({title,count,url:decodeEntities(previousMatch[1])});
     }
   }
   const bodyParts = [];
