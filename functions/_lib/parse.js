@@ -71,7 +71,7 @@ function parseCard(block, id) {
   const timeM = !dateM && block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:time|relative|ago)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const cityM = block.match(/<(?:div|span)[^>]*class=["'][^"']*(?:city|location)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i);
   const flatLabel = stripTags(block).replace(/\s+/g, ' ');
-  const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28}?)\s*(?:[-–|·]\s*)?(לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|לפני שעה|אתמול)/);
+  const cityTimeM = flatLabel.match(/([א-ת][א-ת״׳ -]{1,28})\s*[-–|·]\s*(לפני\s+(?:\d+\s+)?(?:דקות|שעות|ימים|שבועות)|לפני שעה|אתמול)/);
   if (!titleM) return null;
   return {
     id: Number(id || titleM[2]),
@@ -183,7 +183,7 @@ export function parseFlashList(html) {
   const storyAt = html.search(/שלוחים\s*סטורי/i);
   const boundary = storyAt > 0 ? storyAt : heroAt;
   if (boundary <= 0) return [];
-  const top = html.slice(0, boundary);
+  const top = String(html || '');
   const items = [], seen = new Set();
   const re = /<a\b[^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   let m;
