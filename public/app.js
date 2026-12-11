@@ -186,7 +186,7 @@ function wireFeedCarousel(items){
  };
  const setBase=n=>{base=(n+slides.length)%slides.length;images=Array(visible).fill(0);render();start();};
  const advance=()=>{setBase(base+1);};
- const start=()=>{stop();timer=setInterval(advance,4000);imageTimer=setInterval(()=>{let changed=false;for(let slot=0;slot<visible;slot++){const gallery=feedItemImages(slides[(base+slot)%slides.length]);if(gallery.length>1){images[slot]=(images[slot]+1)%gallery.length;changed=true;}}if(changed)render();},4000);window.__colFeedTimers=[timer,imageTimer];};
+ const start=()=>{stop();timer=setInterval(advance,4000);imageTimer=setInterval(()=>{let changed=false;for(let slot=0;slot<visible;slot++){const gallery=feedItemImages(slides[(base+slot)%slides.length]);if(gallery.length>1){images[slot]=(images[slot]+1)%gallery.length;changed=true;}}if(changed)render();},3000);window.__colFeedTimers=[timer,imageTimer];};
  $('[data-feed-prev]')?.addEventListener('click',()=>{setBase(base-1);});
  $('[data-feed-next]')?.addEventListener('click',()=>{setBase(base+1);});
  dots.forEach(dot=>dot.addEventListener('click',()=>{setBase(Number(dot.dataset.feedDot));}));
