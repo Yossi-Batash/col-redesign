@@ -962,3 +962,41 @@ html,body { max-width:100%; overflow-x:clip; }
 /* PR #12 story route diagnostic build */
 
 /* PR #12: route full Shluchim Story feed from the homepage widget */
+
+
+/* PR #13 — compact horizontal episode rail, stable loading and mobile navigation. */
+.article-series{overflow:hidden;min-width:0}
+.article-series-carousel{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;gap:8px;direction:rtl}
+.article-series-rail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;direction:rtl;min-width:0;width:100%;overflow-x:auto!important;overflow-y:hidden!important;gap:10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain}
+.article-series-item{display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;scroll-snap-align:start}
+.article-series-item img{width:100%!important;height:112px!important;object-fit:cover}
+.article-series-arrow{width:32px;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--ink);font-size:1.5rem;cursor:pointer}
+.article-series-arrow:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.feed-title{font-size:1.15rem;font-weight:900;line-height:1.5;margin:0 0 8px}
+.feed-title a{color:var(--ink);text-decoration:none}
+.feed-loading-placeholder{min-height:42vh;display:grid;place-items:center;color:var(--muted);font-size:.9rem}
+#app:has(.home-loading),#app:has(.feed-loading-placeholder){min-height:68vh}
+.feed-slide-progress i.active{transform:scaleX(0);transform-origin:right center;animation:colFeedProgress 4s linear forwards;background:#fff}
+@keyframes colFeedProgress{to{transform:scaleX(1)}}
+.story-modal{z-index:1000;isolation:isolate}
+.story-modal>video,.story-modal>img,.story-modal>iframe{position:relative;z-index:1;max-height:calc(100svh - 110px);object-fit:contain}
+.story-modal .spin,.story-modal .spinner,.story-modal .loading-spinner{display:none!important}
+.story-modal-close{z-index:5;position:absolute;top:12px;right:12px}
+.story-modal>a{position:relative;z-index:5;display:block;margin:12px auto 0;max-width:90%;text-align:center;white-space:normal;overflow-wrap:anywhere}
+.story-feed-caption{box-sizing:border-box;padding-inline:24px;max-width:100%;overflow-wrap:anywhere}
+.story-feed-caption h2{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.story-feed-top{box-sizing:border-box;padding-inline:max(16px,env(safe-area-inset-left));}
+.story-feed-logo{flex:0 1 auto;min-width:0;max-width:45vw;overflow:hidden}
+.story-feed-logo img{display:block;max-width:100%;max-height:36px;object-fit:contain;object-position:left center}
+@media(max-width:700px){
+ .mobile-bottom-nav{display:flex!important;position:fixed!important;z-index:300!important;left:50%!important;right:auto!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(300px,calc(100vw - 32px))!important;min-height:48px;align-items:center;justify-content:center;gap:4px;padding:5px;border-radius:999px;background:var(--surface);box-shadow:0 8px 30px #0003}
+ .mobile-bottom-nav a{display:flex!important;flex:1;align-items:center;justify-content:center;min-width:0;min-height:38px;border-radius:999px;text-decoration:none}
+ .feed-news-list .news-card .body{min-width:0}
+ .feed-title{font-size:1rem;line-height:1.45}
+ .article-series-carousel{grid-template-columns:30px minmax(0,1fr) 30px;gap:5px}
+ .article-series-item{flex-basis:168px!important;width:168px!important;min-width:168px!important;max-width:168px!important}
+ .article-series-item img{height:104px!important}
+ .story-feed-caption{padding:24px 18px calc(40px + env(safe-area-inset-bottom))}
+ .story-feed-top{padding-inline:12px}
+ .story-feed-logo img{max-width:112px}
+}
