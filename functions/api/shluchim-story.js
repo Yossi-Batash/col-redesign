@@ -3,8 +3,13 @@ import { parseArticle } from '../_lib/parse.js';
 import { parseShluchimStory } from '../_lib/widgets.js';
 
 function normalizeMediaUrl(raw) {
-  const value=String(raw||'').trim().replace(/&amp;/g,'&').replace(/&#38;/g,'&');
+  let value=String(raw||'').trim().replace(/&amp;/g,'&').replace(/&#38;/g,'&');
   if(!value)return '';
+  const player=value.match(/\/player\/\d+\?[^#]*?\bsrc=([^&]+)/i);
+  if(player){
+    try{value=decodeURIComponent(player[1]);}catch{value=player[1];}
+    value=value.replace(/&amp;/g,'&');
+  }
   return value.startsWith('//')?'https:'+value:value.startsWith('/')?'https://col.org.il'+value:value;
 }
 function episodeNumber(text) {
@@ -97,7 +102,7 @@ export async function onRequestGet(context) {
           if(!html)html=(await fetchCol('/news/'+item.id)).html;
           const article=parseArticle(html,item.id);
           const directVideo=article.media?.find(media=>media.type==='video')?.url||'';
-          const video=normalizeMediaUrl(directVideo)||videoFromHtml(html);
+          const video=normalizeMediaUrl(directVideo)||normalizeMediaUrl(article.video)||videoFromHtml(html);
           return {
             ...item,title:article.title||item.title||'שלוחים סטורי · פרק '+item.number,
             excerpt:article.excerpt||'',image:article.image||article.gallery?.[0]||null,
