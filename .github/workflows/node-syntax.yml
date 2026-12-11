@@ -251,10 +251,13 @@ jobs:
             if(storyAfter.activeIndex!==1)throw new Error('desktop wheel did not advance to the next full-screen episode: '+JSON.stringify(storyAfter));
             await page.goto(process.env.PREVIEW_URL+'/#/article/184830',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.article-series-rail',{timeout:15000});
+            await page.waitForSelector('video.article-video',{timeout:10000});
+            const articleVideoSrc=await page.locator('video.article-video').first().getAttribute('src');
+            if(!/^https:\/\/media\.col\.org\.il\/.*\.mp4(?:[?#]|$)/i.test(articleVideoSrc||''))throw new Error('article video DOM src is not a direct MP4: '+articleVideoSrc);
             const series=await page.evaluate(()=>{const rail=document.querySelector('.article-series-rail'),cards=[...rail.querySelectorAll('a.article-series-item')],prev=document.querySelector('.article-series-previous')?.textContent||'';return {count:cards.length,width:Math.round(cards[0]?.getBoundingClientRect().width||0),flex:getComputedStyle(rail).flexDirection,allLinks:cards.every(x=>x.tagName==='A'&&x.href.includes('/article/')),allImages:cards.every(x=>x.querySelector('img')?.getAttribute('src')),previous:prev};});
             if(series.count!==11||series.width<160||series.width>200||series.flex!=='row'||!series.allLinks||!series.allImages||!series.previous.includes('נובוסיבירסק (10)')||!series.previous.includes('אומסק (6)'))throw new Error('article episode rail/previous series is incorrect: '+JSON.stringify(series));
             if(errors.length)throw new Error('Browser JavaScript errors: '+errors.join(' | '));
-            console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,bottomNav,storyBefore,storyAfter,series,pageErrors:errors.length}));
+            console.log(JSON.stringify({firstLoadMs,desktop,mobile,feedCards:feedCount,bottomNav,storyBefore,storyAfter,articleVideoSrc,series,pageErrors:errors.length}));
             await browser.close();
           })().catch(error=>{console.error(error);process.exit(1);});
           NODE
