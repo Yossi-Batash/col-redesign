@@ -280,7 +280,7 @@ function sanitizeBody(html) {
 export function cityFromArticleText(value = '') {
   const text = String(value).normalize('NFKC').replace(/[״”]/g, '"');
   const cities = ['נובוסיבירסק','טומסק','אומסק','ראשון לציון','מגדל העמק','קריית מלאכי','קרית מלאכי','פתח תקווה','קריית גת','באר שבע','תל אביב','כפר חב"ד','בית שמש','קראון הייטס','ניו יורק','לוס אנג׳לס','מונטריאול','אנטוורפן','יוהנסבורג','נתניה','ירושלים','רחובות','צפת','לוד','אלעד','ביתר','חיפה','עזה','אשקלון','אילת','כפר סבא','רמת גן','בני ברק','חדרה','טבריה','פריז','לונדון','מוסקבה','קייב','מלבורן','מיאמי'];
-  return cities.find((city) => text.includes(city.normalize('NFKC').replace(/[״”]/g, '"'))) || '';
+  return cities.map(city=>({city,index:text.indexOf(city.normalize('NFKC').replace(/[״”]/g, '"'))})).filter(item=>item.index>=0).sort((a,b)=>a.index-b.index)[0]?.city||'';
 }
 
 export function parseArticle(html, id) {
