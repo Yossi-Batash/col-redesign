@@ -90,7 +90,7 @@ export async function onRequestGet(context) {
       const ordered=[...episodes.values()].filter(item=>item.number>=1&&item.number<=27&&item.city===cityForEpisode(item.number))
         .sort((a,b)=>b.number-a.number).slice(0,27);
       const pageCache=new Map(roots.filter(x=>x.html).map(x=>[String(x.id),x.html]));
-      const items=await Promise.all(ordered.map(async item=>{
+      const items=await mapLimit(ordered,4,async item=>{
         try{
           let html=pageCache.get(String(item.id));
           if(!html)html=(await fetchCol('/news/'+item.id)).html;
@@ -108,7 +108,7 @@ export async function onRequestGet(context) {
         }catch{
           return {...item,city:cityForEpisode(item.number),video:'',videoVerified:false,url:'/article/'+item.id};
         }
-      }));
+      });
       return jsonResponse({items,count:items.length,source:'https://col.org.il/main',expectedCount:27,
         videoVerifiedCount:items.filter(item=>item.videoVerified).length,
         seriesCounts:{tomsk:items.filter(x=>x.city==='טומסק').length,novosibirsk:items.filter(x=>x.city==='נובוסיבירסק').length,omsk:items.filter(x=>x.city==='אומסק').length}});
@@ -117,6 +117,19 @@ export async function onRequestGet(context) {
     console.error('COL /api/shluchim-story failed:',err);
     return errorResponse('לא הצלחנו לטעון את פרקי שלוחים סטורי כרגע.');
   }
+}
+
+
+async function mapLimit(items,limit,mapper){
+  const results=new Array(items.length);
+  let cursor=0;
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
+    while(cursor<items.length){
+      const index=cursor++;
+      results[index]=await mapper(items[index],index);
+    }
+  }));
+  return results;
 }
 
 async function verifyVideoFile(url,articleId){
