@@ -230,7 +230,8 @@ jobs:
             if(bottomNav.display==='none'||bottomNav.center>3||bottomNav.labels.join('|')!=='בית|פיד')throw new Error('mobile bottom nav is missing or not centered: '+JSON.stringify(bottomNav));
             await page.setViewportSize({width:1920,height:1080});
             await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story',{waitUntil:'domcontentloaded',timeout:45000});
-            await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
+            await page.waitForTimeout(5000);
+            if(!(await page.locator('#storyFeedScroll .story-feed-item').count()))throw new Error('full story route did not render: '+(await page.locator('#app').innerText().catch(()=>''))+' | pageErrors='+errors.join(' | '));
             const storyBefore=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],logo=document.querySelector('.story-feed-logo')?.getBoundingClientRect(),back=document.querySelector('.story-feed-back')?.getBoundingClientRect();return {count:cards.length,first:cards[0]?.dataset.storyIndex,logoLeft:logo?.left,backLeft:back?.left,video:cards[0]?.querySelector('video')?.getAttribute('src')||cards[0]?.querySelector('video')?.getAttribute('data-hls-src')||''};});
             if(storyBefore.count!==27||storyBefore.first!=='0'||storyBefore.logoLeft>=storyBefore.backLeft||!storyBefore.video)throw new Error('full-screen story feed order/header/video is incorrect: '+JSON.stringify(storyBefore));
             await page.mouse.move(900,400);await page.mouse.wheel(0,650);
