@@ -369,7 +369,7 @@ export function parseEvents(html) {
   const dateRibbon=[...html.matchAll(/<a\b([^>]*href=["']([^"']*(?:events|date)[^"']*)["'][^>]*)>([\s\S]*?)<\/a>/gi)]
     .map((a)=>({url:a[2].startsWith('/')?ORIGIN+a[2]:a[2],label:stripTags(a[3]),today:/active|current|today/i.test(a[1])}))
     .filter((x)=>/^[א-ת״׳]+/.test(x.label)&&x.label.length<30&&!/ראשי|חדשות|רדיו|חב[״"]ד בישראל/.test(x.label))
-    .filter((item,index,all)=>all.findIndex(other=>other.label.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim()===item.label.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim())===index)
+    .filter((item,index,all)=>all.findIndex(other=>{const norm=value=>value.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim();return norm(other.label)===norm(item.label)&&norm(other.url)===norm(item.url);})===index)
     .slice(0,16);
   const weddingHeading=headings.find((x)=>/חתונות היום|חתונות/.test(x.title));
   const weddingNext=weddingHeading&&headings.slice(headings.indexOf(weddingHeading)+1).find((x)=>x.level<=weddingHeading.level);
