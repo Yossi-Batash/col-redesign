@@ -121,6 +121,7 @@ jobs:
           const repeatedEventLines=eventLineKeys.filter((value,index)=>eventLineKeys.indexOf(value)!==index);
           console.log('EVENT_DIAGNOSTICS',JSON.stringify({sections:(events.sections||[]).map(section=>({title:section.title,text:section.text})),weddings:events.weddings||[],repeatedEventLines:[...new Set(repeatedEventLines)]}));
           const weddingKeys=(events.weddings||[]).map(item=>norm(item.couple||item.title)+'|'+norm([item.date,item.hall,item.city].join('|'))).filter(Boolean);
+          if((events.weddings||[]).some(item=>!/חתונת|שמחת נישואי/.test(String(item.couple||''))))fail('non-wedding weekday or memorial entries leaked into wedding calendar');
           if(new Set(weddingKeys).size!==weddingKeys.length)fail('duplicate weddings with identical title and body remain');
           if((events.sections||[]).some(item=>item.key==='other'&&/דחנוכה|חנוכה/.test(item.title||'')))fail('Chanukah day appears outside customs section');
           const titles=(events.sections||[]).map(item=>norm(item.title)).filter(Boolean);
