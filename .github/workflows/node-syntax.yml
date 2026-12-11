@@ -111,6 +111,9 @@ jobs:
           if((feed.items||[]).map(item=>String(item.id)).join('|')!=='184843|184833|184832')fail('feed must contain only the three source feed items in source order: '+(feed.items||[]).map(item=>item.id).join('|'));
           if((feed.items||[]).filter(item=>item.city).length<1)fail('genuine feed items must retain location metadata');
           const norm=value=>String(value||'').normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+          const weddingKeys=(events.weddings||[]).map(item=>norm(item.couple||item.title)+'|'+norm([item.date,item.hall,item.city].join('|'))).filter(Boolean);
+          if(new Set(weddingKeys).size!==weddingKeys.length)fail('duplicate weddings with identical title and body remain');
+          if((events.sections||[]).some(item=>item.key==='other'&&/דחנוכה|חנוכה/.test(item.title||'')))fail('Chanukah day appears outside customs section');
           const titles=(events.sections||[]).map(item=>norm(item.title)).filter(Boolean);
           if(new Set(titles).size!==titles.length)fail('duplicate diary section titles remain');
           const sectionBodies=(events.sections||[]).map(item=>norm(item.title)+'|'+norm(item.text)).filter(Boolean);
