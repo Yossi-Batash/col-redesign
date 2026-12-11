@@ -342,26 +342,25 @@ async function renderHome() {
 
 
     const known = new Set([...items, ...(feed.items || [])].map((item) => String(item.id)));
-    let page = 3, loadingMore = false, noMorePages = false;
-    $('#loadMore')?.addEventListener('click', async (event) => {
-      const button = event.currentTarget;
+    let latestPage=1,feedPage=3,loadingMore=false,noMorePages=false;
+    $('#loadMore')?.addEventListener('click',async event=>{
+      const button=event.currentTarget;
       if(loadingMore||noMorePages)return;
       loadingMore=true;button.disabled=true;button.textContent='טוען…';
-      try {
-        const next = await api('/api/feed?page=' + (page + 1)); page += 1;
-        const unique = (next.items || []).filter((item) => item && item.id!=null && !known.has(String(item.id))).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
-        unique.forEach((item) => known.add(String(item.id)));
-        if (unique.length) {
-          $('#homeGrid')?.insertAdjacentHTML('beforeend', unique.map(cardHTML).join(''));
-          observeReveals();
+      try{
+        let candidates=[];
+        try{const latestNext=await api('/api/latest?page='+(latestPage+1));latestPage++;candidates=latestNext.items||[];}catch{}
+        let unique=candidates.filter(item=>item&&item.id!=null&&!known.has(String(item.id)));
+        if(!unique.length){
+          const feedNext=await api('/api/feed?page='+(feedPage+1));feedPage++;candidates=feedNext.items||[];
+          unique=candidates.filter(item=>item&&item.id!=null&&!known.has(String(item.id)));
         }
-        noMorePages = !unique.length || next.hasMore === false;
+        unique.sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).forEach(item=>known.add(String(item.id)));
+        if(unique.length){$('#homeGrid')?.insertAdjacentHTML('beforeend',unique.map(cardHTML).join(''));observeReveals();}
+        noMorePages=!unique.length;
         if(noMorePages)button.closest('.load-more-wrap')?.remove();
-      } catch (err) { toast(err.message); }
-      finally {
-        loadingMore=false;
-        if(button.isConnected){button.disabled=false;button.textContent='טען עוד';}
-      }
+      }catch(err){toast(err.message);}
+      finally{loadingMore=false;if(button.isConnected){button.disabled=false;button.textContent='טען עוד';}}
     });
     observeReveals();
   } catch (err) { document.body.classList.remove('home-loading-state');app.style.minHeight='';app.innerHTML = errorHTML(err.message); }
