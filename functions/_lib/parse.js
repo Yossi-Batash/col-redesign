@@ -303,7 +303,7 @@ export function cityFromArticleText(value = '') {
 
 function extractArticleTextBlocks(html) {
   const source=String(html||''),out=[];
-  const opening=/<([a-z][a-z0-9:-]*)\b([^>]*class=["'][^"']*\b(?:articleText|articleBody|articleContent|article-body|article-content|entry-content)\b[^"']*["'][^>]*)>/gi;
+  const opening=/<([a-z][a-z0-9:-]*)\b([^>]*(?:class=["'][^"']*\b(?:articleText|articleBody|articleContent|article-body|article-content|entry-content)\b[^"']*["']|itemprop=["']articleBody["'])[^>]*)>/gi;
   let match;
   while((match=opening.exec(source))!==null){
     const tag=match[1].toLowerCase(),attrs=match[0],openEnd=opening.lastIndex;
@@ -441,10 +441,10 @@ export function parseArticle(html, id) {
     if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
   }
 
+  const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
   const firstParagraph = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
     .map((match) => stripTags(match[1]))
-    .find((value) => value.length > 55 && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || '';
-  const titleM = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
+    .find((value) => value.length > 55 && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || (titleM ? stripTags(titleM[1]) : '');
   const categoryInfo = categoryFromMarkup(meta.articleSection || html.match(/<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category)["'][^>]*content=["']([^"']+)["']/i)?.[1] || '');
   const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   const tagCategory = categoryFromMarkup(tagM ? tagM[1] : '');
