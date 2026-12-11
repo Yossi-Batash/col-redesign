@@ -235,7 +235,7 @@ function wireStoryWidget(items){
  render();
 }
 async function renderHome() {
-  setActiveNav('#/');app.style.minHeight='';
+  setActiveNav('#/');app.style.minHeight='';document.body.classList.add('home-loading-state');
   app.innerHTML = '';
   try {
     const cacheKey='col-home-latest-v1';
@@ -250,7 +250,7 @@ async function renderHome() {
     const feed = await feedPromise;
     const [mazal,events,storyData] = await Promise.all([mazalPromise,eventsPromise,storyPromise]);
     const items = (latest.items || []).filter((item) => item && item.id != null).sort((a, b) => newsTimestamp(b) - newsTimestamp(a));
-    if (!items.length) { app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
+    if (!items.length) { document.body.classList.remove('home-loading-state');app.innerHTML = errorHTML('אין כרגע כתבות זמינות מהמקור.'); return; }
     const hero = latest.hero && latest.hero.id != null ? latest.hero : items[0];
     const storyItems = (storyData.items || latest.shluchimStory || []).slice(0, 27).sort((a,b)=>Number(a.number||0)-Number(b.number||0));
     const story = storyItems[0];
@@ -282,7 +282,7 @@ async function renderHome() {
       const gridIds=new Set(gridItems.map(item=>String(item.id)));
       for(const item of items){if(gridItems.length>=20)break;if(item?.id!=null&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item)&&!carouselIds.has(String(item.id))&&!gridIds.has(String(item.id))){gridItems.push(item);gridIds.add(String(item.id));}}
     }
-    app.style.minHeight='';app.innerHTML =
+    document.body.classList.remove('home-loading-state');app.style.minHeight='';app.innerHTML =
       feedCarouselMarkup(heroFeed) +
       '<section class="home-hero" aria-label="כתבה אחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
       '<div class="home-hero-copy"><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
@@ -336,7 +336,7 @@ async function renderHome() {
     const moreButton=$('#loadMore');
     if(moreButton&&'IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting)&&moreButton.isConnected&&!moreButton.disabled)moreButton.click();},{rootMargin:'600px'});observer.observe(moreButton);}
     observeReveals();
-  } catch (err) { app.style.minHeight='';app.innerHTML = errorHTML(err.message); }
+  } catch (err) { document.body.classList.remove('home-loading-state');app.style.minHeight='';app.innerHTML = errorHTML(err.message); }
 }
 
 async function renderFeed(){
