@@ -6,7 +6,7 @@ self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==self.location.origin)return;
- if(url.pathname==='/api/latest'&&url.searchParams.get('fast')==='1'){
+ if((url.pathname==='/api/latest'&&url.searchParams.get('fast')==='1')||(url.pathname==='/api/feed'&&url.searchParams.get('page')==='1')){
   event.respondWith(caches.open(CACHE).then(async cache=>{
    const cached=await cache.match(request);
    const refresh=fetch(request).then(response=>{if(response.ok)cache.put(request,response.clone());return response;});
