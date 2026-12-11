@@ -8,6 +8,7 @@ on:
       - fix/col-round-1-cloudflare-ui-hebrew
       - fix/col-round-3-production-audit
       - fix/col-round-3-production-audit-pr8
+      - fix/col-round-4-event-layout-media
   pull_request:
     branches:
       - main
