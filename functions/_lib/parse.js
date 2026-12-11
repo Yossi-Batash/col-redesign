@@ -409,6 +409,10 @@ export function parseArticle(html, id) {
     const clean=sanitizeBody(block.html).trim();
     if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
   }
+  if(!bodyParts.length&&excerptM?.[1]){
+    const clean=sanitizeBody(excerptM[1]);
+    if(clean&&stripTags(clean).length>35)bodyParts.push(clean);
+  }
   if(!bodyParts.length){
     const fallback=typeof meta.articleBody==='string'?meta.articleBody:(typeof meta.description==='string'?meta.description:'');
     const clean=sanitizeBody(fallback);
