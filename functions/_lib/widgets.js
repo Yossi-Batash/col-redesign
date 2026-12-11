@@ -85,7 +85,9 @@ export function parseSidebar(html) {
             ||match[3].match(/<[^>]*class=["'][^"']*(?:title|headline)[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i)
             ||match[3].match(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/i);
           const imageAlt=match[3].match(/<img\b[^>]*alt=["']([^"']+)["']/i)?.[1]||'';
-          const title=decodeEntities(stripTags(titleNode?titleNode[1]:match[3])||imageAlt).replace(/^Image:\s*/i,'').replace(/\s+/g,' ').replace(/\s+(?:לפני\s+\d+\s+(?:שעות?|ימים?|דקות?)|אתמול|היום).*$/,'').trim();
+          const localBlock=divBlockAt(region.html,match.index);
+          const localHeading=localBlock.match(/<(?:h[1-6]|p|strong|b)\b[^>]*>([\s\S]*?)<\/(?:h[1-6]|p|strong|b)>/i)?.[1]||'';
+          const title=decodeEntities(stripTags(titleNode?titleNode[1]:match[3])||imageAlt||stripTags(localHeading)||stripTags(localBlock)).replace(/^Image:\s*/i,'').replace(/\s+/g,' ').replace(/\s+(?:לפני\s+\d+\s+(?:שעות?|ימים?|דקות?)|אתמול|היום).*$/,'').trim();
           return id&&title.length>=6?{id,href,title,index:region.start+match.index}:null;
         }).filter(Boolean);
         if(usable.length>best.length){best=usable;bestBlock=region.html;bestStart=region.start;}
