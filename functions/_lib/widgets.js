@@ -380,10 +380,15 @@ export function parseEvents(html) {
   const weddings=weddingCandidates.map((x,i)=>{
     const lines=x.block.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|div|li|h[1-6])>/gi,'\n').split('\n').map((line)=>stripTags(line)).filter(Boolean);
     const text=lines.join(' · ').replace(/\s+/g,' ').trim();
-    const coupleLine=lines.find((line)=>line.includes('&')||/חתונת|שמחת נישואי/.test(line))||lines[0]||text;const hallIdentity=lines.find((line)=>/בית|אולם|היכל|אוהל|זלטא/.test(line))||'';const key=(coupleLine+'|'+hallIdentity).normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().slice(0,180);if(!text||weddingSeen.has(key))return null;weddingSeen.add(key);
+    const couple=lines.find((line)=>/חתונת|שמחת נישואי/.test(line))||'';
     const dateLine=lines.find((line)=>/(כסלו|טבת|שבט|אדר|ניסן|אייר|סיון|תמוז|אב|אלול|תשרי|חשוון|מרחשוון)/.test(line))||'';
     const hallLine=lines.find((line)=>line.includes('·')&&line!==dateLine)||'';
-    const couple=lines.find((line)=>line.includes('&')||/חתונת|שמחת נישואי/.test(line))||lines[0]||'';
+    // This section is followed by memorial and weekday cards; only actual
+    // wedding-title/date/venue combinations belong in the weddings list.
+    if(!couple||!dateLine||!hallLine)return null;
+    const hallIdentity=lines.find((line)=>/בית|אולם|היכל|אוהל|זלטא/.test(line))||hallLine;
+    const key=(couple+'|'+hallIdentity).normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ').trim().slice(0,180);
+    if(!text||weddingSeen.has(key))return null;weddingSeen.add(key);
     const date=dateLine.split('·')[0].trim();
     const hall=hallLine.split('·')[0].trim();
     const city=hallLine.split('·')[1]?.trim()||'';
