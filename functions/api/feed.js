@@ -41,7 +41,8 @@ export async function onRequestGet(context) {
           city: item.city || article.city || cityFromArticleText([item.title, item.excerpt, article.excerpt, article.bodyHtml].join(' ').replace(/<[^>]+>/g,' ')) || '',
         };
       });
-      return jsonResponse({ page, hero: null, items, count: items.length, hasMore, cached: false, source: 'https://col.org.il/feed' });
+      items = items.filter(item => item.city && /לפני|אתמול/.test(String(item.dateText || '')));
+      return jsonResponse({ page, hero: null, items, count: items.length, hasMore: items.length >= 40, cached: false, source: 'https://col.org.il/feed' });
     }, 45);
   } catch (err) {
     console.error('COL /api/feed failed:', err);
