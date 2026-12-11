@@ -283,7 +283,7 @@ async function renderHome() {
         const sourceId=articleId?.[1]||String(item.id||'');
         const sourceItem=[...(latest.items||[]),...(feed.items||[])].find(candidate=>String(candidate.id||'')===sourceId);
         const thumbnail=String(item.image||item.thumbnail||item.img||item.photo||item.media?.image||item.article?.image||sourceItem?.image||'').trim();
-        const mediaTitle=String(item.title||sourceItem?.title||item.label||'').replace(/^(?:הכי נצפים|הכי נצפות|סרטונים אחרונים|וידאו אחרונים|היום בהיסטוריה|היום לפני):\s*/, '');
+        const mediaTitle=String(sourceItem?.title||item.title||item.label||'').replace(/^(?:הכי נצפים|הכי נצפות|סרטונים אחרונים|וידאו אחרונים|היום בהיסטוריה|היום לפני):\s*/, '');
         return '<a class="sidebar-media-link" data-sidebar-image-id="' + esc(sourceId) + '" href="' + esc(href) + '"' + (articleId ? '' : ' target="_blank" rel="noopener"') + '>' + (thumbnail ? '<img src="' + esc(thumbnail) + '" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer">' : '') + '<span>' + esc(mediaTitle) + '</span></a>';
       }).join('') + (list.length ? '' : '') + '</section>';
     const storyWidget = storyWidgetMarkup(storyItems);
