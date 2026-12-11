@@ -422,13 +422,18 @@ export function parseArticle(html, id) {
     const id=seriesMatch[1].match(/\/(?:news|article)\/(\d+)/)?.[1];
     const title=stripTags(seriesMatch[2]).replace(/\s+/g,' ').trim();
     const number=Number(title.match(/(?:פרק|פרקי)\s*(\d{1,2})/i)?.[1]||0);
-    const contextStart=Math.max(0,seriesMatch.index-900);
-    const context=html.slice(contextStart,Math.min(html.length,seriesLinks.lastIndex+900));
+    const contextStart=Math.max(0,seriesMatch.index-5000);
+    const context=html.slice(contextStart,Math.min(html.length,seriesLinks.lastIndex+5000));
     const anchorOffset=seriesMatch.index-contextStart;
-    const nearbyImages=[...context.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"'][^>]*>/gi)];
+    const nearbyImages=[...context.matchAll(/<(?:img|source)\\b[^>]*(?:src|data-src|data-original|data-lazy-src)=[\"']([^\"']+)[\"'][^>]*>/gi)]
+      .map(match=>({index:match.index,url:match[1]}))
+      .filter(match=>/^https?:|^\\/\\//i.test(match.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(match.url));
     const nearestImage=nearbyImages.sort((left,right)=>Math.abs(left.index-anchorOffset)-Math.abs(right.index-anchorOffset))[0];
-    const backgroundImage=context.match(/background(?:-image)?\s*:\s*url\([\\\"']?([^\\\"')]+)[\\\"']?\)/i)?.[1]||context.match(/(?:data-bg|data-background|data-image)=[\\\"']([^\\\"']+)[\\\"']/i)?.[1]||'';
-    const rawImage=seriesMatch[2].match(/<img\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"']/i)?.[1]||nearestImage?.[1]||backgroundImage;
+    const backgrounds=[...context.matchAll(/(?:background(?:-image)?\\s*:\\s*url\\([\\\"']?([^\\\"')]+)[\\\"']?\\)|(?:data-bg|data-background|data-image)=[\\\"']([^\\\"']+)[\\\"'])/gi)]
+      .map(match=>({index:match.index,url:match[1]||match[2]}))
+      .filter(match=>/^https?:|^\\/\\//i.test(match.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(match.url));
+    const nearestBackground=backgrounds.sort((left,right)=>Math.abs(left.index-anchorOffset)-Math.abs(right.index-anchorOffset))[0];
+    const rawImage=seriesMatch[2].match(/<img\\b[^>]*(?:src|data-src|data-original|data-lazy-src)=[\"']([^\"']+)[\"']/i)?.[1]||nearestImage?.url||nearestBackground?.url||'';
     const image=rawImage?(rawImage.startsWith('//')?'https:'+rawImage:rawImage.startsWith('/')?ORIGIN+rawImage:decodeEntities(rawImage)):'';
     if(id&&number&&!seriesSeen.has(id)){seriesSeen.add(id);series.push({id:Number(id),number,title:title||'פרק '+number,url:'/article/'+id,image});}
   }
