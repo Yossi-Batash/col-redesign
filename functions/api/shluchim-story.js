@@ -63,7 +63,7 @@ export async function onRequestGet(context) {
   try {
     return await cachedEndpoint(context, async () => {
       const {html:homeHtml}=await fetchCol('/main');
-      const seeds=parseShluchimStory(homeHtml).filter(item=>item?.id).slice(0,30);
+      const seedCandidates=parseShluchimStory(homeHtml).filter(item=>item?.id&&item?.number>=1&&item?.number<=27);\n      const seedMap=new Map();\n      for(const seed of seedCandidates){if(!seedMap.has(Number(seed.number)))seedMap.set(Number(seed.number),seed);}\n      const seeds=[...seedMap.values()].sort((a,b)=>b.number-a.number).slice(0,27);
       const seedPages=await Promise.all(seeds.map(async seed=>{
         try{return {seed,html:(await fetchCol('/news/'+seed.id)).html};}
         catch{return {seed,html:''};}
