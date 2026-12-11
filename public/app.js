@@ -289,7 +289,53 @@ async function renderHome() {
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
 
-async function renderFeed(){setActiveNav('#/feed');app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';try{let page=1,loading=false,done=false;const first=await api('/api/feed?page=1'),items=(first.items||[]).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)),known=new Set(items.map(x=>String(x.id)));app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';const loadMore=async()=>{if(loading||done)return;loading=true;page++;try{const next=await api('/api/feed?page='+page),unique=(next.items||[]).filter(x=>x&&x.id!=null&&!known.has(String(x.id)));unique.forEach(x=>known.add(String(x.id)));unique.sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));if(unique.length)$('#feedNewsGrid')?.insertAdjacentHTML('beforeend',unique.map(feedPageCardHTML).join(''));if(!unique.length||!next.hasMore){done=true;$('#feedMoreSentinel')?.remove();}observeReveals();}catch(err){toast(err.message);}finally{loading=false;}};const sentinel=$('#feedMoreSentinel');if(sentinel&&'IntersectionObserver'in window){const io=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting))loadMore();},{rootMargin:'700px'});io.observe(sentinel);}observeReveals();}catch(err){app.innerHTML=errorHTML(err.message);}}
+async function renderFeed(){
+ setActiveNav('#/feed');
+ app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';
+ try{
+  const firstFeedPromise=api('/api/feed?page=1').catch(()=>({items:[],hasMore:false}));
+  let latest={items:[]};
+  try{latest=await api('/api/latest?page=1&fast=1');}catch{}
+  let items=(latest.items||[]).filter(item=>item&&item.id!=null).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,15);
+  if(!items.length){const fallback=await firstFeedPromise;items=(fallback.items||[]).filter(item=>item&&item.id!=null);}
+  const known=new Set(items.map(item=>String(item.id)));
+  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';
+  if(!items.length){$('#feedNewsGrid')?.insertAdjacentHTML('beforeend','<div class="state">לא נמצאו כתבות כרגע. אפשר לנסות שוב בעוד רגע.</div>');}
+  let page=1,loading=true,done=false,usingFeed=false;
+  const loadMore=async()=>{
+   if(loading||done)return;
+   loading=true;page++;
+   try{
+    const next=usingFeed?await api('/api/feed?page='+page):await api('/api/latest?page='+page+'&fast=1');
+    const unique=(next.items||[]).filter(item=>item&&item.id!=null&&!known.has(String(item.id)));
+    unique.forEach(item=>known.add(String(item.id)));
+    unique.sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
+    if(unique.length)$('#feedNewsGrid')?.insertAdjacentHTML('beforeend',unique.map(feedPageCardHTML).join(''));
+    if(!unique.length||(usingFeed&&!next.hasMore)){done=true;$('#feedMoreSentinel')?.remove();}
+    observeReveals();
+   }catch(err){toast(err.message);}
+   finally{loading=false;}
+  };
+  const sentinel=$('#feedMoreSentinel');
+  if(sentinel&&'IntersectionObserver'in window){
+   const io=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))loadMore();},{rootMargin:'700px'});
+   io.observe(sentinel);
+  }
+  firstFeedPromise.then(first=>{
+   const feedItems=(first.items||[]).filter(item=>item&&item.id!=null).sort((a,b)=>newsTimestamp(b)-newsTimestamp(a));
+   if(feedItems.length){
+    usingFeed=true;page=1;done=!first.hasMore;
+    feedItems.forEach(item=>known.add(String(item.id)));
+    const grid=$('#feedNewsGrid');if(grid)grid.innerHTML=feedItems.map(feedPageCardHTML).join('');
+    if(done)$('#feedMoreSentinel')?.remove();
+   }
+   loading=false;
+   if(!done&&sentinel?.isConnected&&sentinel.getBoundingClientRect().top<window.innerHeight+700)loadMore();
+   observeReveals();
+  });
+  observeReveals();
+ }catch(err){app.innerHTML=errorHTML(err.message);}
+}
 
 /* ---------- category page ---------- */
 async function renderCategory(id) {
