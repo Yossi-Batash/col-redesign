@@ -197,7 +197,7 @@ function feedCarouselMarkup(items){
  if(!slides.length)return '<section class="home-feed"><div class="section-head"><span aria-hidden="true"></span><a href="#/feed">לכל הפיד ←</a></div><div class="feed-empty" aria-live="polite">לא נמצאו עדכונים כרגע.</div></section>';
  return '<section class="home-feed"><div class="section-head"><span aria-hidden="true"></span><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><button class="carousel-arrow feed-arrow feed-next" data-feed-next aria-label="הבא">‹</button><div class="feed-carousel-viewport" id="feedCarouselViewport"><div class="feed-carousel-track" id="feedCarouselTrack">'+Array.from({length:visible},(_,i)=>feedSlotMarkup(slides[i],i)).join('')+'</div></div><button class="carousel-arrow feed-arrow feed-prev" data-feed-prev aria-label="הקודם">›</button><div class="feed-carousel-dots" id="feedCarouselDots">'+Array.from({length:pages},(_,i)=>'<button data-feed-dot="'+i+'" class="'+(i===0?'active':'')+'" aria-label="עמוד '+(i+1)+'"></button>').join('')+'</div><span class="feed-carousel-page" id="feedCarouselPage">1 / '+slides.length+'</span></div></section>';
 }
-function wireFeedCarousel(items){
+async function wireFeedCarousel(items){
  const track=$('#feedCarouselTrack'),viewport=$('#feedCarouselViewport'),dots=[...document.querySelectorAll('[data-feed-dot]')];if(!track||!viewport||!dots.length)return;
  window.__colFeedTimers?.forEach(timer=>clearInterval(timer));
  const slides=uniqueFeedSlides(items),visible=Math.min(3,slides.length);if(!slides.length)return;
