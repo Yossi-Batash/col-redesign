@@ -239,7 +239,7 @@ function wireStoryWidget(items){
 }
 async function renderHome() {
   setActiveNav('#/');
-  app.innerHTML = '<section class="home-loading"><h1>חדשות חב״ד</h1><p>טוען את העדכונים האחרונים…</p></section>' + skeletonHTML(6);
+  app.innerHTML = '<section class="home-loading home-loading-compact" role="status"><h1>חדשות חב״ד</h1><p>מעדכן את החדשות…</p></section>';
   try {
     const cacheKey='col-home-latest-v1';
     let cachedLatest=null;
