@@ -917,3 +917,31 @@ html,body { max-width:100%; overflow-x:clip; }
  .article-series-item{flex-basis:160px}
  .article-series-item img{height:100px}
 }
+
+/* PR #12: compact horizontal episode rail and stable story viewport. */
+.article-series{margin:26px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.article-series h2{font-size:1.15rem;margin:0 0 12px}
+.article-series-rail{display:flex;flex-direction:row;direction:rtl;gap:12px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 12px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.article-series-item{display:flex;flex:0 0 180px;max-width:180px;min-width:180px;flex-direction:column;gap:8px;text-decoration:none;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.article-series-item img{display:block;width:180px;height:112px;max-width:100%;object-fit:cover;background:var(--surface-2)}
+.article-series-item strong{padding:0 9px 10px;font-size:.88rem;line-height:1.35}
+.article-series-previous{margin:12px 0 0;font-size:.92rem}
+.article-series-previous a{margin-inline:4px;color:var(--red);font-weight:800}
+.article-body img{max-width:100%;width:auto;height:auto;object-fit:contain}
+.story-feed-top{direction:ltr;justify-content:space-between}
+.story-feed-logo{margin-right:auto;display:flex;align-items:center}
+.story-feed-back{margin-left:auto;direction:rtl}
+.story-feed-scroll{height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scroll-behavior:smooth;touch-action:pan-y}
+.story-feed-item{height:100dvh;min-height:100dvh}
+.story-feed-caption span{display:inline-block;background:rgba(0,0,0,.32);color:#fff;padding:4px 8px;border-radius:8px;font-size:.9rem}
+.story-feed-caption h2{max-width:min(90%,720px)}
+.mobile-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(300px,calc(100vw - 32px));border-radius:999px}
+.mobile-bottom-nav a,.mobile-bottom-nav a.active{border-radius:999px}
+@media(max-width:700px){
+ .article-series{padding:12px;margin:20px 0}
+ .article-series-item{flex-basis:168px;min-width:168px;max-width:168px}
+ .article-series-item img{width:168px;height:104px}
+ .site-footer{margin-top:18px}
+ .feed-page{padding-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){.feed-page .news-card{animation:none!important;transition:none!important}}
