@@ -1241,3 +1241,35 @@ body.home-loading-state #app{min-height:0!important}
     flex-basis:180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;
   }
 }
+
+
+/* תיקון עשירי: ממדי תמונות פרקים אינם מתכווצים במסילת הסטורי. */
+.story-widget .story-episode-rail{
+  display:flex!important;
+  flex-wrap:nowrap!important;
+  gap:10px!important;
+}
+.story-widget .story-episode-thumb{
+  box-sizing:border-box!important;
+  flex:0 0 180px!important;
+  width:180px!important;
+  min-width:180px!important;
+  max-width:180px!important;
+}
+.story-widget .story-episode-thumb img{
+  box-sizing:border-box!important;
+  display:block!important;
+  flex:0 0 180px!important;
+  width:180px!important;
+  min-width:180px!important;
+  max-width:none!important;
+  height:112px!important;
+  min-height:112px!important;
+  max-height:112px!important;
+  object-fit:cover!important;
+}
+@media(max-width:520px){
+  .story-widget .story-episode-rail{gap:10px!important}
+  .story-widget .story-episode-thumb{flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important}
+  .story-widget .story-episode-thumb img{flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:none!important}
+}
