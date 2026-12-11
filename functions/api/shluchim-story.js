@@ -25,7 +25,7 @@ export async function onRequestGet(context) {
           const video = article.media?.find(x=>x.type==='video')?.url || article.video || item.video || '';
           const subtitles = article.media?.find(x=>x.type==='subtitle')?.url || '';
           const number=item.number||Number((article.title+' '+article.excerpt+' '+item.title).match(/פרק\s*(\d+)/i)?.[1])||null;
-          const city=item.city||(number>=17?'טומסק':number>=15?'נובוסיבירסק':number>=9?'אומסק':'נובוסיבירסק');
+          const city=item.city||(number>=17?'טומסק':number>=15?'נובוסיבירסק':number>=9?'אומסק':number>=1?'נובוסיבירסק':'');
           return {...item,number,city,title:article.title||item.title,excerpt:article.excerpt||'',image:item.image||article.image||article.gallery?.[0]||'',video,subtitles,gallery:article.gallery||[],url:'/article/'+item.id};
         } catch { return {...item,url:'/article/'+item.id}; }
       }));
