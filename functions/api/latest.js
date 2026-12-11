@@ -31,7 +31,7 @@ export async function onRequestGet(context) {
         count: parsed.items.length, cached: false,
         sidebar, shluchimStory: parseShluchimStory(homeHtml),
         source: 'https://col.org.il',
-        ...(url.searchParams.has('debug')?{debug:{videoHtmlLength:String(videoPage.html||'').length,hasLatestHeading:String(videoPage.html||'').includes('סרטונים אחרונים'),hasMostViewedHeading:String(videoPage.html||'').includes('הכי נצפים'),videoHrefs:(String(videoPage.html||'').match(/href=["'][^"']*video[^"']*["']/gi)||[]).slice(0,20),newsHrefs:(String(videoPage.html||'').match(/href=["'][^"']*\\/(?:news|article)\\/\\d+[^"']*["']/gi)||[]).slice(0,30),videoIds:(String(videoPage.html||'').match(/(?:video=|\\/(?:news|article)\\/)(\\d+)/g)||[]).slice(0,30),videoParsed:parsedVideoSidebar.map(item=>({label:item.label,id:item.id,url:item.url})),homeParsed:homeSidebar.map(item=>({label:item.label,id:item.id,url:item.url}))}}:{}),
+        ...(url.searchParams.has('debug')?{debug:{videoHtmlLength:String(videoPage.html||'').length,hasLatestHeading:String(videoPage.html||'').includes('סרטונים אחרונים'),hasMostViewedHeading:String(videoPage.html||'').includes('הכי נצפים'),videoHrefs:(String(videoPage.html||'').split('href=').filter(part=>part.includes('video')).slice(0,20).map(part=>part.slice(0,160))),newsHrefs:(String(videoPage.html||'').split('href=').filter(part=>part.includes('/news/')||part.includes('/article/')).slice(0,30).map(part=>part.slice(0,160))),videoIds:String(videoPage.html||'').split('video=').slice(1,20).map(part=>part.slice(0,24)),videoParsed:parsedVideoSidebar.map(item=>({label:item.label,id:item.id,url:item.url})),homeParsed:homeSidebar.map(item=>({label:item.label,id:item.id,url:item.url}))}}:{}),
       });
     }, 45);
   } catch (err) {
