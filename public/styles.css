@@ -945,3 +945,8 @@ html,body { max-width:100%; overflow-x:clip; }
  .feed-page{padding-bottom:12px}
 }
 @media(prefers-reduced-motion:reduce){.feed-page .news-card{animation:none!important;transition:none!important}}
+
+.story-feed-page .story-city-tag,.story-feed-page .loading-spinner,.story-feed-page .spinner{display:none!important}
+.story-feed-caption{z-index:2;pointer-events:auto}
+.home-layout{margin-bottom:18px}
+.load-more-wrap:empty{display:none}
