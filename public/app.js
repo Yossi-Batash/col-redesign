@@ -175,34 +175,33 @@ function wireFeedCarousel(items){
  window.__colFeedTimers?.forEach(clearInterval);
  const slides=uniqueFeedSlides(items),visible=Math.min(3,slides.length),max=Math.max(0,slides.length-visible);
  if(!slides.length)return;
- let base=0,indices=Array.from({length:visible},(_,i)=>i),images=Array(visible).fill(0),timers=[];
- const stop=()=>{timers.forEach(clearInterval);timers=[];};
+ let base=0,indices=Array.from({length:visible},(_,i)=>i),images=Array(visible).fill(0),timer=null,slot=0;
+ const stop=()=>{if(timer)clearInterval(timer);timer=null;};
  const paint=i=>{const item=slides[indices[i]],holder=track.children[i];if(item&&holder)holder.outerHTML=feedSlotMarkup(item,i,images[i]);};
  const setBase=n=>{
-   base=Math.max(0,Math.min(max,Math.floor(n/3)*3));
-   indices=Array.from({length:visible},(_,i)=>base+i);
-   images=Array(visible).fill(0);
+   stop();base=Math.max(0,Math.min(max,n));
+   indices=Array.from({length:visible},(_,i)=>base+i);images=Array(visible).fill(0);slot=0;
    for(let i=0;i<visible;i++)paint(i);
    dots.forEach((dot,i)=>dot.classList.toggle('active',i===Math.ceil(base/3)));
    start();
  };
- const start=()=>{
-   stop();
-   for(let i=0;i<visible;i++)timers.push(setInterval(()=>{
-     const item=slides[indices[i]];if(!item)return;
-     const gallery=feedItemImages(item);
-     if(images[i]+1<gallery.length){images[i]++;paint(i);}
-   },4200));
-   if(slides.length>visible)timers.push(setInterval(()=>setBase(base>=max?0:base+3),6500));
+ const advance=()=>{
+   const item=slides[indices[slot]];
+   if(!item){slot=(slot+1)%visible;return;}
+   const gallery=feedItemImages(item);
+   if(images[slot]+1<gallery.length){images[slot]++;paint(slot);return;}
+   slot++;
+   if(slot>=visible){setBase(base>=max?0:Math.min(max,base+3));}
  };
+ const start=()=>{stop();timer=setInterval(advance,4000);window.__colFeedTimers=[timer];};
  $('[data-feed-prev]')?.addEventListener('click',()=>setBase(base-3));
  $('[data-feed-next]')?.addEventListener('click',()=>setBase(base+3));
  dots.forEach(dot=>dot.addEventListener('click',()=>setBase(Number(dot.dataset.feedDot)*3)));
  let x=0,y=0,down=false;
  viewport.addEventListener('pointerdown',ev=>{if(ev.pointerType==='mouse'&&ev.button!==0)return;x=ev.clientX;y=ev.clientY;down=true;viewport.classList.add('is-dragging');try{viewport.setPointerCapture(ev.pointerId);}catch{}});
- viewport.addEventListener('pointerup',ev=>{if(!down)return;const dx=ev.clientX-x,dy=ev.clientY-y;down=false;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy))setBase(base+(dx<0?3:-3));});
+ viewport.addEventListener('pointerup',ev=>{if(!down)return;const dx=ev.clientX-x,dy=ev.clientY-y;down=false;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy))setBase(base+(dx>0?3:-3));});
  viewport.addEventListener('pointercancel',()=>{down=false;viewport.classList.remove('is-dragging');});
- setBase(0);window.__colFeedTimers=timers;window.addEventListener('pagehide',stop,{once:true});
+ setBase(0);window.addEventListener('pagehide',stop,{once:true});
 }
 function storyPlayerMarkup(item,className='',withControls=true){
  let url=String(item.video||'');const cls=className?' class="'+className+'"':'';
@@ -349,7 +348,7 @@ async function renderHome() {
 
 async function renderFeed(){
  setActiveNav('#/feed');
- app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div>'+skeletonHTML(8)+'</div>';
+ app.style.minHeight='68vh';app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1></div><div class="feed-loading-placeholder" role="status">טוען את פריטי הפיד…</div></div>';
  try{
   const first=await api('/api/feed?page=1&fresh=1').catch(()=>({items:[],hasMore:false}));
   let items=(first.items||[]).filter(item=>item&&item.id!=null),usingFeed=items.length>0;
@@ -358,8 +357,8 @@ async function renderFeed(){
     items=(latest.items||[]).filter(item=>item&&item.id!=null).slice(0,20);
   }else{try{localStorage.setItem('col-feed-page1-v1',JSON.stringify(first));}catch{}}
   const known=new Set(items.map(item=>String(item.id)));
-  app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';
-  if(!items.length){$('#feedNewsGrid')?.insertAdjacentHTML('beforeend','<div class="state">לא נמצאו כתבות כרגע. אפשר לנסות שוב בעוד רגע.</div>');}
+  app.style.minHeight='';app.innerHTML='<div class="feed-page"><div class="section-head"><h1>הפיד</h1><span>חדשות »</span></div><div class="feed-news-list" id="feedNewsGrid">'+items.map(feedPageCardHTML).join('')+'</div><div id="feedMoreSentinel" class="feed-more-sentinel">טוען עוד כתבות…</div></div>';
+  if(!items.length){$('#feedNewsGrid')?.insertAdjacentHTML('beforeend','<div class="state">לא נמצאו פריטי פיד כרגע.</div>');}
   let page=1,loading=false,done=Boolean(usingFeed&&!first.hasMore);
   const loadMore=async()=>{
    if(loading||done)return;
