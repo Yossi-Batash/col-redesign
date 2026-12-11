@@ -180,8 +180,10 @@ export function parseSwiperFeedSlides(html) {
 // Parse only the short breaking-news strip that precedes the homepage hero.
 export function parseFlashList(html) {
   const heroAt = html.search(/<div\b[^>]*class=["'][^"']*\bitem\s+wgr/i);
-  if (heroAt <= 0) return [];
-  const top = html.slice(0, heroAt);
+  const storyAt = html.search(/שלוחים\s*סטורי/i);
+  const boundary = storyAt > 0 ? storyAt : heroAt;
+  if (boundary <= 0) return [];
+  const top = html.slice(0, boundary);
   const items = [], seen = new Set();
   const re = /<a\b[^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   let m;
