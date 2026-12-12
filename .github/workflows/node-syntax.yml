@@ -292,11 +292,12 @@ jobs:
             if(sidebarTitleCheck.count<8||sidebarTitleCheck.checks.some(item=>!item.sourceTitle||item.rendered!==item.sourceTitle))throw new Error('every most-viewed and recent-video link must render the canonical feed/article headline: '+JSON.stringify(sidebarTitleCheck));
             const carouselRuntime=await page.evaluate(()=>{const track=document.querySelector('#feedCarouselTrack'),slide=track?.querySelector('.feed-slide'),img=slide?.querySelector('img');return {slides:track?.querySelectorAll('.feed-slide').length||0,timerCount:Number(track?.dataset.carouselTimerCount||0),interval:Number(track?.dataset.carouselIntervalMs||0),articleId:track?.dataset.carouselArticleId||'',imageVisible:!!img&&img.getBoundingClientRect().width>300&&img.complete&&img.naturalWidth>0};});
             if(carouselRuntime.slides!==1||carouselRuntime.timerCount!==1||carouselRuntime.interval!==4000||!carouselRuntime.articleId||!carouselRuntime.imageVisible)throw new Error('feed carousel must keep one visible loaded card and exactly one 4-second timer: '+JSON.stringify(carouselRuntime));
+            const counterBeforeSingleStep=await page.locator('#feedCarouselPage').textContent(),counterParts=counterBeforeSingleStep.split('/').map(value=>Number(value.trim())),expectedNextCounter=((counterParts[0]%counterParts[1])+1)+' / '+counterParts[1];
             const firstCard=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
             await page.locator('[data-feed-next]').click();
             const secondCard=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
             const nextCounter=await page.locator('#feedCarouselPage').textContent();
-            if(firstCard===secondCard||nextCounter!=='2 / '+mobileCarousel.dots)throw new Error('one manual advance must show exactly the next article and advance the counter by one: '+JSON.stringify({firstCard,secondCard,nextCounter}));
+            if(firstCard===secondCard||nextCounter!==expectedNextCounter)throw new Error('one manual advance must show exactly the next article and advance the counter by one: '+JSON.stringify({firstCard,secondCard,counterBeforeSingleStep,nextCounter,expectedNextCounter}));
             await page.locator('[data-feed-prev]').click();
             if(await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id')!==firstCard)throw new Error('previous arrow must restore exactly the preceding article');
             if(mobileCarousel.dots>1){
