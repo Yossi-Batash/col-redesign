@@ -1490,3 +1490,11 @@ body:has(.story-feed-page){overflow-x:hidden!important;overflow-y:auto!important
 .story-feed-page .story-feed-item video,.story-feed-page .story-feed-item>img{display:block!important;width:100%!important;height:clamp(280px,62svh,640px)!important;min-height:0!important;max-height:640px!important;object-fit:contain!important;object-position:center!important}
 .story-feed-page .story-feed-caption{position:relative!important;inset:auto!important;align-self:start!important;max-width:100%!important}
 @media(max-width:700px){.story-feed-page .story-feed-item video,.story-feed-page .story-feed-item>img{height:clamp(240px,54svh,480px)!important;max-height:480px!important}}
+
+
+/* PR #18 follow-up: episode selection is explicit; normal document scrolling never changes it. */
+.story-feed-page .story-feed-item[hidden]{display:none!important}
+.story-feed-page .story-feed-top{position:sticky!important;top:0!important;z-index:9999!important}
+.story-feed-page .story-episode-nav{position:sticky!important;top:58px!important;z-index:9998!important}
+.story-feed-page .story-feed-view-large{position:relative!important;visibility:visible!important;opacity:1!important}
+.story-feed-page .story-feed-prev,.story-feed-page .story-feed-next{position:static!important;transform:none!important}
