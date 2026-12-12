@@ -258,6 +258,8 @@ jobs:
             await page.setViewportSize({width:1920,height:1080});
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselPage',{timeout:15000});
+            const seriesContrast=await page.evaluate(()=>{const node=document.querySelector('.story-series-counts'),style=node&&getComputedStyle(node);return {color:style?.color||'',background:style?.backgroundColor||''};});
+            if(seriesContrast.color!=='rgb(38, 54, 74)')throw new Error('story series counts must use the high-contrast dark text color: '+JSON.stringify(seriesContrast));
             const installPromptTest=await page.evaluate(async()=>{const button=document.querySelector('#installApp'),event=new Event('beforeinstallprompt',{cancelable:true});let calls=0;Object.defineProperty(event,'prompt',{value:()=>{calls++;return Promise.resolve();}});Object.defineProperty(event,'userChoice',{value:Promise.resolve({outcome:'accepted'})});window.dispatchEvent(event);const shown=button&&!button.hidden;if(shown)button.click();await new Promise(resolve=>setTimeout(resolve,0));return {shown,calls,hidden:button?.hidden};});
             if(!installPromptTest.shown||installPromptTest.calls!==1||!installPromptTest.hidden)throw new Error('install action must show only after beforeinstallprompt and invoke the browser prompt once: '+JSON.stringify(installPromptTest));
             const darkPage=await context.newPage();await darkPage.setViewportSize({width:390,height:844});await darkPage.addInitScript(()=>localStorage.setItem('col-theme','dark'));await darkPage.goto(process.env.PREVIEW_URL+'/#/feed',{waitUntil:'domcontentloaded',timeout:45000});
@@ -538,8 +540,6 @@ jobs:
             await page.setViewportSize({width:390,height:844});
             const compactShare=await page.evaluate(()=>{const area=document.querySelector('.article-actions'),button=document.querySelector('#shareArticle'),ar=area?.getBoundingClientRect(),br=button?.getBoundingClientRect();return {areaHeight:ar?.height||0,buttonWidth:br?.width||0,buttonHeight:br?.height||0,buttonText:button?.textContent.trim()||'',scrollWidth:document.documentElement.scrollWidth};});
             if(compactShare.areaHeight>70||compactShare.buttonWidth>150||compactShare.buttonHeight>48||!compactShare.buttonText.includes('שיתוף')||compactShare.scrollWidth>391)throw new Error('390px article share control must remain compact without a large empty panel: '+JSON.stringify(compactShare));
-            const seriesContrast=await page.evaluate(()=>{const node=document.querySelector('.story-series-counts'),style=node&&getComputedStyle(node);return {color:style?.color||'',background:style?.backgroundColor||''};});
-            if(seriesContrast.color!=='rgb(38, 54, 74)')throw new Error('story series counts must use the high-contrast dark text color: '+JSON.stringify(seriesContrast));
 
             if(errors.length)throw new Error('Browser JavaScript errors: '+errors.join(' | '));
             const productionPage=await context.newPage();
