@@ -1476,3 +1476,5 @@ body:has(.story-feed-page){overflow-x:hidden!important;overflow-y:auto!important
 .mazal-loading-grid .mazal-skeleton-card{display:block!important;visibility:visible!important;opacity:1!important;background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:var(--radius)!important;overflow:hidden!important}
 .mazal-loading-grid .mazal-skeleton-card .sk-img.shimmer{display:block!important;min-height:110px!important;background:linear-gradient(100deg,#d7dce2 20%,#eef1f4 40%,#d7dce2 60%)!important;background-size:220% 100%!important;animation:mazalLoadingShimmer 1.15s ease-in-out infinite!important}
 .mazal-loading-grid .mazal-skeleton-card .sk-line.shimmer{display:block!important;background:linear-gradient(100deg,#d7dce2 20%,#eef1f4 40%,#d7dce2 60%)!important;background-size:220% 100%!important;animation:mazalLoadingShimmer 1.15s ease-in-out infinite!important}
+
+/* PR #17 final live-verification run marker. */
