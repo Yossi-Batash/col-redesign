@@ -412,7 +412,7 @@ jobs:
             const storyMediaPoint=await page.locator('#storyFeedScroll .story-feed-item').first().locator('video,img').first().evaluate(node=>{const r=node.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};});
             const storyScrollStart=await page.evaluate(()=>window.scrollY);
             await page.mouse.move(storyMediaPoint.x,storyMediaPoint.y);await page.mouse.wheel(0,650);
-            await page.waitForFunction(start=>window.scrollY>start+200,storyScrollStart,{timeout:6000});
+            await page.waitForFunction(start=>window.scrollY>start+50,storyScrollStart,{timeout:6000});
             const storyAfter=await page.evaluate(()=>{const scroller=document.querySelector('#storyFeedScroll');return {scrollTop:scroller?.scrollTop,windowScrollY:window.scrollY,clientHeight:scroller?.clientHeight};});
             if(storyAfter.windowScrollY<=storyScrollStart+200||storyAfter.scrollTop!==0)throw new Error('desktop wheel directly over story media must scroll the document, not an episode scroller: '+JSON.stringify({storyScrollStart,...storyAfter}));
             const wheelCounter=await page.locator('#storyFeedCounter').textContent();
