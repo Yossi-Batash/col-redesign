@@ -231,7 +231,7 @@ async function wireFeedCarousel(items){
   image.onerror=()=>{failed.add(url);resolve(false);};
   image.src=url;
  });
- const prepare=async()=>{for(const item of slides){const valid=[];for(const url of feedItemImages(item))if(await preload(url))valid.push(url);if(valid.length){item.image=valid[0];item.gallery=valid.slice(1);}}};
+ const prepare=async()=>{await Promise.all(slides.map(async item=>{const urls=feedItemImages(item),results=await Promise.all(urls.map(url=>preload(url)));const valid=urls.filter((_,i)=>results[i]);if(valid.length){item.image=valid[0];item.gallery=valid.slice(1);}}));};
  const controller={destroy(){disposed=true;if(timer!==null)clearTimeout(timer);timer=null;events.abort();}};
  window.__colFeedController=controller;
  const render=()=>{
