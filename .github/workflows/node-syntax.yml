@@ -63,16 +63,17 @@ jobs:
         if: github.event_name == 'push' || github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           preview=""
           for attempt in $(seq 1 90); do
-            checks=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" || echo '{}')
+            checks=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$TARGET_SHA/check-runs" || echo '{}')
             summary=$(printf '%s' "$checks" | node -e 'let d="";process.stdin.on("data",x=>d+=x).on("end",()=>{try{const a=JSON.parse(d).check_runs||[];const c=a.filter(x=>x.name==="Cloudflare Pages"&&x.status==="completed"&&x.conclusion==="success").sort((x,y)=>String(y.completed_at).localeCompare(String(x.completed_at)))[0];process.stdout.write(String(c?.output?.summary||""))}catch{}})')
             preview=$(printf '%s' "$summary" | grep -oE 'https://[a-z0-9-]+\.col-new\.pages\.dev' | head -n1 || true)
             if [ -n "$preview" ]; then break; fi
             sleep 10
           done
-          if [ -z "$preview" ]; then echo "No successful Cloudflare Preview URL found for $GITHUB_SHA"; exit 1; fi
+          if [ -z "$preview" ]; then echo "No successful Cloudflare Preview URL found for $TARGET_SHA"; exit 1; fi
           echo "url=$preview" >> "$GITHUB_OUTPUT"
           echo "Smoke testing $preview"
           echo "GET /api/latest?page=1&fast=1"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/latest?page=1&fast=1" -o /tmp/latest.json
