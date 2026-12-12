@@ -378,6 +378,14 @@ jobs:
             if(deepStory.expectedIndex<0||deepStory.visibleIndex!==deepStory.expectedIndex||!deepStory.episode.includes('פרק 17'))throw new Error('direct episode deep link did not open episode 17: '+JSON.stringify(deepStory));
             const activeStoryNav=await page.evaluate(()=>{const nav=document.querySelector('.story-episode-nav'),active=nav?.querySelector('button.active'),n=nav?.getBoundingClientRect(),r=active?.getBoundingClientRect();return {text:active?.textContent||'',left:r?.left, right:r?.right,navLeft:n?.left,navRight:n?.right};});
             if(!activeStoryNav.text.includes('פרק 17')||activeStoryNav.left<activeStoryNav.navLeft-1||activeStoryNav.right>activeStoryNav.navRight+1)throw new Error('active story episode 17 is clipped or outside the visible navigation rail: '+JSON.stringify(activeStoryNav));
+            await page.setViewportSize({width:390,height:844});
+            await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story/17',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
+            await page.waitForTimeout(250);
+            const mobileStory=await page.evaluate(()=>{const header=document.querySelector('.story-feed-top'),nav=document.querySelector('.story-episode-nav'),prev=document.querySelector('.story-feed-prev'),next=document.querySelector('.story-feed-next'),large=document.querySelector('.story-feed-view-large'),media=document.querySelector('.story-feed-item video,.story-feed-item img'),label=nav?.querySelector('button span'),r=label?.getBoundingClientRect();return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,headerWidth:Math.round(header?.getBoundingClientRect().width||0),prev:prev?.getBoundingClientRect().toJSON(),next:next?.getBoundingClientRect().toJSON(),largeVisible:!!large&&large.getBoundingClientRect().width>0,mediaHeight:Math.round(media?.getBoundingClientRect().height||0),labelVisible:!!r&&r.height>0&&r.bottom<=nav.getBoundingClientRect().bottom+1,counter:document.querySelector('#storyFeedCounter')?.textContent||''};});
+            if(mobileStory.scrollWidth>391||mobileStory.headerWidth!==390||mobileStory.prev.left<0||mobileStory.next.right>390||!mobileStory.largeVisible||mobileStory.mediaHeight>480||!mobileStory.labelVisible||mobileStory.counter!=='11 / 27')throw new Error('390px story page controls, rail labels or media layout overflow: '+JSON.stringify(mobileStory));
+            await page.setViewportSize({width:1920,height:1080});
+
             await page.goto(process.env.PREVIEW_URL+'/article/184848',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.article-wrap',{timeout:15000});
             await page.waitForSelector('#footerCats a[href="/#/mazal-tov"]',{timeout:10000});
