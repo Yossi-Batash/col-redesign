@@ -601,7 +601,7 @@ async function renderMazalTov(){
  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
 async function renderShluchimStory(selectedId=''){
- window.__colStoryEvents?.abort();const storyEvents=new AbortController();window.__colStoryEvents=storyEvents;
+ window.__colStoryEvents?.abort();const storyEvents=new AbortController();window.__colStoryEvents=storyEvents;window.scrollTo({top:0,behavior:'instant'});
  setActiveNav('#/shluchim-story');app.innerHTML='<div class="state">טוען פרקי שלוחים סטורי…</div>';
  try{
   const data=await api('/api/shluchim-story');if(storyEvents.signal.aborted)return;const items=(data.items||[]).filter(item=>item.video||item.image).sort((x,y)=>Number(y.number||0)-Number(x.number||0));
