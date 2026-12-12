@@ -1424,3 +1424,5 @@ body:has(.story-feed-page){overflow-x:hidden!important;overflow-y:auto!important
 }
 
 .feed-slide:hover .feed-slide-progress i.active{animation-play-state:paused!important}
+
+.story-feed-page{box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important}
