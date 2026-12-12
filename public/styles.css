@@ -1422,3 +1422,5 @@ body:has(.story-feed-page){overflow-x:hidden!important;overflow-y:auto!important
  .story-feed-page .story-feed-back{font-size:.68rem!important}
  .story-feed-page .story-feed-item video,.story-feed-page .story-feed-item>img{height:clamp(240px,54svh,480px)!important;max-height:480px!important}
 }
+
+.feed-slide:hover .feed-slide-progress i.active{animation-play-state:paused!important}
