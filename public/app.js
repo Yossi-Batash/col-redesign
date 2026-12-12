@@ -90,7 +90,7 @@ function clipTitleAtWord(value='',limit=88){
  const text=String(value||'').replace(/\s+/g,' ').trim();
  if(text.length<=limit)return text;
  const cut=text.slice(0,limit+1),space=cut.lastIndexOf(' ');
- return (cut.slice(0,space>limit*.65?space:limit).trimEnd().replace(/[,:;\s]+$/,'')+'…');
+ return (cut.slice(0,space>0?space:limit).trimEnd().replace(/[,:;\s]+$/,'')+'…');
 }
 function shortSidebarText(value='',limit=118){const text=String(value||'').replace(/\s+/g,' ').trim();if(text.length<=limit){if(text.length>=80&&!/[.!?…׃]$/.test(text))return text.replace(/[,:;\s]+$/,'')+'…';return text;}const cut=text.slice(0,limit+1),space=cut.lastIndexOf(' ');return cut.slice(0,space>limit*.65?space:limit).trimEnd().replace(/[,:;\s]+$/,'')+'…';}
 function mazalTextHTML(item){
@@ -131,7 +131,7 @@ function cardHTML(it, i = 0) {
   const img = it.image ? '<img src="'+esc(it.image)+'" alt="" loading="'+(i<6?'eager':'lazy')+'"'+(i<6?' fetchpriority="high"':'')+' decoding="async" referrerpolicy="no-referrer">' : '<div class="shimmer" style="width:100%;height:100%"></div>';
   const tag = it.tag ? '<span class="tag-chip">'+esc(it.tag)+'</span>' : '';
   const when = it.datePublished ? relTime(it.datePublished) : (/לפני|אתמול|עכשיו/.test(String(it.dateText||'')) ? it.dateText : (displayHebrewDate(it.dateText) || 'זמן הפרסום לא צוין'));
-  return '<article class="news-card reveal"><div class="thumb"><a href="/article/'+it.id+'">'+img+'</a>'+tag+'</div><div class="body"><h3><a href="/article/'+it.id+'">'+esc(clipTitleAtWord(it.title||'',88))+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(clipText(it.excerpt,340))+'</p>':'')+'<div class="meta"><span>'+IC.clock+' '+esc(when)+'</span><span class="dot"></span><span>col.org.il</span></div><button type="button" class="share-btn card-share" data-share-id="'+it.id+'" data-share-title="'+esc(it.title||'')+'">שיתוף '+IC.link+'</button></div></article>';
+  return '<article class="news-card reveal"><div class="thumb"><a href="/article/'+it.id+'">'+img+'</a>'+tag+'</div><div class="body"><h3><a href="/article/'+it.id+'">'+esc(clipTitleAtWord(it.title||'',54))+'</a></h3>'+(it.excerpt?'<p class="excerpt">'+esc(clipText(it.excerpt,340))+'</p>':'')+'<div class="meta"><span>'+IC.clock+' '+esc(when)+'</span><span class="dot"></span><span>col.org.il</span></div><button type="button" class="share-btn card-share" data-share-id="'+it.id+'" data-share-title="'+esc(it.title||'')+'">שיתוף '+IC.link+'</button></div></article>';
 }
 
 function feedPageCardHTML(it,i=0){
