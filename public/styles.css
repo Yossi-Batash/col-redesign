@@ -1460,3 +1460,6 @@ body:has(.story-feed-page){overflow-x:hidden!important;overflow-y:auto!important
 .mazal-card-dialog>a{display:inline-block;margin-top:16px;color:var(--red);font-weight:800}
 .mazal-card-close{position:sticky;top:0;float:left;z-index:1;width:36px;height:36px;border:0;border-radius:50%;background:var(--surface-2);color:var(--ink);font-size:1.5rem;cursor:pointer}
 @media(max-width:600px){.mazal-card-dialog{padding:18px}.mazal-card-dialog p{font-size:.95rem}}
+
+.mazal-shidduch-frame button.mazal-card-open{width:100%;min-width:0;height:auto;min-height:0;padding:0;border:0;border-radius:10px;background:transparent;cursor:pointer}
+.mazal-shidduch-frame button.mazal-card-open img{width:100%;max-height:300px;object-fit:contain}
