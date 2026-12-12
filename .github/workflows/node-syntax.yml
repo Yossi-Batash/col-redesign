@@ -250,6 +250,13 @@ jobs:
               return {slides:slides.length,dots:dots.length,slideWidths:slides.map(x=>Math.round(x.getBoundingClientRect().width)),active:dots.findIndex(x=>x.classList.contains('active'))};
             });
             if(mobileCarousel.slides!==1||mobileCarousel.slideWidths.some(width=>width<300))throw new Error('390px homepage feed carousel must show one large image card: '+JSON.stringify(mobileCarousel));
+            if(mobileCarousel.dots>1){
+              const swipeBefore=mobileCarousel.active;
+              await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:11,pointerType:'touch',clientX:320,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:11,pointerType:'touch',clientX:175,clientY:302}));});
+              await page.waitForTimeout(180);
+              const swipeAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
+              if(swipeAfter!==(swipeBefore+1)%mobileCarousel.dots)throw new Error('390px finger swipe must advance exactly one card without skipping or opening its article: '+JSON.stringify({swipeBefore,swipeAfter,dots:mobileCarousel.dots,hash:await page.evaluate(()=>location.hash)}));
+            }
             const mobileCarouselCopy=await page.evaluate(()=>{const p=document.querySelector('#feedCarouselTrack .feed-slide p'),style=p&&getComputedStyle(p);return {lineClamp:style?.webkitLineClamp||style?.lineClamp||'',height:p?.getBoundingClientRect().height||0,lineHeight:parseFloat(style?.lineHeight||'0')};});
             if(mobileCarouselCopy.lineClamp!=='4'||mobileCarouselCopy.height>mobileCarouselCopy.lineHeight*4+2)throw new Error('390px homepage feed carousel excerpts must clamp to four lines: '+JSON.stringify(mobileCarouselCopy));
             await page.goto(process.env.PREVIEW_URL+'/#/feed',{waitUntil:'domcontentloaded',timeout:45000});
@@ -300,12 +307,6 @@ jobs:
             if(firstCard===secondCard||nextCounter!==expectedNextCounter)throw new Error('one manual advance must show exactly the next article and advance the counter by one: '+JSON.stringify({firstCard,secondCard,counterBeforeSingleStep,nextCounter,expectedNextCounter}));
             await page.locator('[data-feed-prev]').click();
             if(await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id')!==firstCard)throw new Error('previous arrow must restore exactly the preceding article');
-            if(mobileCarousel.dots>1){
-              await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,pointerType:'touch',clientX:310,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'touch',clientX:180,clientY:302}));});
-              await page.waitForTimeout(150);
-              const swipedDot=await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot');
-              if(swipedDot==='0')throw new Error('mobile carousel swipe did not advance the page');
-            }
             await page.evaluate(()=>window.scrollTo(0,600));
             await page.waitForTimeout(300);
             const hiddenHeader=await page.locator('.site-header').evaluate(node=>node.classList.contains('header-hidden'));
