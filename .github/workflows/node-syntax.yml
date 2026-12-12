@@ -332,7 +332,7 @@ jobs:
             await mazalLoadingPage.waitForSelector('.mazal-shidduch-loading',{timeout:10000});
             const mazalLoadingState=await mazalLoadingPage.evaluate(()=>({skeleton:!!document.querySelector('.mazal-shidduch-loading'),emptyMessage:document.querySelector('.mazal-shidduch-widget .source-note')?.textContent||'',shimmerCount:document.querySelectorAll('.mazal-shidduch-loading i').length}));
             if(!mazalLoadingState.skeleton||mazalLoadingState.emptyMessage||mazalLoadingState.shimmerCount!==2)throw new Error('mazal widget must show a loading skeleton, not its empty-state copy, while its source is pending: '+JSON.stringify(mazalLoadingState));
-            await mazalLoadingPage.waitForFunction(()=>document.querySelectorAll('.mazal-shidduch-widget [data-mazal-dot]').length===45,{timeout:15000});
+            await mazalLoadingPage.waitForFunction(()=>document.querySelectorAll('.mazal-shidduch-widget [data-mazal-dot]').length===45,null,{timeout:15000});
             await mazalLoadingPage.close();
             await page.locator('#storyWidget .story-all').click();
             await page.waitForTimeout(5000);
