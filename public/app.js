@@ -359,7 +359,7 @@ async function renderHome() {
     document.body.classList.remove('home-loading-state');app.style.minHeight='';app.innerHTML =
       feedCarouselMarkup(heroFeed) +
       '<section class="home-hero" aria-label="כתבה אחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
-      '<div class="home-hero-copy"><h1><a href="/article/' + hero.id + '">' + esc(hero.title) + '</a></h1>' +
+      '<div class="home-hero-copy"><h1><a href="/article/' + hero.id + '">' + esc(clipTitleAtWord(hero.title,88)) + '</a></h1>' +
       (hero.excerpt ? '<p>' + esc(clipText(hero.excerpt, 250)) + '</p>' : '') + '<a class="hero-read" href="/article/' + hero.id + '">לכתבה המלאה ←</a><button class="share-btn native-share hero-share" type="button" data-share-id="'+hero.id+'">שיתוף</button></div></section>' +
       '<div class="home-layout"><main class="home-main"><div class="section-head"><h2>כל החדשות</h2></div><div class="grid" id="homeGrid">' + gridItems.map(cardHTML).join('') + '</div><div class="load-more-wrap"><button class="btn" id="loadMore">טען עוד</button></div></main>' +
       '<aside class="home-sidebar" aria-label="תוכן נוסף">' + storyWidget + mazalWidget +
