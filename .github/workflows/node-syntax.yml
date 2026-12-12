@@ -458,6 +458,8 @@ jobs:
             await page.waitForSelector('.mazal-card-modal',{timeout:3000});
             const mazalPageModal=await page.evaluate(()=>({dialog:!!document.querySelector('.mazal-card-modal[aria-modal="true"]'),text:document.querySelector('.mazal-card-dialog p')?.textContent||'',pathname:location.pathname,hash:location.hash}));
             if(!mazalPageModal.dialog||!mazalPageModal.text||mazalPageModal.pathname!=='/'||mazalPageModal.hash!=='#/mazal-tov')throw new Error('mazal page card click must open in-page details without leaving COL: '+JSON.stringify(mazalPageModal));
+            const mazalPageCardLinks=await page.locator('#mazalGrid .mazal-card a').count(),mazalPageSourceLink=await page.locator('.mazal-card-dialog a').getAttribute('href');
+            if(mazalPageCardLinks!==0||!mazalPageSourceLink?.startsWith('https://col.org.il/'))throw new Error('COL source link must exist only inside the detail panel, never nested in the card: '+JSON.stringify({mazalPageCardLinks,mazalPageSourceLink}));
             await page.locator('.mazal-card-close').click();
             const article184847=await page.evaluate(async()=>{const response=await fetch('/api/article?id=184847'),article=await response.json();return {status:response.status,title:article.title||'',bodyText:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(),bodyLength:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').trim().length,excerptLength:String(article.excerpt||'').trim().length,galleryCount:article.gallery?.length||0,image:!!article.image};});
             console.log('ARTICLE_184847_SOURCE_DIAGNOSTIC',JSON.stringify(article184847));
