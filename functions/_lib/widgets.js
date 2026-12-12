@@ -1,4 +1,4 @@
-import { stripTags, parseList } from './parse.js';
+import { stripTags, parseList, decodeEntities } from './parse.js';
 
 const ORIGIN = 'https://col.org.il';
 
@@ -80,11 +80,15 @@ export function parseSidebar(html) {
         const matches=[...region.html.matchAll(/<a\b([^>]*href=["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
         const usable=matches.map(match=>{
           const href=match[2].startsWith('/')?ORIGIN+match[2]:match[2];
-          const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1]||href.match(/[?&]id=(\d+)/)?.[1];
+          const id=href.match(/\/(?:news|article|video|watch)\/(\d+)/)?.[1]||href.match(/[?&](?:id|video)=(\d+)/)?.[1];
           const titleNode=match[3].match(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i)
             ||match[3].match(/<[^>]*class=["'][^"']*(?:title|headline)[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i)
             ||match[3].match(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/i);
-          const title=stripTags(titleNode?titleNode[1]:match[3]).replace(/\s+/g,' ').replace(/\s+(?:לפני\s+\d+\s+(?:שעות?|ימים?|דקות?)|אתמול|היום).*$/,'').trim();
+          const imageAlt=match[3].match(/<img\b[^>]*alt=["']([^"']+)["']/i)?.[1]||'';
+          const localBlock=divBlockAt(region.html,match.index);
+          const localHeading=localBlock.match(/<(?:h[1-6]|p|strong|b)\b[^>]*>([\s\S]*?)<\/(?:h[1-6]|p|strong|b)>/i)?.[1]||'';
+          const afterAnchor=stripTags(region.html.slice(match.index+match[0].length,match.index+match[0].length+900)).replace(/\s+/g,' ').trim();
+          const title=decodeEntities(stripTags(titleNode?titleNode[1]:match[3])||imageAlt||afterAnchor||stripTags(localHeading)||stripTags(localBlock)).replace(/^Image:\s*/i,'').replace(/\s+/g,' ').replace(/\s+(?:לפני\s+\d+\s+(?:שעות?|ימים?|דקות?)|אתמול|היום).*$/,'').trim();
           return id&&title.length>=6?{id,href,title,index:region.start+match.index}:null;
         }).filter(Boolean);
         if(usable.length>best.length){best=usable;bestBlock=region.html;bestStart=region.start;}
@@ -260,7 +264,7 @@ export function parseMazlat(html) {
   const items=[],seen=new Set(),usedImages=new Set();
   for(const candidate of candidates){
     if(/<(?:style|script|nav|header|footer)\b/i.test(candidate.block)||/@media|\{[^}]{8,}\}|ראשי\s+רדיו|חדשות חב[״"]ד בישראל|מפת האתר|צור קשר/.test(candidate.text))continue;
-    const text=candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g,' ').replace(/\s+/g,' ').trim();
+    const text=candidate.text.replace(/הוסף\s+(?:מזל\s+טוב|בקשרי\s+שידוכין|חתונה)/g,' ').replace(/מנחם\s+והיה\s+נימן/g,'מנחם וחיה נוימן').replace(/\s+/g,' ').trim();
     if(text.length<30||text.length>700)continue;
     const normalized=text.normalize('NFKC').replace(/[׳״'’]/g,'').replace(/\s+/g,' ');
     if(seen.has(normalized))continue;

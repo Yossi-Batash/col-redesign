@@ -28,6 +28,7 @@ export async function onRequestGet(context) {
         count: parsed.items.length, cached: false,
         sidebar, shluchimStory: parseShluchimStory(homeHtml),
         source: 'https://col.org.il',
+
       });
     }, 45);
   } catch (err) {

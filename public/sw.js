@@ -1,4 +1,4 @@
-const CACHE='col-shell-v6';
+const CACHE='col-shell-v10';
 const SHELL=['/','/styles.css','/app.js','/manifest.webmanifest','/icons/icon.svg','/icons/icon-192.png','/icons/icon-512.png'];
 const NETWORK_FIRST=new Set(['/','/index.html','/app.js','/styles.css','/manifest.webmanifest']);
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
