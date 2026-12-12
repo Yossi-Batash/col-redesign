@@ -1542,3 +1542,26 @@ html[data-theme="dark"] body{background:#111418;color:#f0f1f3}
  .feed-news-list .news-card>.thumb{aspect-ratio:16/9!important}
  .story-feed-page .story-episode-nav button{flex-basis:190px!important;width:190px!important;min-width:190px!important}
 }
+
+
+/* PR #20 — deterministic single-card feed carousel */
+.feed-carousel-viewport{touch-action:pan-y!important;overscroll-behavior-x:contain!important}
+.feed-carousel-track{display:block!important;direction:rtl!important;transform:none!important;transition:none!important;min-width:0!important}
+.feed-carousel-track>.feed-slide{display:block!important;box-sizing:border-box!important;width:min(100%,760px)!important;max-width:100%!important;min-width:0!important;margin:0 auto!important;flex:none!important}
+.feed-slide-enter{animation:colFeedSlideIn .28s cubic-bezier(.2,.7,.2,1) both!important}
+@keyframes colFeedSlideIn{from{opacity:.82;transform:translateX(-18px)}to{opacity:1;transform:translateX(0)}}
+.feed-slide-image{aspect-ratio:16/9!important;background:var(--surface-2)!important}
+.feed-slide-image img{opacity:1!important;transition:opacity .12s ease!important}
+.feed-slide-image.is-loaded{background:var(--surface-2)!important}
+.feed-carousel-page{direction:ltr!important;font-variant-numeric:tabular-nums}
+.home-hero-copy h1{overflow:visible!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;display:block!important}
+@media(max-width:600px){
+ .feed-carousel{padding-inline:4px!important}
+ .feed-carousel-viewport{padding:2px 0 10px!important;overflow:hidden!important}
+ .feed-carousel-track>.feed-slide{width:calc(100% - 22px)!important;max-width:none!important;margin:0 auto!important;border-radius:14px!important}
+ .feed-slide-image{aspect-ratio:16/10!important;min-height:190px!important}
+ .feed-slide-meta{padding:9px 11px 0!important}
+ .feed-slide p{padding:6px 11px 13px!important}
+ .feed-carousel .feed-arrow{z-index:4}
+ .home-hero-copy h1{display:block!important;overflow:visible!important;white-space:normal!important}
+}
