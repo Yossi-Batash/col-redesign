@@ -345,6 +345,14 @@ jobs:
             if(!mazalWidgetModal.dialog||!mazalWidgetModal.text||!mazalWidgetModal.sourceLink.startsWith('https://col.org.il/'))throw new Error('homepage mazal card must open an in-page detail dialog: '+JSON.stringify(mazalWidgetModal));
             await mazalLoadingPage.locator('.mazal-card-close').click();
             await mazalLoadingPage.close();
+            const mazalPageLoading=await context.newPage();
+            await mazalPageLoading.route('**/api/mazlat',async route=>{await new Promise(resolve=>setTimeout(resolve,5000));await route.continue();});
+            await mazalPageLoading.goto(process.env.PREVIEW_URL+'/#/mazal-tov',{waitUntil:'domcontentloaded',timeout:45000});
+            await mazalPageLoading.waitForSelector('.mazal-loading-grid',{timeout:5000});
+            const mazalPageSkeleton=await mazalPageLoading.evaluate(()=>({status:document.querySelector('.mazal-loading-grid')?.getAttribute('role'),cards:document.querySelectorAll('.mazal-loading-grid .mazal-skeleton-card').length,blocks:document.querySelectorAll('.mazal-loading-grid .sk-img.shimmer').length,lines:document.querySelectorAll('.mazal-loading-grid .sk-line.shimmer').length,width:document.querySelector('.mazal-loading-grid')?.getBoundingClientRect().width}));
+            if(mazalPageSkeleton.cards!==6||mazalPageSkeleton.blocks!==6||mazalPageSkeleton.lines!==18||mazalPageSkeleton.width<300)throw new Error('mazal page must show six visible grey skeleton cards while its API is pending: '+JSON.stringify(mazalPageSkeleton));
+            await mazalPageLoading.waitForSelector('#mazalGrid .mazal-card',{timeout:15000});
+            await mazalPageLoading.close();
             await page.locator('#storyWidget .story-all').click();
             await page.waitForTimeout(5000);
             const storyViewLarge=page.locator('.story-feed-view-large');
