@@ -435,8 +435,8 @@ jobs:
             const pageDownScroll=await page.evaluate(()=>window.scrollY);
             await page.keyboard.press('End');
             await page.waitForFunction(()=>{const footer=document.querySelector('.site-footer');return footer&&footer.getBoundingClientRect().top<innerHeight+20;},null,{timeout:8000});
-            const keyboardEnd=await page.evaluate(()=>({scrollY:window.scrollY,footerTop:document.querySelector('.site-footer')?.getBoundingClientRect().top??null,counter:document.querySelector('#storyFeedCounter')?.textContent||''}));
-            if(pageDownScroll<=keyboardStart||keyboardEnd.scrollY<pageDownScroll||keyboardEnd.footerTop===null||keyboardEnd.footerTop>page.viewportSize().height+20||keyboardEnd.counter!=='11 / 27')throw new Error('PageDown and End must scroll the document to the footer without changing the selected episode: '+JSON.stringify({keyboardStart,pageDownScroll,keyboardEnd}));
+            const keyboardEnd=await page.evaluate(()=>({scrollY:window.scrollY,footerTop:document.querySelector('.site-footer')?.getBoundingClientRect().top??null,counter:document.querySelector('#storyFeedCounter')?.textContent||'',largeTop:document.querySelector('.story-feed-view-large')?.getBoundingClientRect().top??null}));
+            if(pageDownScroll<=keyboardStart||keyboardEnd.scrollY<pageDownScroll||keyboardEnd.footerTop===null||keyboardEnd.footerTop>page.viewportSize().height+20||keyboardEnd.counter!=='11 / 27'||keyboardEnd.largeTop===null||keyboardEnd.largeTop<0||keyboardEnd.largeTop>20)throw new Error('PageDown and End must scroll the document to the footer without changing the selected episode or hiding the fixed view-large control: '+JSON.stringify({keyboardStart,pageDownScroll,keyboardEnd}));
             await page.goto(process.env.PREVIEW_URL+'/#/shluchim-story/184789',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#storyFeedScroll .story-feed-item',{timeout:15000});
             await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
