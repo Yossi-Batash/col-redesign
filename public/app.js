@@ -189,7 +189,7 @@ function feedSlotMarkup(item,slot,imageIndex=0){
  const images=feedItemImages(item),image=images[imageIndex]||item.image||'';
  const when=item.datePublished?relTime(item.datePublished):(String(item.dateText||'').match(/לפני|אתמול|עכשיו/)?item.dateText:(displayHebrewDate(item.dateText)||''));
  const segments=images.map((_,i)=>'<i data-gallery-index="'+i+'" class="'+(i===imageIndex?'active':'')+'"></i>').join('');
- return '<article class="feed-slide" data-article-id="'+esc(String(item.id))+'" data-feed-slot="'+slot+'" data-image-index="'+imageIndex+'"><a class="feed-slide-link" href="/article/'+item.id+'"><div class="feed-slide-image">'+(image?'<img src="'+esc(image)+'" alt="" loading="eager" fetchpriority="high" decoding="async">':'<span>COL</span>')+'</div><div class="feed-slide-progress">'+segments+'</div><div class="feed-slide-meta"><span>'+(item.city?'<b>📍 '+esc(item.city)+'</b>':'')+'</span><time>'+esc(when)+'</time></div><p>'+esc(item.excerpt||item.title||'')+'</p></a></article>';
+ return '<article class="feed-slide" data-article-id="'+esc(String(item.id))+'" data-feed-slot="'+slot+'" data-image-index="'+imageIndex+'"><a class="feed-slide-link" href="/article/'+item.id+'"><div class="feed-slide-image">'+(image?'<img src="'+esc(image)+'" alt="" loading="eager" fetchpriority="high" decoding="async">':'<span>COL</span>')+'</div><div class="feed-slide-progress">'+segments+'</div><div class="feed-slide-meta"><span>'+(item.city?'<b>📍 '+esc(item.city)+'</b>':'')+'</span><time>'+esc(when)+'</time></div><p>'+esc(clipText(item.excerpt||item.title||'',220))+'</p></a></article>';
 }
 function uniqueFeedSlides(items){
  const seenIds=new Set(),out=[];
@@ -760,10 +760,13 @@ async function initChrome() {
 }
 
 let deferredInstallPrompt=null;
-window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;const b=$('#installApp');if(b)b.hidden=false;});
-window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;const b=$('#installApp');if(b)b.hidden=true;});
+const installButton=$('#installApp');
+const isInstalledDisplay=()=>window.matchMedia?.('(display-mode: standalone)').matches||window.navigator.standalone===true;
+if(installButton)installButton.hidden=true;
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();if(isInstalledDisplay())return;deferredInstallPrompt=event;if(installButton)installButton.hidden=false;});
+window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;if(installButton)installButton.hidden=true;});
 if('serviceWorker' in navigator){const hadController=Boolean(navigator.serviceWorker.controller);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)location.reload();});window.addEventListener('load',async()=>{try{const registration=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});await registration.update();}catch{}});}
 window.addEventListener('hashchange', route);
 route();
 initChrome().catch(()=>{});
-document.addEventListener('click',async event=>{if(!event.target.closest('#installApp'))return;const b=$('#installApp');if(!deferredInstallPrompt){toast('אפשר להתקין דרך תפריט הדפדפן: הוספה למסך הבית');return;}deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;if(b)b.hidden=true;});
+document.addEventListener('click',async event=>{if(!event.target.closest('#installApp'))return;const b=$('#installApp');if(!deferredInstallPrompt){toast('להתקנה: פתחו את תפריט הדפדפן ובחרו ״התקנה״ או ״הוספה למסך הבית״. ב־iPhone: לחצו על שיתוף ואז ״הוספה למסך הבית״.');if(b)b.hidden=true;return;}const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;try{await promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice?.outcome==='accepted'&&b)b.hidden=true;else if(b&&!isInstalledDisplay())b.hidden=false;}catch{if(b)b.hidden=true;toast('להתקנה: פתחו את תפריט הדפדפן ובחרו ״התקנה״ או ״הוספה למסך הבית״.');}});
