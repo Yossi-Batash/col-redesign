@@ -332,6 +332,9 @@ jobs:
             await mazalLoadingPage.addInitScript(()=>{localStorage.clear();sessionStorage.clear();});
             await mazalLoadingPage.route('**/api/mazlat*',async route=>{await new Promise(resolve=>setTimeout(resolve,10000));await route.continue();});
             await mazalLoadingPage.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
+            await mazalLoadingPage.waitForSelector('.home-cold-shell .mazal-shidduch-widget[data-mazal-loading="true"] .mazal-shidduch-skeleton-image',{timeout:10000});
+            const firstPaintMazalSkeleton=await mazalLoadingPage.evaluate(()=>{const widget=document.querySelector('.home-cold-shell .mazal-shidduch-widget[data-mazal-loading="true"]'),image=widget?.querySelector('.mazal-shidduch-skeleton-image'),line=widget?.querySelector('.mazal-shidduch-skeleton-line'),rect=image?.getBoundingClientRect();return {widget:!!widget,image:!!image,line:!!line,width:rect?.width||0,height:rect?.height||0,background:image?.style.background||'',display:image?getComputedStyle(image).display:'none'};});
+            if(!firstPaintMazalSkeleton.widget||!firstPaintMazalSkeleton.image||!firstPaintMazalSkeleton.line||firstPaintMazalSkeleton.width<100||firstPaintMazalSkeleton.height<100||firstPaintMazalSkeleton.display==='none'||!firstPaintMazalSkeleton.background.includes('gradient'))throw new Error('first homepage paint must contain visible grey Mazal skeleton blocks before homepage data resolves: '+JSON.stringify(firstPaintMazalSkeleton));
             await mazalLoadingPage.waitForSelector('.mazal-shidduch-widget',{timeout:20000});
             await mazalLoadingPage.locator('.mazal-shidduch-widget').scrollIntoViewIfNeeded();
             await mazalLoadingPage.waitForSelector('.mazal-shidduch-loading',{timeout:10000});
