@@ -99,7 +99,7 @@ function mazalTextHTML(item){
 function mazalShidduchMarkup(items,loading=false,counts=null){
  const list=(items||[]).filter(x=>x.type==='shidduch'&&x.image),countMarkup=counts?'<span class="mazal-widget-count">'+counts.total+' ברכות · '+counts.withImage+' עם תמונה</span>':'';
  const heading='<h3>מזל טוב '+countMarkup+'</h3>';
- if(!list.length)return '<section class="sidebar-widget mazal-shidduch-widget">'+heading+(loading?'<div class="mazal-shidduch-loading" aria-label="טוען כרטיסי מזל טוב"><i></i><i></i></div>':'<p class="source-note">כרטיסי שידוכים יופיעו כאן כאשר יפורסמו במקור.</p>')+'</section>';
+ if(!list.length)return '<section class="sidebar-widget mazal-shidduch-widget">'+heading+(loading?'<div class="mazal-shidduch-loading" role="status" aria-label="טוען כרטיסי מזל טוב"><div class="mazal-shidduch-skeleton-image"></div><div class="mazal-shidduch-skeleton-line"></div><div class="mazal-shidduch-skeleton-line short"></div></div>':'<p class="source-note">כרטיסי שידוכים יופיעו כאן כאשר יפורסמו במקור.</p>')+'</section>';
  return '<section class="sidebar-widget mazal-shidduch-widget">'+heading+'<div class="mazal-shidduch-frame"><button type="button" data-mazal-prev aria-label="הקודם">‹</button><button type="button" class="mazal-card-open" data-mazal-open aria-label="פתיחת כרטיס מזל טוב"><img data-mazal-image src="'+esc(list[0].image)+'" alt="כרטיס שידוכים" loading="lazy"></button><button type="button" data-mazal-next aria-label="הבא">›</button></div><div class="mazal-shidduch-dots">'+list.map((_,i)=>'<button type="button" data-mazal-dot="'+i+'" class="'+(i===0?'active':'')+'" aria-label="כרטיס '+(i+1)+'"></button>').join('')+'</div><a href="#/mazal-tov">לכל הברכות ←</a></section>';
 }
 function wireMazalShidduch(items){
@@ -234,7 +234,7 @@ async function wireFeedCarousel(items){
  $('[data-feed-next]')?.addEventListener('click',()=>setBase(base+1),{signal:eventController.signal});
  dots.forEach(dot=>dot.addEventListener('click',()=>setBase(Number(dot.dataset.feedDot)),{signal:eventController.signal}));
  track.addEventListener('pointerover',event=>{const card=event.target.closest('.feed-slide');if(!card||!track.contains(card)||card.contains(event.relatedTarget))return;pinCard(card);},{signal:eventController.signal});
- track.addEventListener('pointerout',event=>{const card=event.target.closest('.feed-slide');if(!card||card!==pinnedCard||card.contains(event.relatedTarget))return;releasePinnedCard();},{signal:eventController.signal});
+ document.addEventListener('pointermove',event=>{if(!pinnedCard||event.pointerType==='touch')return;const underPointer=document.elementFromPoint(event.clientX,event.clientY);if(!underPointer||!pinnedCard.contains(underPointer))releasePinnedCard();},{signal:eventController.signal});
  let x=0,y=0,down=false;
  viewport.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse'&&event.button!==0)return;x=event.clientX;y=event.clientY;down=true;viewport.classList.add('is-dragging');try{viewport.setPointerCapture(event.pointerId);}catch{}},{signal:eventController.signal});
  viewport.addEventListener('pointerup',event=>{if(!down)return;const dx=event.clientX-x,dy=event.clientY-y;down=false;viewport.classList.remove('is-dragging');if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy))setBase(base+(dx<0?1:-1));},{signal:eventController.signal});
@@ -319,6 +319,7 @@ async function renderHome() {
       const gridIds=new Set(gridItems.map(item=>String(item.id)));
       for(const item of items){if(gridItems.length>=20)break;if(item?.id!=null&&!excludedHeroIds.has(String(item.id))&&!isStoryDuplicate(item)&&!carouselIds.has(String(item.id))&&!gridIds.has(String(item.id))){gridItems.push(item);gridIds.add(String(item.id));}}
     }
+    const mazalWidgetRenderedAt=performance.now();
     document.body.classList.remove('home-loading-state');app.style.minHeight='';app.innerHTML =
       feedCarouselMarkup(heroFeed) +
       '<section class="home-hero" aria-label="כתבה אחרונה">' + (hero.image ? '<a class="home-hero-image" href="/article/' + hero.id + '"><img src="' + esc(hero.image) + '" alt="" fetchpriority="high" referrerpolicy="no-referrer"></a>' : '') +
@@ -338,7 +339,8 @@ async function renderHome() {
      wireMazalShidduch(mazalItems);
     wireSidebarZmanim();
     // Secondary panels load after the first screen is interactive.
-    mazalPromise.then((data)=>{
+    mazalPromise.then(async(data)=>{
+      await new Promise(resolve=>setTimeout(resolve,Math.max(0,1100-(performance.now()-mazalWidgetRenderedAt))));
       const section=[...document.querySelectorAll('.home-sidebar .sidebar-widget')].find((node)=>node.querySelector('h3')?.textContent.trim()==='מזל טוב');
       if(!section)return;
       const list=(data.items||[]).filter(item=>item.type==='shidduch'&&item.image);
@@ -606,11 +608,11 @@ async function renderZmanim(){
  calculate();
 }
 async function renderMazalTov(){
- setActiveNav('#/mazal-tov');app.innerHTML='<section class="page-head"><h1>מזל טוב</h1><p>טוען שמחות…</p></section><div class="mazal-loading-grid" role="status" aria-label="טוען שמחות">'+Array.from({length:6},()=>'<div class="skel mazal-skeleton-card" aria-hidden="true"><div class="sk-img shimmer"></div><div class="sk-line shimmer" style="width:72%"></div><div class="sk-line shimmer" style="width:88%"></div><div class="sk-line shimmer" style="width:48%"></div></div>').join('')+'</div>';
+ setActiveNav('#/mazal-tov');const mazalLoadingStarted=performance.now();app.innerHTML='<section class="page-head"><h1>מזל טוב</h1><p>טוען שמחות…</p></section><div class="mazal-loading-grid" role="status" aria-label="טוען שמחות">'+Array.from({length:6},()=>'<div class="skel mazal-skeleton-card" aria-hidden="true"><div class="sk-img shimmer"></div><div class="sk-line shimmer" style="width:72%"></div><div class="sk-line shimmer" style="width:88%"></div><div class="sk-line shimmer" style="width:48%"></div></div>').join('')+'</div>';
  try{
-  const data=await api('/api/mazlat'),items=(data.items||[]).filter(x=>x.text&&x.text.length>24&&!x.text.includes('@media')&&!x.text.includes('ראשי רדיו')),cities=[...new Set(items.map(x=>x.city).filter(Boolean))].sort();
+  const data=await api('/api/mazlat');await new Promise(resolve=>setTimeout(resolve,Math.max(0,900-(performance.now()-mazalLoadingStarted))));const items=(data.items||[]).filter(x=>x.text&&x.text.length>24&&!x.text.includes('@media')&&!x.text.includes('ראשי רדיו')),cities=[...new Set(items.map(x=>x.city).filter(Boolean))].sort();
   app.innerHTML='<section class="page-head"><h1>מזל טוב <span class="count" id="mazalCount">'+items.length+' ברכות · '+items.filter(x=>x.image).length+' עם תמונה</span></h1><p>שמחות אנ״ש ועדכונים מהקהילות.</p></section><div class="widget-toolbar"><label>סינון לפי עיר<select id="mazalCity"><option value="">כל הערים</option>'+cities.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><div class="widget-tabs"><button class="active" data-type="all">הכל</button><button data-type="shidduch">בקשרי שידוכין</button><button data-type="born">נולדו</button></div></div><div class="mazal-grid" id="mazalGrid"></div><div class="load-more-wrap"><button class="btn" id="mazalMore" hidden>טען עוד</button></div><div class="state" id="mazalEmpty" hidden>לא נמצאו שמחות בסינון שבחרתם.</div><p class="source-note">המידע מוצג עם קישור למקור באתר COL.</p>';
-  let type='all',limit=20;const draw=()=>{const city=$('#mazalCity').value,visible=items.filter(x=>(type==='all'||x.type===type)&&(!city||x.city===city));$('#mazalGrid').innerHTML=visible.slice(0,limit).map((x,index)=>'<article class="mazal-card" data-mazal-card data-mazal-index="'+index+'" tabindex="0" role="button" aria-label="פתיחת ברכה">'+(x.image?'<img src="'+esc(x.image)+'" alt="" loading="lazy">':'')+'<div>'+(x.city?'<span class="mazal-city">'+esc(x.city)+'</span>':'')+'<p>'+mazalTextHTML(x)+'</p>'+('<small>תאריך: '+esc(displayHebrewDate(x.dateText)||'לא צוין במקור')+'</small>')+'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">למקור ב-COL ←</a></div></article>').join('');$('#mazalEmpty').hidden=visible.length>0;$('#mazalCount').textContent=visible.length+' ברכות · '+visible.filter(x=>x.image).length+' עם תמונה';$('#mazalMore').hidden=visible.length<=limit;};
+  let type='all',limit=20;const draw=()=>{const city=$('#mazalCity').value,visible=items.filter(x=>(type==='all'||x.type===type)&&(!city||x.city===city));$('#mazalGrid').innerHTML=visible.slice(0,limit).map((x,index)=>'<article class="mazal-card" data-mazal-card data-mazal-index="'+index+'" tabindex="0" role="button" aria-label="פתיחת ברכה">'+(x.image?'<img src="'+esc(x.image)+'" alt="" loading="lazy">':'')+'<div>'+(x.city?'<span class="mazal-city">'+esc(x.city)+'</span>':'')+'<p>'+mazalTextHTML(x)+'</p>'+('<small>תאריך: '+esc(displayHebrewDate(x.dateText)||'לא צוין במקור')+'</small>')+'</div></article>').join('');$('#mazalEmpty').hidden=visible.length>0;$('#mazalCount').textContent=visible.length+' ברכות · '+visible.filter(x=>x.image).length+' עם תמונה';$('#mazalMore').hidden=visible.length<=limit;};
   $('#mazalGrid').addEventListener('click',event=>{if(event.target.closest('a'))return;const card=event.target.closest('[data-mazal-card]');if(!card)return;const visible=items.filter(x=>(type==='all'||x.type===type)&&(!$('#mazalCity').value||x.city===$('#mazalCity').value));openMazalCardModal(visible[Number(card.dataset.mazalIndex)]);});$('#mazalGrid').addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('[data-mazal-card]')){event.preventDefault();event.target.click();}});$('#mazalCity').addEventListener('change',()=>{limit=20;draw();});document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{type=b.dataset.type;limit=20;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));draw();}));$('#mazalMore').addEventListener('click',()=>{limit+=20;draw();});draw();
  }catch(err){app.innerHTML=errorHTML(err.message);}
 }
