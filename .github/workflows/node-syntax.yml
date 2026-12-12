@@ -256,6 +256,8 @@ jobs:
             if(feedPageMobile.thumbWidth<340||feedPageMobile.imageWidth<340||feedPageMobile.bodyWidth<340||feedPageMobile.bodyTop<feedPageMobile.thumbTop||feedPageMobile.titleClamp!=='4'||feedPageMobile.titleHeight>feedPageMobile.titleLineHeight*4+2||(feedPageMobile.excerptClamp&&feedPageMobile.excerptClamp!=='4')||feedPageMobile.scrollWidth>391)throw new Error('390px feed list must use full-width image-above-text cards with four-line excerpts: '+JSON.stringify(feedPageMobile));
             if(!await page.locator('#installApp').evaluate(node=>node.hidden))throw new Error('install button must stay hidden until beforeinstallprompt is received');
             await page.setViewportSize({width:1920,height:1080});
+            await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#feedCarouselPage',{timeout:15000});
 
             await page.setViewportSize({width:1920,height:1080});
             const counterBeforeManual=await page.locator('#feedCarouselPage').textContent();
