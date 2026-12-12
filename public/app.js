@@ -301,7 +301,7 @@ async function renderHome() {
         return '<a class="sidebar-media-link" data-sidebar-image-id="' + esc(sourceId) + '" href="' + esc(href) + '"' + (articleId ? '' : ' target="_blank" rel="noopener"') + '>' + (thumbnail ? '<img src="' + esc(thumbnail) + '" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer">' : '') + '<span>' + esc(mediaTitle) + '</span></a>';
       }).join('') + (list.length ? '' : '') + '</section>';
     const storyWidget = storyWidgetMarkup(storyItems);
-    const mazalWidget = mazalShidduchMarkup(mazalItems,true);
+    const mazalWidget = mazalShidduchMarkup([],true); // Always paint real skeleton blocks on the first homepage render; replace after mazalPromise resolves.
     const eventRecords = weddings;
     const eventWidget = '<section class="sidebar-widget"><h3>לוח אירועים</h3>' +
       (eventRecords.length ? eventRecords.map((item) => '<article class="sidebar-event"><strong>' + esc(item.date || '') + '</strong><span>' + esc(item.couple || item.title || '') + '</span><small>' + esc(item.hall || item.text || '') + '</small></article>').join('') : '<p class="source-note">לא נמצאו אירועים קרובים במקור.</p>') + '<a href="#/diary">ללוח המלא ←</a></section>';
