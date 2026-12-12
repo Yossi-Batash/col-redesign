@@ -249,8 +249,8 @@ async function wireFeedCarousel(items){
  const schedule=()=>{
   if(disposed||window.__colFeedController!==controller)return;
   if(timer!==null)clearTimeout(timer);
-  timer=setTimeout(()=>{timer=null;track.dataset.carouselLastAdvanceAt=String(Date.now());move(1,true);},5000);
-  track.dataset.carouselIntervalMs='5000';track.dataset.carouselTimerCount='1';
+  timer=setTimeout(()=>{timer=null;track.dataset.carouselLastAdvanceAt=String(Date.now());move(1,true);},4000);
+  track.dataset.carouselIntervalMs='4000';track.dataset.carouselTimerCount='1';
  };
  const move=(delta,automatic=false)=>{
   index=(index+delta+slides.length)%slides.length;
