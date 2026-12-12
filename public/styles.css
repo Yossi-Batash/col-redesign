@@ -1442,3 +1442,21 @@ body:has(.story-feed-page){overflow-x:hidden!important;overflow-y:auto!important
 .mazal-shidduch-loading i:first-child{height:164px}
 .mazal-shidduch-loading i:last-child{width:62%;height:12px}
 @keyframes mazalLoadingShimmer{to{background-position:-200% 0}}
+
+
+/* PR #17: immutable 180x112 homepage story thumbnails and in-page mazal cards. */
+#storyWidget .story-episode-rail>a.story-episode-thumb{box-sizing:border-box!important;display:flex!important;flex:0 0 180px!important;flex-shrink:0!important;width:180px!important;min-width:180px!important;max-width:180px!important;transform:none!important}
+#storyWidget .story-episode-rail>a.story-episode-thumb>img{box-sizing:border-box!important;display:block!important;flex:0 0 180px!important;flex-shrink:0!important;width:180px!important;min-width:180px!important;max-width:180px!important;height:112px!important;min-height:112px!important;max-height:112px!important;aspect-ratio:auto!important;object-fit:cover!important;object-position:center!important;transform:none!important}
+.mazal-widget-count{display:block!important;margin-top:2px!important;color:var(--muted)!important;font-size:.72rem!important;font-weight:600!important;line-height:1.35!important}
+.mazal-card-open{display:block;width:100%;padding:0;border:0;background:transparent;cursor:pointer}
+.mazal-card-open img{display:block;width:100%;max-height:240px;object-fit:contain;border-radius:10px}
+.mazal-card{cursor:pointer}
+.mazal-card:focus-visible,.mazal-card-open:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.mazal-card-modal{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;padding:18px;background:#07111ddd;backdrop-filter:blur(5px)}
+.mazal-card-dialog{position:relative;box-sizing:border-box;width:min(680px,100%);max-height:min(88vh,900px);overflow:auto;padding:24px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 80px #0007}
+.mazal-card-dialog>img{display:block;max-width:100%;max-height:45vh;margin:0 auto 16px;object-fit:contain;border-radius:12px}
+.mazal-card-dialog p{white-space:pre-wrap;line-height:1.85;margin:12px 0}
+.mazal-card-dialog small{display:block;color:var(--muted);margin-top:12px}
+.mazal-card-dialog>a{display:inline-block;margin-top:16px;color:var(--red);font-weight:800}
+.mazal-card-close{position:sticky;top:0;float:left;z-index:1;width:36px;height:36px;border:0;border-radius:50%;background:var(--surface-2);color:var(--ink);font-size:1.5rem;cursor:pointer}
+@media(max-width:600px){.mazal-card-dialog{padding:18px}.mazal-card-dialog p{font-size:.95rem}}
