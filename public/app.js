@@ -623,7 +623,7 @@ async function renderShluchimStory(selectedId=''){
   window.addEventListener('scrollend',scheduleActiveSync,{passive:true,signal:storyEvents.signal});
   const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{const video=entry.target.querySelector('video');if(entry.isIntersecting&&entry.intersectionRatio>=.35){cards.forEach(card=>{const other=card.querySelector('video');if(other&&other!==video){other.pause();other.currentTime=0;}});if(video){video.muted=true;video.play().catch(()=>{});}}else if(video)video.pause();}),{root:null,threshold:[0,.35,.65,1]});
   storyEvents.signal.addEventListener('abort',()=>observer.disconnect(),{once:true});cards.forEach(card=>observer.observe(card));wireStoryHls(app);
- }catch(err){app.innerHTML=errorHTML(err.message);}
+ }catch(err){if(!storyEvents.signal.aborted)app.innerHTML=errorHTML(err.message);}
 }
 
 
