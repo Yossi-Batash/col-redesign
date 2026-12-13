@@ -256,6 +256,10 @@ jobs:
               await page.waitForTimeout(180);
               const swipeAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
               if(swipeAfter!==(swipeBefore+1)%mobileCarousel.dots)throw new Error('390px finger swipe must advance exactly one card without skipping or opening its article: '+JSON.stringify({swipeBefore,swipeAfter,dots:mobileCarousel.dots,hash:await page.evaluate(()=>location.hash)}));
+              await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:12,pointerType:'touch',clientX:175,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:12,pointerType:'touch',clientX:320,clientY:302}));});
+              await page.waitForTimeout(180);
+              const swipeRightAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
+              if(swipeRightAfter!==swipeBefore)throw new Error('right swipe must move to the previous article: '+JSON.stringify({swipeBefore,swipeAfter,swipeRightAfter}));
             }
             const mobileCarouselCopy=await page.evaluate(()=>{const p=document.querySelector('#feedCarouselTrack .feed-slide p'),style=p&&getComputedStyle(p);return {lineClamp:style?.webkitLineClamp||style?.lineClamp||'',height:p?.getBoundingClientRect().height||0,lineHeight:parseFloat(style?.lineHeight||'0')};});
             if(mobileCarouselCopy.lineClamp!=='4'||mobileCarouselCopy.height>mobileCarouselCopy.lineHeight*4+2)throw new Error('390px homepage feed carousel excerpts must clamp to four lines: '+JSON.stringify(mobileCarouselCopy));
@@ -269,6 +273,29 @@ jobs:
             if(JSON.stringify(visibleFeedIds)!==JSON.stringify(feedSource.ids.slice(0,3)))throw new Error('desktop carousel must preserve the exact API order in its first three cards: '+JSON.stringify({visibleFeedIds,expected:feedSource.ids.slice(0,3)}));
             const initialScroll=await page.evaluate(()=>({y:scrollY,top:document.querySelector('.home-feed')?.getBoundingClientRect().top||0,height:document.querySelector('.home-feed')?.getBoundingClientRect().height||0}));
             if(initialScroll.y>2||initialScroll.top<0||initialScroll.height<120)throw new Error('fresh homepage load must remain at the top with the full feed carousel visible: '+JSON.stringify(initialScroll));
+            await page.locator('[data-feed-next]').click();
+            await page.waitForTimeout(480);
+            const afterOneNext=await page.locator('#feedCarouselTrack .feed-slide').first().getAttribute('data-article-id');
+            if(afterOneNext!==feedSource.ids[1])throw new Error('one next-arrow click must advance exactly one article: '+JSON.stringify({afterOneNext,expected:feedSource.ids[1]}));
+            await page.locator('[data-feed-prev]').click();
+            await page.waitForTimeout(480);
+            const afterOnePrev=await page.locator('#feedCarouselTrack .feed-slide').first().getAttribute('data-article-id');
+            if(afterOnePrev!==feedSource.ids[0])throw new Error('one previous-arrow click must return exactly one article: '+JSON.stringify({afterOnePrev,expected:feedSource.ids[0]}));
+            const galleryIndex=feedSource.items.findIndex(item=>(item.gallery||[]).length>0);
+            if(galleryIndex>=0){
+              await page.locator('[data-feed-dot="'+galleryIndex+'"]').click();
+              await page.waitForFunction(()=>Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselImageCount||0)>1,{timeout:5000});
+              const galleryStart=await page.evaluate(()=>{const track=document.querySelector('#feedCarouselTrack');return {id:track.dataset.carouselArticleId,count:Number(track.dataset.carouselImageCount),segments:track.querySelectorAll('.feed-slide-progress i').length,index:Number(track.dataset.carouselImageIndex)};});
+              if(galleryStart.id!==feedSource.ids[galleryIndex]||galleryStart.count!==galleryStart.segments||galleryStart.index!==0)throw new Error('feed card gallery progress segments must match all source images: '+JSON.stringify(galleryStart));
+              await page.waitForFunction(()=>Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselImageIndex||0)===1,{timeout:5500});
+              const gallerySecond=await page.evaluate(()=>({id:document.querySelector('#feedCarouselTrack')?.dataset.carouselArticleId||'',index:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselImageIndex||0)}));
+              if(gallerySecond.id!==galleryStart.id||gallerySecond.index!==1)throw new Error('automatic feed progression must show every image before moving to the next article: '+JSON.stringify({galleryStart,gallerySecond}));
+              for(let step=1;step<galleryStart.count;step++)await page.waitForTimeout(4050);
+              await page.waitForFunction(id=>document.querySelector('#feedCarouselTrack')?.dataset.carouselArticleId!==id,galleryStart.id,{timeout:5500});
+              const afterGallery=await page.locator('#feedCarouselTrack').getAttribute('data-carousel-article-id');
+              if(afterGallery!==feedSource.ids[(galleryIndex+1)%28])throw new Error('carousel must advance to the next API article only after the final gallery image: '+JSON.stringify({afterGallery,expected:feedSource.ids[(galleryIndex+1)%28],galleryStart}));
+            }
+            await page.locator('[data-feed-dot="0"]').click();
             await page.locator('#feedCarouselTrack .feed-slide-image img').click({timeout:10000});
             await page.waitForURL(url=>url.pathname==='/article/'+firstFeedId,{timeout:10000});
             await page.waitForSelector('.article-wrap',{timeout:10000});
