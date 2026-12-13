@@ -181,8 +181,9 @@ jobs:
               await page.evaluate(()=>{
                 const viewport=document.querySelector('#feedCarouselViewport');
                 window.__feedTouchTrace=[];
+                const rect=viewport.getBoundingClientRect();window.__feedTouchBounds={rect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height},viewport:{width:innerWidth,height:innerHeight},target:document.elementFromPoint(rect.left+rect.width*.72,rect.top+rect.height*.5)?.className||''};
                 for(const type of ['touchstart','touchmove','touchend','pointerdown','pointermove','pointerup','pointercancel']){
-                  viewport.addEventListener(type,event=>window.__feedTouchTrace.push({type,pointerType:event.pointerType||'',pointerId:event.pointerId??null,x:event.clientX??event.changedTouches?.[0]?.clientX??null}),{capture:true,once:false});
+                  document.addEventListener(type,event=>window.__feedTouchTrace.push({type,pointerType:event.pointerType||'',pointerId:event.pointerId??null,x:event.clientX??event.changedTouches?.[0]?.clientX??null}),{capture:true,once:false});
                 }
               });
               const session=await context.newCDPSession(page);
@@ -240,7 +241,7 @@ jobs:
             const desktopSwipeStart=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
             await touchSwipe(.72,.28);
             const desktopSwipeLeft=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
-            if(desktopSwipeLeft!==(desktopSwipeStart-1+desktop.slideCount)%desktop.slideCount)throw new Error('real desktop touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeLeft,count:desktop.slideCount,trace:await page.evaluate(()=>window.__feedTouchTrace||[])}));
+            if(desktopSwipeLeft!==(desktopSwipeStart-1+desktop.slideCount)%desktop.slideCount)throw new Error('real desktop touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeLeft,count:desktop.slideCount,trace:await page.evaluate(()=>({events:window.__feedTouchTrace||[],bounds:window.__feedTouchBounds}))}));
             await touchSwipe(.28,.72);
             const desktopSwipeRight=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
             if(desktopSwipeRight!==(desktopSwipeStart+1)%desktop.slideCount)throw new Error('real desktop touch swipe right must move exactly one card to the next/left-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeRight,count:desktop.slideCount}));
