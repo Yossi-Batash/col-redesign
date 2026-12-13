@@ -239,7 +239,7 @@ async function wireFeedCarousel(items){
   const count=visibleCount(),visible=Array.from({length:count},(_,slot)=>slides[(index+slot)%slides.length]);
   track.innerHTML=visible.map((item,slot)=>feedSlotMarkup(item,slot,slot===0?imageIndex:0)).join('');
   track.style.transition='none';
-  track.style.transform=direction?(direction>0?'translateX(33.333%)':'translateX(-33.333%)'):'translateX(0)';
+  const shift=(100/count).toFixed(3)+'%';track.style.transform=direction?(direction>0?'translateX('+shift+')':'translateX(-'+shift+')'):'translateX(0)';
   const imgs=[...track.querySelectorAll('.feed-slide-image img')];
   imgs.forEach(img=>{const mark=()=>img.parentElement?.classList.add('is-loaded');if(img.complete&&img.naturalWidth)mark();else img.addEventListener('load',mark,{once:true});});
   dots.forEach((dot,i)=>dot.classList.toggle('active',i===index));
