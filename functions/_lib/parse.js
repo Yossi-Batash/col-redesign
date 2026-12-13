@@ -367,12 +367,15 @@ function extractArticleTextBlocks(html) {
 }
 
 function extractArticleGalleryImages(html) {
-  const scopes = extractArticleTextBlocks(html).map(block => block.html);
+  const source = String(html || '');
+  const stopAt = source.search(/הוסף תגובה|תגובות|נצפה באתר|עוד באתר|למקרה שפספסתם/i);
+  const articleHtml = stopAt >= 0 ? source.slice(0, stopAt) : source;
+  const scopes = extractArticleTextBlocks(articleHtml).map(block => block.html);
   // COL keeps some photo galleries in a sibling image container rather than in articleText.
   const galleryOpen = /<div\b[^>]*class=["'][^"']*(?:articleImage|articleGallery|article-gallery|articleImages|article-images|articlePhotos|article-photos|photo-gallery|gallery-container)[^"']*["'][^>]*>/gi;
   let match;
-  while ((match = galleryOpen.exec(html)) !== null) {
-    const inner = extractDivInner(html, match.index);
+  while ((match = galleryOpen.exec(articleHtml)) !== null) {
+    const inner = extractDivInner(articleHtml, match.index);
     if (inner) scopes.push(inner);
   }
   const urls = [];
