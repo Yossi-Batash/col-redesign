@@ -11,6 +11,7 @@ function categoryFromMarkup(markup = '') {
     || source.match(/(?:\/category\/|[?&]id=)(\d+)(?:[&#"'\s]|$)/i);
   if (idMatch && CATEGORIES[idMatch[1]]) return { categoryId: Number(idMatch[1]), category: CATEGORIES[idMatch[1]] };
   const candidates = [];
+  if (!/[<>]/.test(source)) addCandidate(source);
   const addCandidate = value => { const text=stripTags(String(value||'')).replace(/\s+/g,' ').trim(); if(text)candidates.push(text); };
   for (const meta of source.matchAll(/<meta\b[^>]*>/gi)) {
     const attrs=Object.fromEntries([...meta[0].matchAll(/([\w:-]+)=["']([^"']*)["']/g)].map(item=>[item[1].toLowerCase(),decodeEntities(item[2])]));
@@ -24,6 +25,7 @@ function categoryFromMarkup(markup = '') {
       const expected=name.normalize('NFKC').replace(/[״”“"]/g,'"').replace(/[׳’']/g,"'").replace(/\s+/g,' ').trim();
       if(normalized===expected)return {categoryId:Number(id),category:name};
     }
+    if (candidate.length <= 60 && !/^(?:מערכת COL|COL|מקודם|ממומן|פרסומת)$/i.test(candidate)) return {categoryId:null,category:candidate};
   }
   return {categoryId:null,category:null};
 }
@@ -505,7 +507,11 @@ export function parseArticle(html, id) {
     .find((value) => value.length > 55 && !isDuplicateArticleTitle(value) && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || '';
   const excerptCandidate=meta.description?decodeEntities(meta.description):(excerptM?stripTags(excerptM[1]):(bodyParts[0]?stripTags(bodyParts[0]):firstParagraph));
   const articleExcerpt=isDuplicateArticleTitle(excerptCandidate)?'':excerptCandidate;
-  const categoryInfo = categoryFromMarkup(meta.articleSection || '');
+  const sectionMeta = [...html.matchAll(/<meta\b[^>]*>/gi)].map(match => {
+    const attrs = Object.fromEntries([...match[0].matchAll(/([\w:-]+)=["']([^"']*)["']/g)].map(item => [item[1].toLowerCase(), decodeEntities(item[2])]));
+    return ['article:section','og:section','category'].includes(String(attrs.property || attrs.name || '').toLowerCase()) ? attrs.content : '';
+  }).find(Boolean) || '';
+  const categoryInfo = categoryFromMarkup(meta.articleSection || sectionMeta);
   const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|news-tag|tag-label)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   const tagLinkM = html.match(/<a\b([^>]*href=["'][^"']*\/(?:tag|tags|topic|topics)\/[^"']+["'][^>]*)>([\s\S]*?)<\/a>/i);
   const dateLabelM = html.match(/>([^<>]{2,48})\s*\|\s*(?:יום\s+[א-ת]|(?:0?[1-9]|[12]\d|3[01])\.\d{1,2}\.\d{2,4})/i);
