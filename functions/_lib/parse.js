@@ -523,13 +523,13 @@ export function parseArticle(html, id) {
   const editorNameM=articleHeaderHtml.match(/<span\b[^>]*class=["'][^"']*\beditorName\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
   const editorCategoryLabel=editorNameM?stripTags(editorNameM[1]):'';
   const categoryInfo=categoryFromMarkup([meta.articleSection||'',articleSectionMeta?.value||'',articleHeaderHtml,editorCategoryLabel].filter(Boolean).join(' '));
-  const tagLinkM=articleHeaderHtml.match(/<a\b[^>]*href=["'][^"']*\/tags\?[^"']*\bid=(\d+)[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
+  const tagLinkM=articleHeaderHtml.match(/<a\b[^>]*href=["'][^"']*(?:\/tags\/tag\/(\d+)|\/feed\?[^"']*type=tags[^"']*\bid=(\d+)|\/tags\?[^"']*\bid=(\d+))[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
   const tagM=tagLinkM?null:(articleHeaderHtml.match(/<(?:div|span|a)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^"]*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i)
     ||articleHeaderHtml.match(/<a\b[^>]*href=["'][^"']*\/(?:category|tag|tags)\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/i));
   const tagCategory=categoryFromMarkup(tagM?tagM[1]:'');
   const resolvedCategory=categoryInfo.category?categoryInfo:tagCategory;
-  const articleTag=tagLinkM?stripTags(tagLinkM[2]):(tagM?stripTags(tagM[1]):(resolvedCategory.category?editorCategoryLabel:''));
-  const tagId=tagLinkM?Number(tagLinkM[1]):null;
+  const articleTag=tagLinkM?stripTags(tagLinkM[4]):(tagM?stripTags(tagM[1]):(resolvedCategory.category?editorCategoryLabel:''));
+  const tagId=tagLinkM?Number(tagLinkM[1]||tagLinkM[2]||tagLinkM[3]):null;
   return {
     id: Number(id),
     title: canonicalTitle,
