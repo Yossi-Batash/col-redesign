@@ -170,7 +170,7 @@ jobs:
           const { chromium } = require('playwright');
           (async()=>{
             const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-            const context=await browser.newContext({viewport:{width:1920,height:1080},serviceWorkers:'block',hasTouch:true});
+            const context=await browser.newContext({viewport:{width:1920,height:1080},serviceWorkers:'block',hasTouch:true,isMobile:true});
             const page=await context.newPage();
             const errors=[];
             page.on('pageerror',error=>errors.push(error.message));
@@ -186,8 +186,6 @@ jobs:
                 }
               });
               const session=await context.newCDPSession(page);
-              const size=page.viewportSize();
-              await session.send('Emulation.setDeviceMetricsOverride',{width:size.width,height:size.height,deviceScaleFactor:1,mobile:true});
               await session.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
               await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:fromX,y,id:1}]});
               await new Promise(resolve=>setTimeout(resolve,60));
