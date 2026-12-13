@@ -99,8 +99,8 @@ jobs:
           const article27=read('article-184830'),articleExtra=read('article-184833'),manifest=read('manifest');
           const articleRelatedA=read('article-184857'),articleRelatedB=read('article-184843'),articleRelatedC=read('article-184847');
           const relatedSets=[articleRelatedA.related||[],articleRelatedB.related||[],articleRelatedC.related||[]];
-          if(articleRelatedB.tag!=='שמעון זוננפלד'||articleRelatedB.tagUrl!=='/tags/tag/2257')fail('article 184843 must extract its source newsTags label and archive URL');
-          if(articleRelatedA.author!=='שמחה')fail('article 184857 must preserve its source editor/byline separately from tags');
+          if(articleRelatedB.tag!=='שמעון זוננפלד'||articleRelatedB.tagUrl!=='/tags/tag/2257'||articleRelatedB.category!==null||articleRelatedB.categoryId!==null)fail('article 184843 must extract its source newsTags label/archive URL without misclassifying the tag as a category');
+          if(articleRelatedA.author!=='שמחה'||articleRelatedA.tag!==''||articleRelatedA.category!==null)fail('article 184857 must preserve its editor/byline separately and not invent a category or tag when source newsTags are empty');
           const leakedGalleryIds=['8f668e1707eb6','c792d9d3f5f20','da76349b71c41','49f62599dde4e'];
           for(const [id,article] of [['184857',articleRelatedA],['184843',articleRelatedB],['184847',articleRelatedC]]){
             if(!Array.isArray(article.gallery))fail('article '+id+' must expose a gallery array');

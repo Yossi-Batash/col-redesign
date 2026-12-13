@@ -561,7 +561,7 @@ export function parseArticle(html, id) {
   const tagUrlRaw = sourceTags.tagUrl || tagLinkM?.[1].match(/href=["']([^"']+)["']/i)?.[1] || tagM?.[0].match(/href=["']([^"']+)["']/i)?.[1] || '';
   const tagUrl = tagUrlRaw ? (tagUrlRaw.startsWith('http') ? new URL(tagUrlRaw).pathname + new URL(tagUrlRaw).search : tagUrlRaw) : '';
   const tagCategory = categoryFromMarkup(rawTag);
-  const resolvedCategory = categoryInfo.category ? categoryInfo : tagCategory;
+  const resolvedCategory = categoryInfo.category ? categoryInfo : (tagCategory.categoryId ? tagCategory : { categoryId: null, category: null });
   const authorM = html.match(/<span[^>]*class=["'][^"']*\beditorName\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
   const author = authorM ? stripTags(authorM[1]).replace(/\s+/g, ' ').trim() : '';
   return {
