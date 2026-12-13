@@ -17,6 +17,7 @@ on:
       - fix/col-round-10-production-audit
       - fix/col-round-11-feed-timer-story-deeplink
       - fix/col-round-12-story-wheel-diary-video
+      - fix/col-round-20-mobile-feed-carousel
   pull_request:
     branches:
       - main
@@ -203,7 +204,21 @@ jobs:
               };
             });
             if(desktop.layoutColumns!==2||desktop.mainWidth<1100||desktop.gridColumns!==2)throw new Error('1920px desktop layout is not a full-width two-column grid with sidebar: '+JSON.stringify(desktop));
-            if(desktop.slideCount!==1)throw new Error('homepage feed carousel must render exactly one active card per step: '+JSON.stringify(desktop));
+            if(desktop.slideCount!==3)throw new Error('1920px homepage feed carousel must show three side-by-side cards: '+JSON.stringify(desktop));
+            const desktopCarouselGeometry=await page.evaluate(()=>{
+              const track=document.querySelector('#feedCarouselTrack'),viewport=document.querySelector('#feedCarouselViewport');
+              const cards=[...(track?.querySelectorAll(':scope > .feed-slide')||[])],rects=cards.map(card=>{const r=card.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};});
+              const style=track?getComputedStyle(track):null;
+              return {display:style?.display||'',flexDirection:style?.flexDirection||'',transition:style?.transition||'',transform:style?.transform||'',viewportWidth:viewport?.getBoundingClientRect().width||0,rects};
+            });
+            if(desktopCarouselGeometry.display!=='flex'||desktopCarouselGeometry.rects.length!==3||Math.max(...desktopCarouselGeometry.rects.map(r=>r.y))-Math.min(...desktopCarouselGeometry.rects.map(r=>r.y))>3||desktopCarouselGeometry.rects.some(r=>r.width<desktopCarouselGeometry.viewportWidth*.28||r.width>desktopCarouselGeometry.viewportWidth*.38)||new Set(desktopCarouselGeometry.rects.map(r=>Math.round(r.x))).size!==3)throw new Error('1920px feed cards must be three equal-width cards aligned on one horizontal row: '+JSON.stringify(desktopCarouselGeometry));
+            if(!desktopCarouselGeometry.transition.includes('transform'))throw new Error('desktop feed track must have a transform transition: '+JSON.stringify(desktopCarouselGeometry));
+            const desktopTrackBefore=await page.locator('#feedCarouselTrack').evaluate(node=>node.dataset.carouselArticleId);
+            await page.locator('[data-feed-next]').click();
+            await page.waitForTimeout(110);
+            const desktopMotion=await page.locator('#feedCarouselTrack').evaluate(node=>({transform:getComputedStyle(node).transform,transition:getComputedStyle(node).transition,first:node.dataset.carouselArticleId}));
+            if(desktopMotion.first===desktopTrackBefore||desktopMotion.transform==='none'||desktopMotion.transform==='matrix(1, 0, 0, 1, 0, 0)')throw new Error('desktop next step must visibly animate the track by one card: '+JSON.stringify({desktopTrackBefore,desktopMotion}));
+            await page.waitForTimeout(450);
             if(desktop.slideCount>1&&desktop.uniqueSlideLinks!==desktop.slideCount)throw new Error('feed carousel repeats an article: '+JSON.stringify(desktop));
             if(desktop.slideImageCount>1&&desktop.uniqueSlideImages!==desktop.slideImageCount)throw new Error('feed carousel repeats an image/placeholder: '+JSON.stringify(desktop));
             const carouselEdges=await page.evaluate(()=>{
@@ -256,24 +271,58 @@ jobs:
               await page.waitForTimeout(180);
               const swipeAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
               if(swipeAfter!==(swipeBefore+1)%mobileCarousel.dots)throw new Error('390px finger swipe must advance exactly one card without skipping or opening its article: '+JSON.stringify({swipeBefore,swipeAfter,dots:mobileCarousel.dots,hash:await page.evaluate(()=>location.hash)}));
+              await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:12,pointerType:'touch',clientX:175,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:12,pointerType:'touch',clientX:320,clientY:302}));});
+              await page.waitForTimeout(180);
+              const swipeRightAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
+              if(swipeRightAfter!==swipeBefore)throw new Error('right swipe must move to the previous article: '+JSON.stringify({swipeBefore,swipeAfter,swipeRightAfter}));
             }
             const mobileCarouselCopy=await page.evaluate(()=>{const p=document.querySelector('#feedCarouselTrack .feed-slide p'),style=p&&getComputedStyle(p);return {lineClamp:style?.webkitLineClamp||style?.lineClamp||'',height:p?.getBoundingClientRect().height||0,lineHeight:parseFloat(style?.lineHeight||'0')};});
             if(mobileCarouselCopy.lineClamp!=='4'||mobileCarouselCopy.height>mobileCarouselCopy.lineHeight*4+2)throw new Error('390px homepage feed carousel excerpts must clamp to four lines: '+JSON.stringify(mobileCarouselCopy));
+            await page.setViewportSize({width:1920,height:1080});
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
-            const firstFeedId=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
-            if(firstFeedId!=='184847')throw new Error('feed carousel must start with newest article 184847 on the right: '+firstFeedId);
-            await page.locator('#feedCarouselTrack .feed-slide-image img').click({timeout:10000});
-            await page.waitForURL(url=>url.pathname.startsWith('/article/184847'),{timeout:10000});
+            const feedSource=await page.evaluate(async()=>{const data=await fetch('/api/feed?page=1&fresh=1').then(response=>response.json());return {ids:(data.items||[]).slice(0,28).map(item=>String(item.id)),items:data.items||[]};});
+            const firstFeedId=await page.locator('#feedCarouselTrack .feed-slide').first().getAttribute('data-article-id');
+            if(feedSource.ids.length!==28||new Set(feedSource.ids).size!==28)throw new Error('fresh /api/feed must provide exactly 28 unique articles: '+JSON.stringify({count:feedSource.ids.length,ids:feedSource.ids}));
+            if(firstFeedId!==feedSource.ids[0])throw new Error('feed carousel must start with the first fresh /api/feed article: '+JSON.stringify({firstFeedId,expected:feedSource.ids[0]}));
+            const visibleFeedIds=await page.locator('#feedCarouselTrack .feed-slide').evaluateAll(nodes=>nodes.map(node=>node.dataset.articleId));
+            if(JSON.stringify(visibleFeedIds)!==JSON.stringify(feedSource.ids.slice(0,3)))throw new Error('desktop carousel must preserve the exact API order in its first three cards: '+JSON.stringify({visibleFeedIds,expected:feedSource.ids.slice(0,3)}));
+            const initialScroll=await page.evaluate(()=>({y:scrollY,top:document.querySelector('.home-feed')?.getBoundingClientRect().top||0,height:document.querySelector('.home-feed')?.getBoundingClientRect().height||0}));
+            if(initialScroll.y>2||initialScroll.top<0||initialScroll.height<120)throw new Error('fresh homepage load must remain at the top with the full feed carousel visible: '+JSON.stringify(initialScroll));
+            await page.locator('[data-feed-next]').click();
+            await page.waitForTimeout(480);
+            const afterOneNext=await page.locator('#feedCarouselTrack .feed-slide').first().getAttribute('data-article-id');
+            if(afterOneNext!==feedSource.ids[1])throw new Error('one next-arrow click must advance exactly one article: '+JSON.stringify({afterOneNext,expected:feedSource.ids[1]}));
+            await page.locator('[data-feed-prev]').click();
+            await page.waitForTimeout(480);
+            const afterOnePrev=await page.locator('#feedCarouselTrack .feed-slide').first().getAttribute('data-article-id');
+            if(afterOnePrev!==feedSource.ids[0])throw new Error('one previous-arrow click must return exactly one article: '+JSON.stringify({afterOnePrev,expected:feedSource.ids[0]}));
+            const galleryIndex=feedSource.items.findIndex(item=>(item.gallery||[]).length>0);
+            if(galleryIndex>=0){
+              await page.locator('[data-feed-dot="'+galleryIndex+'"]').click();
+              await page.waitForFunction(()=>Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselImageCount||0)>1,{timeout:5000});
+              const galleryStart=await page.evaluate(()=>{const track=document.querySelector('#feedCarouselTrack');return {id:track.dataset.carouselArticleId,count:Number(track.dataset.carouselImageCount),segments:track.querySelector('.feed-slide')?.querySelectorAll('.feed-slide-progress i').length||0,index:Number(track.dataset.carouselImageIndex)};});
+              if(galleryStart.id!==feedSource.ids[galleryIndex]||galleryStart.count!==galleryStart.segments||galleryStart.index!==0)throw new Error('feed card gallery progress segments must match all source images: '+JSON.stringify(galleryStart));
+              await page.waitForFunction(()=>Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselImageIndex||0)===1,{timeout:5500});
+              const gallerySecond=await page.evaluate(()=>({id:document.querySelector('#feedCarouselTrack')?.dataset.carouselArticleId||'',index:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselImageIndex||0)}));
+              if(gallerySecond.id!==galleryStart.id||gallerySecond.index!==1)throw new Error('automatic feed progression must show every image before moving to the next article: '+JSON.stringify({galleryStart,gallerySecond}));
+              for(let step=1;step<galleryStart.count;step++)await page.waitForTimeout(4050);
+              await page.waitForFunction(id=>document.querySelector('#feedCarouselTrack')?.dataset.carouselArticleId!==id,galleryStart.id,{timeout:5500});
+              const afterGallery=await page.locator('#feedCarouselTrack').getAttribute('data-carousel-article-id');
+              if(afterGallery!==feedSource.ids[(galleryIndex+1)%28])throw new Error('carousel must advance to the next API article only after the final gallery image: '+JSON.stringify({afterGallery,expected:feedSource.ids[(galleryIndex+1)%28],galleryStart}));
+            }
+            await page.locator('[data-feed-dot="0"]').click();
+            await page.locator('#feedCarouselTrack .feed-slide-image img').first().click({timeout:10000});
+            await page.waitForURL(url=>url.pathname==='/article/'+firstFeedId,{timeout:10000});
             await page.waitForSelector('.article-wrap',{timeout:10000});
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
-            await page.locator('#feedCarouselTrack .feed-slide-link p').click({timeout:10000});
+            await page.locator('#feedCarouselTrack .feed-slide-link p').first().click({timeout:10000});
             await page.waitForURL(url=>url.pathname.startsWith('/article/'),{timeout:10000});
             await page.waitForSelector('.article-wrap',{timeout:10000});
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
-            const keyboardLink=page.locator('#feedCarouselTrack .feed-slide-link');
+            const keyboardLink=page.locator('#feedCarouselTrack .feed-slide-link').first();
             await keyboardLink.focus();
             await keyboardLink.press('Enter');
             await page.waitForURL(url=>url.pathname.startsWith('/article/'),{timeout:10000});
@@ -330,15 +379,15 @@ jobs:
             const sidebarTitleCheck=await page.evaluate(async()=>{const [data,latest,feed]=await Promise.all([fetch('/api/latest?page=1&fresh=1').then(response=>response.json()),fetch('/api/latest?page=1').then(response=>response.json()),fetch('/api/feed?page=1').then(response=>response.json())]),entries=(data.sidebar||[]).filter(entry=>/הכי נצפים|סרטונים אחרונים/.test(entry.label||'')),records=[...(latest.items||[]),...(feed.items||[])],checks=entries.map(entry=>{const id=String(entry.id),record=records.find(item=>String(item.id)===id),expected=String(record?.title||entry.title||'');return {id,category:String(entry.label).split(':')[0],sourceTitle:expected,sidebarTitle:String(entry.title||''),rendered:document.querySelector('.sidebar-media-link[data-sidebar-image-id="'+id+'"] span')?.textContent.trim()||''};});return {count:checks.length,checks};});
             if(sidebarTitleCheck.count<8||sidebarTitleCheck.checks.some(item=>!item.sourceTitle||item.rendered!==item.sourceTitle))throw new Error('every most-viewed and recent-video link must render the canonical feed/article headline: '+JSON.stringify(sidebarTitleCheck));
             const carouselRuntime=await page.evaluate(()=>{const track=document.querySelector('#feedCarouselTrack'),slide=track?.querySelector('.feed-slide'),img=slide?.querySelector('img');return {slides:track?.querySelectorAll('.feed-slide').length||0,timerCount:Number(track?.dataset.carouselTimerCount||0),interval:Number(track?.dataset.carouselIntervalMs||0),articleId:track?.dataset.carouselArticleId||'',imageVisible:!!img&&img.getBoundingClientRect().width>300&&img.complete&&img.naturalWidth>0};});
-            if(carouselRuntime.slides!==1||carouselRuntime.timerCount!==1||carouselRuntime.interval!==4000||!carouselRuntime.articleId||!carouselRuntime.imageVisible)throw new Error('feed carousel must keep one visible loaded card and exactly one 4-second timer: '+JSON.stringify(carouselRuntime));
+            if(carouselRuntime.slides!==3||carouselRuntime.timerCount!==1||carouselRuntime.interval!==4000||!carouselRuntime.articleId||!carouselRuntime.imageVisible)throw new Error('feed carousel must keep one visible loaded card and exactly one 4-second timer: '+JSON.stringify(carouselRuntime));
             const counterBeforeSingleStep=await page.locator('#feedCarouselPage').textContent(),counterParts=counterBeforeSingleStep.split('/').map(value=>Number(value.trim())),expectedNextCounter=((counterParts[0]%counterParts[1])+1)+' / '+counterParts[1];
-            const firstCard=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
+            const firstCard=await page.locator('#feedCarouselTrack .feed-slide').first().getAttribute('data-article-id');
             await page.locator('[data-feed-next]').click();
-            const secondCard=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
+            const secondCard=await page.locator('#feedCarouselTrack .feed-slide').first().getAttribute('data-article-id');
             const nextCounter=await page.locator('#feedCarouselPage').textContent();
             if(firstCard===secondCard||nextCounter!==expectedNextCounter)throw new Error('one manual advance must show exactly the next article and advance the counter by one: '+JSON.stringify({firstCard,secondCard,counterBeforeSingleStep,nextCounter,expectedNextCounter}));
             await page.locator('[data-feed-prev]').click();
-            if(await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id')!==firstCard)throw new Error('previous arrow must restore exactly the preceding article');
+            if(await page.locator('#feedCarouselTrack .feed-slide').first().getAttribute('data-article-id')!==firstCard)throw new Error('previous arrow must restore exactly the preceding article');
             await page.evaluate(()=>window.scrollTo(0,600));
             await page.waitForTimeout(300);
             const hiddenHeader=await page.locator('.site-header').evaluate(node=>node.classList.contains('header-hidden'));
