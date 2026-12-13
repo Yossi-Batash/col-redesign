@@ -30,8 +30,8 @@ function uniqueArticles(items, currentId) {
   });
 }
 
-function selectRelatedArticles(article, categoryItems, latestItems) {
-  const candidates = uniqueArticles([...categoryItems, ...latestItems], article.id);
+function selectRelatedArticles(article, categoryItems, tagItems, latestItems) {
+  const candidates = uniqueArticles([...categoryItems, ...tagItems, ...latestItems], article.id);
   const normalizeTag = value => String(value || '').normalize('NFKC').replace(/[״׳”“"'׳]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   const articleTag = normalizeTag(article.tag);
   const sameCategory = candidates.filter(item =>
@@ -78,21 +78,21 @@ export async function onRequestGet(context) {
       if(homeItem?.title&&homeItem.title.length>String(article.title||'').length)article.title=homeItem.title;
       if (!article.title) return errorResponse('הכתבה לא נמצאה.', 404);
 
-      let categoryItems=[];
-      if(article.categoryId){
-        try{
-          const categorySource=await fetchCol(`/category/${article.categoryId}`);
-          categoryItems=parseList(categorySource.html||'').items.map(item=>({
-            ...item,
-            categoryId:item.categoryId||article.categoryId,
-            category:item.category||article.category,
-            tag:item.tag||article.tag||article.category||'',
-          }));
-        }catch(error){
-          console.warn('COL related category fetch failed:',article.categoryId,error?.message||error);
+      let categoryItems=[],tagItems=[];
+      const sourceLookups=[];
+      if(article.categoryId)sourceLookups.push(fetchCol(`/category/${article.categoryId}`).then(source=>({type:'category',html:source.html||''})).catch(error=>({type:'category',error})));
+      if(article.tagId)sourceLookups.push(fetchCol(`/tags?id=${article.tagId}`).then(source=>({type:'tag',html:source.html||''})).catch(error=>({type:'tag',error})));
+      const lookupResults=await Promise.all(sourceLookups);
+      for(const lookup of lookupResults){
+        if(lookup.error){console.warn('COL related source lookup failed:',lookup.type,lookup.error?.message||lookup.error);continue;}
+        const parsedItems=parseList(lookup.html).items;
+        if(lookup.type==='category'){
+          categoryItems=parsedItems.map(item=>({...item,categoryId:item.categoryId||article.categoryId,category:item.category||article.category,tag:item.tag||article.tag||article.category||''}));
+        }else{
+          tagItems=parsedItems.map(item=>({...item,tagId:item.tagId||article.tagId,tag:item.tag||article.tag||''}));
         }
       }
-      article.related=selectRelatedArticles(article,categoryItems,sourceItems);
+      article.related=selectRelatedArticles(article,categoryItems,tagItems,sourceItems);
       return jsonResponse({ ...article, cached: false });
     }, 300);
   } catch (err) {
