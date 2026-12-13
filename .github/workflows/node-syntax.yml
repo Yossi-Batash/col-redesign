@@ -245,6 +245,7 @@ jobs:
             await touchSwipe(.72,.28);
             const desktopSwipeLeft=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
             if(desktopSwipeLeft!==(desktopSwipeStart-1+desktopDotCount)%desktopDotCount)throw new Error('real desktop touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeLeft,count:desktopDotCount,trace:await page.evaluate(()=>({events:window.__feedTouchTrace||[],bounds:window.__feedTouchBounds}))}));
+            await page.locator('[data-feed-dot="'+desktopSwipeStart+'"]').click();
             await touchSwipe(.28,.72);
             const desktopSwipeRight=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
             if(desktopSwipeRight!==(desktopSwipeStart+1)%desktopDotCount)throw new Error('real desktop touch swipe right must move exactly one card to the next/left-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeRight,count:desktop.slideCount}));
@@ -306,6 +307,7 @@ jobs:
               await touchSwipe(.82,.45);
               const swipeAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
               if(swipeAfter!==(swipeBefore-1+mobileCarousel.dots)%mobileCarousel.dots)throw new Error('390px real touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({swipeBefore,swipeAfter,dots:mobileCarousel.dots,hash:await page.evaluate(()=>location.hash)}));
+              await page.locator('[data-feed-dot="'+swipeBefore+'"]').click();
               await touchSwipe(.45,.82);
               const swipeRightAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
               if(swipeRightAfter!==(swipeBefore+1)%mobileCarousel.dots)throw new Error('390px real touch swipe right must move exactly one card to the next/left-hand article: '+JSON.stringify({swipeBefore,swipeAfter,swipeRightAfter,dots:mobileCarousel.dots}));
