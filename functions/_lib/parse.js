@@ -11,8 +11,8 @@ function categoryFromMarkup(markup = '') {
     || source.match(/(?:\/category\/|[?&]id=)(\d+)(?:[&#"'\s]|$)/i);
   if (idMatch && CATEGORIES[idMatch[1]]) return { categoryId: Number(idMatch[1]), category: CATEGORIES[idMatch[1]] };
   const candidates = [];
-  if (!/[<>]/.test(source)) addCandidate(source);
   const addCandidate = value => { const text=stripTags(String(value||'')).replace(/\s+/g,' ').trim(); if(text)candidates.push(text); };
+  if (!/[<>]/.test(source)) addCandidate(source);
   for (const meta of source.matchAll(/<meta\b[^>]*>/gi)) {
     const attrs=Object.fromEntries([...meta[0].matchAll(/([\w:-]+)=["']([^"']*)["']/g)].map(item=>[item[1].toLowerCase(),decodeEntities(item[2])]));
     if (['article:section','og:section','category'].includes(String(attrs.property||attrs.name||'').toLowerCase())) addCandidate(attrs.content);
