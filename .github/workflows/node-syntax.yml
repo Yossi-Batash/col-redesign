@@ -178,7 +178,10 @@ jobs:
               const y=Math.round(rect.top+Math.min(rect.height*.5,Math.max(24,rect.height*.5)));
               const fromX=Math.round(rect.left+rect.width*fromRatio),toX=Math.round(rect.left+rect.width*toRatio);
               const session=await context.newCDPSession(page);
+              await session.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
               await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:fromX,y,id:1}]});
+              await new Promise(resolve=>setTimeout(resolve,60));
+              await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:toX,y,id:1}]});
               await new Promise(resolve=>setTimeout(resolve,60));
               await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
               await session.detach();
