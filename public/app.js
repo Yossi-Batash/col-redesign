@@ -527,7 +527,7 @@ async function renderArticle(id) {
   app.innerHTML = `<div class="article-wrap"><div class="spin" style="margin-top:80px"></div><p class="state">טוען כתבה…</p></div>`;
   window.scrollTo({ top: 0 });
   try {
-    const a = await api(`/api/article?id=${id}`);
+    const a = await api(`/api/article?id=${id}&fresh=1`);
     const related = (Array.isArray(a.related) ? a.related : []).filter((item) => String(item.id) !== String(a.id)).slice(0, 4);
     app.innerHTML = `
     <article class="article-wrap">
