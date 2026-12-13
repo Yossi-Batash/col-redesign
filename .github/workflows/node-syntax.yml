@@ -19,6 +19,7 @@ on:
       - fix/col-round-12-story-wheel-diary-video
       - fix/col-round-20-mobile-feed-carousel
       - fix/col-round-22-feed-swipe-direction
+      - fix/col-round-23-related-news-gallery
   pull_request:
     branches:
       - main
@@ -623,6 +624,26 @@ jobs:
             const mazalPageCardLinks=await page.locator('#mazalGrid .mazal-card a').count(),mazalPageSourceLink=await page.locator('.mazal-card-dialog a').getAttribute('href');
             if(mazalPageCardLinks!==0||!mazalPageSourceLink?.startsWith('https://col.org.il/'))throw new Error('COL source link must exist only inside the detail panel, never nested in the card: '+JSON.stringify({mazalPageCardLinks,mazalPageSourceLink}));
             await page.locator('.mazal-card-close').click();
+            const articleRelatedAudit=await page.evaluate(async()=>{
+              const ids=['184857','184843','184847'];
+              const records=await Promise.all(ids.map(async id=>{
+                const response=await fetch('/api/article?id='+id+'&fresh=1',{cache:'no-store'});
+                const article=await response.json();
+                return {id,status:response.status,title:article.title||'',categoryId:article.categoryId||null,category:article.category||null,tag:article.tag||'',related:(article.related||[]).map(item=>({id:String(item.id),title:item.title||'',categoryId:item.categoryId||null,tag:item.tag||''})),gallery:(article.gallery||[]).map(url=>String(url))};
+              }));
+              const forbiddenGalleryHashes=['8f668e1707eb6','c792d9d3f5f20','da76349b71c41','49f62599dde4e'];
+              const galleryLeaks=records.map(record=>({id:record.id,hashes:forbiddenGalleryHashes.filter(hash=>record.gallery.some(url=>url.includes(hash)))}));
+              const feedResponse=await fetch('/api/feed?page=1&fresh=1',{cache:'no-store'});
+              const feed=await feedResponse.json();
+              const feedLeaks=(feed.items||[]).flatMap(item=>(item.gallery||[]).filter(url=>forbiddenGalleryHashes.some(hash=>String(url).includes(hash))).map(url=>({id:String(item.id),url})));
+              const relatedSignatures=records.map(record=>record.related.map(item=>item.id).join(','));
+              return {records,galleryLeaks,feedStatus:feedResponse.status,feedCount:feed.items?.length||0,feedLeaks,distinctRelatedLists:new Set(relatedSignatures).size};
+            });
+            console.log('ARTICLE_RELATED_AND_GALLERY_AUDIT',JSON.stringify(articleRelatedAudit));
+            if(articleRelatedAudit.records.some(record=>record.status!==200||record.related.length!==4||new Set(record.related.map(item=>item.id)).size!==4||record.related.some(item=>item.id===record.id)))throw new Error('each article must return exactly four unique related articles excluding itself: '+JSON.stringify(articleRelatedAudit));
+            if(articleRelatedAudit.distinctRelatedLists<2)throw new Error('related-news lists must vary by article rather than repeat the same latest-news block: '+JSON.stringify(articleRelatedAudit));
+            if(articleRelatedAudit.records.filter(record=>record.categoryId||record.tag).length<2)throw new Error('article parser must extract category or tag metadata from the tested source articles: '+JSON.stringify(articleRelatedAudit.records.map(({id,categoryId,category,tag})=>({id,categoryId,category,tag}))));
+            if(articleRelatedAudit.galleryLeaks.some(item=>item.hashes.length)||articleRelatedAudit.feedStatus!==200||articleRelatedAudit.feedLeaks.length)throw new Error('recommendation images must not leak into article galleries or /api/feed: '+JSON.stringify({galleryLeaks:articleRelatedAudit.galleryLeaks,feedStatus:articleRelatedAudit.feedStatus,feedLeaks:articleRelatedAudit.feedLeaks}));
             const article184847=await page.evaluate(async()=>{const response=await fetch('/api/article?id=184847'),article=await response.json();return {status:response.status,title:article.title||'',bodyText:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(),bodyLength:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').trim().length,excerptLength:String(article.excerpt||'').trim().length,galleryCount:article.gallery?.length||0,image:!!article.image};});
             console.log('ARTICLE_184847_SOURCE_DIAGNOSTIC',JSON.stringify(article184847));
             await page.goto(process.env.PREVIEW_URL+'/article/184847',{waitUntil:'domcontentloaded',timeout:45000});
