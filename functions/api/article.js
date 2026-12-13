@@ -36,6 +36,7 @@ function selectRelatedArticles(article, categoryItems, tagItems, latestItems) {
   const articleTag = normalizeTag(article.tag);
   const sameCategory = candidates.filter(item =>
     (article.categoryId && Number(item.categoryId) === Number(article.categoryId)) ||
+    (article.tagId && Number(item.tagId) === Number(article.tagId)) ||
     (articleTag && normalizeTag(item.tag) === articleTag)
   );
   const selected = uniqueArticles(sameCategory, article.id).slice(0, 4);
