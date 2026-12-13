@@ -178,6 +178,13 @@ jobs:
               const rect=await page.locator('#feedCarouselViewport').evaluate(node=>{const r=node.getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height};});
               const y=Math.round(rect.top+Math.min(rect.height*.5,Math.max(24,rect.height*.5)));
               const fromX=Math.round(rect.left+rect.width*fromRatio),toX=Math.round(rect.left+rect.width*toRatio);
+              await page.evaluate(()=>{
+                const viewport=document.querySelector('#feedCarouselViewport');
+                window.__feedTouchTrace=[];
+                for(const type of ['touchstart','touchmove','touchend','pointerdown','pointermove','pointerup','pointercancel']){
+                  viewport.addEventListener(type,event=>window.__feedTouchTrace.push({type,pointerType:event.pointerType||'',pointerId:event.pointerId??null,x:event.clientX??event.changedTouches?.[0]?.clientX??null}),{capture:true,once:false});
+                }
+              });
               const session=await context.newCDPSession(page);
               await session.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
               await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:fromX,y,id:1}]});
@@ -187,6 +194,7 @@ jobs:
               await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
               await session.detach();
               await page.waitForTimeout(180);
+              return await page.evaluate(()=>window.__feedTouchTrace||[]);
             };
             const started=Date.now();
             await page.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
@@ -232,7 +240,7 @@ jobs:
             const desktopSwipeStart=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
             await touchSwipe(.72,.28);
             const desktopSwipeLeft=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
-            if(desktopSwipeLeft!==(desktopSwipeStart-1+desktop.slideCount)%desktop.slideCount)throw new Error('real desktop touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeLeft,count:desktop.slideCount}));
+            if(desktopSwipeLeft!==(desktopSwipeStart-1+desktop.slideCount)%desktop.slideCount)throw new Error('real desktop touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeLeft,count:desktop.slideCount,trace:await page.evaluate(()=>window.__feedTouchTrace||[])}));
             await touchSwipe(.28,.72);
             const desktopSwipeRight=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
             if(desktopSwipeRight!==(desktopSwipeStart+1)%desktop.slideCount)throw new Error('real desktop touch swipe right must move exactly one card to the next/left-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeRight,count:desktop.slideCount}));
