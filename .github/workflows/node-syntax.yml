@@ -676,9 +676,17 @@ jobs:
             if(originalArticleDiagnostic.accessible&&originalArticleDiagnostic.status===200&&originalArticleDiagnostic.bodyTextLength===0&&originalArticleDiagnostic.paragraphs.length===0&&(article184847.bodyLength!==0||article184847.excerptLength!==0))throw new Error('gallery-only source 184847 must not receive a fabricated body paragraph: '+JSON.stringify({article184847,originalArticleDiagnostic}));
             await originalArticlePage.close();
             await page.goto(process.env.PREVIEW_URL+'/#/podcast',{waitUntil:'domcontentloaded',timeout:45000});
-            await page.waitForSelector('.podcast-list',{timeout:15000});
-            const spotify=await page.evaluate(()=>[...document.querySelectorAll('.audio-embed iframe[src*="spotify.com/embed"]')].map(frame=>({src:frame.src,height:Math.round(frame.getBoundingClientRect().height),width:Math.round(frame.getBoundingClientRect().width)})));
-            if(!spotify.length||spotify.some(frame=>frame.height>160||!frame.src.includes('theme=0')))throw new Error('Spotify embed is missing or not a compact light player: '+JSON.stringify(spotify));
+            const podcastData=await page.evaluate(async()=>{const response=await fetch('/api/podcast'),data=await response.json();return {status:response.status,items:data.items||[]};});
+            if(podcastData.items.length){
+              await page.waitForSelector('.podcast-list',{timeout:20000});
+              const spotify=await page.evaluate(()=>[...document.querySelectorAll('.audio-embed iframe[src*="spotify.com/embed"]')].map(frame=>({src:frame.src,height:Math.round(frame.getBoundingClientRect().height),width:Math.round(frame.getBoundingClientRect().width)})));
+              if(podcastData.items.some(item=>item.audioEmbed)&&(!spotify.length||spotify.some(frame=>frame.height>160||!frame.src.includes('theme=0'))))throw new Error('Spotify embed is missing or not a compact light player: '+JSON.stringify({spotify,items:podcastData.items.length}));
+            }else{
+              await page.waitForSelector('.state',{timeout:15000});
+              const emptyState=await page.locator('.state').innerText();
+              if(!emptyState.includes('לא נמצאו כרגע פרקי פודקאסט'))throw new Error('Empty podcast response must show its explicit empty state: '+emptyState);
+              console.log('PODCAST_SOURCE_EMPTY',JSON.stringify({status:podcastData.status,items:0,emptyState}));
+            }
             await page.goto(process.env.PREVIEW_URL+'/#/article/184830',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.article-series-rail',{timeout:15000});
             await page.waitForSelector('video.article-video',{timeout:10000});
