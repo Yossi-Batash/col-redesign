@@ -263,6 +263,7 @@ jobs:
             }
             const mobileCarouselCopy=await page.evaluate(()=>{const p=document.querySelector('#feedCarouselTrack .feed-slide p'),style=p&&getComputedStyle(p);return {lineClamp:style?.webkitLineClamp||style?.lineClamp||'',height:p?.getBoundingClientRect().height||0,lineHeight:parseFloat(style?.lineHeight||'0')};});
             if(mobileCarouselCopy.lineClamp!=='4'||mobileCarouselCopy.height>mobileCarouselCopy.lineHeight*4+2)throw new Error('390px homepage feed carousel excerpts must clamp to four lines: '+JSON.stringify(mobileCarouselCopy));
+            await page.setViewportSize({width:1920,height:1080});
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
             const feedSource=await page.evaluate(async()=>{const data=await fetch('/api/feed?page=1&fresh=1').then(response=>response.json());return {ids:(data.items||[]).slice(0,28).map(item=>String(item.id)),items:data.items||[]};});
