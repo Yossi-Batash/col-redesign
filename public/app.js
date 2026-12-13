@@ -15,6 +15,7 @@ const IC = {
   clock: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>',
   pen: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>',
   link: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
+  share: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
   whatsapp: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3 20l.9-4.7a8.5 8.5 0 1 1 16.6-3.6Z"/><path d="M8.2 8.1c.3-.6.6-.6 1-.6h.4c.2 0 .4.1.5.4l.8 1.8c.1.2.1.4-.1.6l-.6.7c-.2.2-.2.4 0 .7.5.9 1.3 1.6 2.2 2.1.3.2.5.2.7-.1l.8-.9c.2-.2.4-.3.7-.2l1.7.8c.3.1.4.3.4.5 0 .4-.2 1-.6 1.3-.5.5-1.2.7-2 .6-1.1-.2-2.5-.9-3.8-2.1-1.1-1-2-2.4-2.2-3.4-.2-.8 0-1.6.4-2.2Z"/></svg>',
   x: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-5-7.1L5.7 22H2.5l7.3-8.4L1.9 2h6.5l4.5 6.5L18.9 2Zm-1.1 18h1.7L7.4 3.9H5.6L17.8 20Z"/></svg>',
   facebook: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.4 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.2V13H10v8h3.4z"/></svg>',
@@ -533,7 +534,8 @@ async function renderArticle(id) {
     <article class="article-wrap">
       ${a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.title)}" referrerpolicy="no-referrer"><figcaption>${a.caption?esc(a.caption)+' · ':''}התוכן והתמונה: col.org.il</figcaption></figure>` : ''}
       <header class="article-head">
-        ${a.tag ? `<span class="tag-chip">מדור: ${esc(a.tag)}</span>` : ''}<h1>${esc(a.title)}</h1>
+        ${a.tag ? `<span class="tag-chip">מדור: ${esc(a.tag)}</span>` : ''}
+        <div class="article-title-row"><h1>${esc(a.title)}</h1><button class="share-btn article-share-icon" id="shareArticle" type="button" data-share-id="${esc(String(a.id ?? ''))}" data-share-title="${esc(a.title||'')}" aria-label="שיתוף כתבה" title="שיתוף כתבה">${IC.share}</button></div>
         <div class="article-meta">${a.author?`<span>מאת: ${esc(a.author)}</span>`:'' }${a.datePublished ? `<span>${IC.clock} ${hebrewDate(a.datePublished)}</span>` : ''}</div>
       </header>
       ${a.excerpt && !(a.bodyHtml || '').includes(a.excerpt) ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
@@ -545,9 +547,10 @@ async function renderArticle(id) {
       ${a.media?.filter(m=>m.type==='pdf').map(m=>'<a class="article-pdf" href="'+esc(m.url)+'" target="_blank" rel="noopener">📄 '+esc(m.title||'פתיחת מסמך PDF')+'</a>').join('') || ''}
       <div class="article-body">${a.bodyHtml || ''}</div>
       ${a.series?.length ? '<section class="article-series"><h2>'+esc(a.seriesTitle||'פרקי הסדרה')+' — '+a.series.length+' פרקים</h2><div class="article-series-carousel" style="display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center;width:100%;min-width:0;overflow:hidden"><button type="button" class="article-series-arrow article-series-next" aria-label="הפרקים הבאים">‹</button><div class="article-series-rail" style="display:flex!important;flex:1 1 0!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:12px;min-width:0;width:0;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory;direction:rtl;-webkit-overflow-scrolling:touch">'+a.series.map(item=>'<a class="article-series-item" style="display:flex!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;flex-direction:column!important" href="'+esc(item.url)+'"><img style="display:block!important;width:180px!important;height:112px!important;object-fit:cover!important" src="'+esc(item.image||'')+'" alt="" loading="lazy"><strong>'+esc(item.title||('פרק '+item.number))+'</strong></a>').join('')+'</div><button type="button" class="article-series-arrow article-series-prev" aria-label="הפרקים הקודמים">›</button></div>'+(a.previousSeries?.length?'<p class="article-series-previous"><strong>סדרות קודמות:</strong> '+a.previousSeries.map(item=>'<a href="'+esc(item.url)+'">'+esc(item.title)+(item.count?' ('+item.count+')':'')+'</a>').join(' · ')+'</p>':'')+'</section>' : ''}
-      <div class="article-actions"><button class="share-btn native-share" id="shareArticle" type="button" data-share-id="${a.id}">שיתוף</button></div>
-      <p class="article-source-link"><a class="btn ghost orig-link" target="_blank" rel="noopener" href="${esc(a.url)}">לכתבה ב־col.org.il ←</a></p>
-      <a class="btn ghost" href="#/">→ חזרה לכל החדשות</a>
+      <nav class="article-utility-links" aria-label="קישורי כתבה">
+        <a class="article-source-link" target="_blank" rel="noopener" href="${esc(a.url)}">מקור: col.org.il ${IC.external}</a>
+        <a class="article-back-link" href="#/">חזרה לכל החדשות ←</a>
+      </nav>
     </article>
     <div id="relatedWrap">${related.length ? `
       <div class="section-head"><h2>עוד חדשות</h2></div>
@@ -556,7 +559,6 @@ async function renderArticle(id) {
     const episodeRail=$('.article-series-rail');
     $('.article-series-next')?.addEventListener('click',()=>episodeRail?.scrollBy({left:episodeRail.clientWidth*.8,behavior:'smooth'}));
     $('.article-series-prev')?.addEventListener('click',()=>episodeRail?.scrollBy({left:-episodeRail.clientWidth*.8,behavior:'smooth'}));
-    $('#shareArticle')?.addEventListener('click', () => shareCurrentArticle(a.id, a.title));
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
 
