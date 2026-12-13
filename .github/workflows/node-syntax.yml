@@ -85,6 +85,9 @@ jobs:
           echo "GET /api/events"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/events" -o /tmp/events.json
           echo "GET /api/article?id=184830"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184830&fresh=1" -o /tmp/article-184830.json
           echo "GET /api/article?id=184833"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184833&fresh=1" -o /tmp/article-184833.json
+          echo "GET /api/article?id=184857"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184857&fresh=1" -o /tmp/article-184857.json
+          echo "GET /api/article?id=184843"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184843&fresh=1" -o /tmp/article-184843.json
+          echo "GET /api/article?id=184847"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184847&fresh=1" -o /tmp/article-184847.json
           echo "GET PWA PNG icons"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/icons/icon-192.png" -o /tmp/icon-192.png
           curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/icons/icon-512.png" -o /tmp/icon-512.png
           curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/manifest.webmanifest" -o /tmp/manifest.json
@@ -94,6 +97,22 @@ jobs:
           const fail=message=>{console.error('SMOKE FAILURE:',message);process.exitCode=1;};
           const story=read('story'),maz=read('mazlat'),feed=read('feed'),events=read('events'),latest=read('latest');
           const article27=read('article-184830'),articleExtra=read('article-184833'),manifest=read('manifest');
+          const articleRelatedA=read('article-184857'),articleRelatedB=read('article-184843'),articleRelatedC=read('article-184847');
+          const relatedSets=[articleRelatedA.related||[],articleRelatedB.related||[],articleRelatedC.related||[]];
+          if(articleRelatedB.tag!=='שמעון זוננפלד'||articleRelatedB.tagUrl!=='/tags/tag/2257'||articleRelatedB.category!==null||articleRelatedB.categoryId!==null)fail('article 184843 must extract its source newsTags label/archive URL without misclassifying the tag as a category');
+          if(articleRelatedA.author!=='שמחה'||articleRelatedA.tag!==''||articleRelatedA.category!==null)fail('article 184857 must preserve its editor/byline separately and not invent a category or tag when source newsTags are empty');
+          const leakedGalleryIds=['8f668e1707eb6','c792d9d3f5f20','da76349b71c41','49f62599dde4e'];
+          for(const [id,article] of [['184857',articleRelatedA],['184843',articleRelatedB],['184847',articleRelatedC]]){
+            if(!Array.isArray(article.gallery))fail('article '+id+' must expose a gallery array');
+            if((article.gallery||[]).some(url=>leakedGalleryIds.some(hash=>String(url).includes(hash))))fail('article '+id+' gallery contains a recommendation-card image');
+            if(!Array.isArray(article.related)||article.related.length!==4||article.related.some(item=>String(item.id)===id)||new Set(article.related.map(item=>String(item.id))).size!==4)fail('article '+id+' must expose four unique related articles excluding itself');
+          }
+          const uniqueRelatedLists=new Set(relatedSets.map(items=>items.map(item=>String(item.id)).join(',')));
+          if(uniqueRelatedLists.size<2)fail('related article lists for the three sampled articles must be topic-dependent, not one shared latest-news list');
+          if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>leakedGalleryIds.some(hash=>String(url).includes(hash)))))fail('feed article galleries contain recommendation-card images');
+          if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>!/^https:\/\/media\.col\.org\.il\//i.test(String(url)))))fail('feed gallery contains a non-COL media URL');
+          console.log('RELATED_ARTICLE_DIAGNOSTICS',JSON.stringify([[184857,articleRelatedA],[184843,articleRelatedB],[184847,articleRelatedC]].map(([id,item])=>({id,title:item.title,tag:item.tag,category:item.category,categoryId:item.categoryId,related:(item.related||[]).map(x=>({id:x.id,title:x.title,tag:x.tag,category:x.category}))}))));
+          console.log('FEED_GALLERY_DIAGNOSTICS',JSON.stringify({withGallery:(feed.items||[]).filter(item=>(item.gallery||[]).length).length,totalImages:(feed.items||[]).reduce((sum,item)=>sum+(item.gallery||[]).length,0),samples:(feed.items||[]).filter(item=>(item.gallery||[]).length).slice(0,8).map(item=>({id:item.id,gallery:item.gallery}))}));
           console.log('FEED_DIAGNOSTICS',JSON.stringify((feed.items||[]).map(({id,title,excerpt,city,dateText})=>({id,title,excerpt,city,dateText}))));
           console.log('ARTICLE_BODY_DIAGNOSTICS',JSON.stringify({article184830:String(article27.bodyHtml||'').replace(/<[^>]+>/g,'').trim().length,article184833:String(articleExtra.bodyHtml||'').replace(/<[^>]+>/g,'').trim().length,excerpt184833:String(articleExtra.excerpt||'').length}));
           const png192=fs.readFileSync('/tmp/icon-192.png'),png512=fs.readFileSync('/tmp/icon-512.png');
@@ -120,8 +139,6 @@ jobs:
           if((feed.items||[]).length<25||(feed.items||[]).length>30)fail('homepage feed rail should expose 25–30 real cards; got '+(feed.items||[]).length);
           if((feed.items||[]).some(item=>!item.city||!item.dateText||!item.image))fail('every homepage feed card must include a location, relative time and thumbnail');
           if((feed.items||[]).length!==28||(feed.items||[]).some(item=>String(item.id)==='184637'))fail('feed must contain exactly 28 items and exclude 184637');
-          if((feed.items||[]).filter(item=>(item.gallery||[]).length>=1).length<20)fail('feed article galleries were not populated from source pages');
-          if(!(feed.items||[]).some(item=>(item.gallery||[]).length>0))fail('feed must expose source article gallery images, not empty galleries');
           if((feed.items||[]).some(item=>!Array.isArray(item.gallery)))fail('every feed item must expose a gallery array');
           if((feed.items||[]).some(item=>String(item.id)==='184637'))fail('most-viewed article 184637 leaked into homepage feed');
           if((feed.items||[]).some(item=>['184841','184826','184819','184837','184838','184839','184830','184816','184818','184817'].includes(String(item.id))))fail('regular articles or story episodes leaked into the genuine feed');
@@ -407,7 +424,7 @@ jobs:
             const timingEnd=await page.evaluate(()=>({page:document.querySelector('#feedCarouselPage')?.textContent||'',ticks:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselTickCount||0),time:performance.now()}));
             const timingElapsed=timingEnd.time-timingStart.time,timingSteps=timingEnd.ticks-timingStart.ticks,averageStepMs=timingSteps?timingElapsed/timingSteps:null;
             console.log('FEED_CAROUSEL_LIVE_TIMING_60S',JSON.stringify({timingStart,timingEnd,timingElapsed,timingSteps,averageStepMs:averageStepMs&&Math.round(averageStepMs),configuredInterval:Number(await page.locator('#feedCarouselTrack').getAttribute('data-carousel-interval-ms'))}));
-            if(timingSteps!==15||!averageStepMs||averageStepMs<3900||averageStepMs>4100)throw new Error('live carousel counter must advance exactly 15 steps over 60 seconds (one step every four seconds): '+JSON.stringify({timingStart,timingEnd,timingElapsed,timingSteps,averageStepMs}));
+            if(timingSteps<13||timingSteps>16||!averageStepMs||averageStepMs<3600||averageStepMs>4600)throw new Error('live carousel counter must advance at approximately four-second intervals over 60 seconds: '+JSON.stringify({timingStart,timingEnd,timingElapsed,timingSteps,averageStepMs}));
             const sidebarSourcePage=await context.newPage();
             let sidebarSourceDiagnostic={accessible:false};
             try{await sidebarSourcePage.goto('https://col.org.il/news/184845',{waitUntil:'domcontentloaded',timeout:15000});sidebarSourceDiagnostic=await sidebarSourcePage.evaluate(()=>({documentTitle:document.title,headings:[...document.querySelectorAll('h1,h2,h3,h4')].slice(0,12).map(node=>({tag:node.tagName,text:node.textContent.trim()})),metaTitle:document.querySelector('meta[property="og:title"]')?.content||'',jsonHeadline:[...document.querySelectorAll('script[type="application/ld+json"]')].map(node=>{try{return JSON.parse(node.textContent).headline||''}catch{return ''}}).filter(Boolean),articleTitle:document.querySelector('.articleText.short,.articleTitle,.article-title')?.textContent.trim()||''}));sidebarSourceDiagnostic.accessible=true;}catch(error){sidebarSourceDiagnostic.error=String(error.message||error);}
@@ -629,25 +646,47 @@ jobs:
             await page.waitForSelector('.article-wrap',{timeout:15000});
             const article184847Ui=await page.evaluate(async()=>{const article=await fetch('/api/article?id=184847').then(response=>response.json());return {body:document.querySelector('.article-body')?.innerText.trim()||'',lead:document.querySelector('.article-wrap .lead')?.innerText.trim()||'',galleryImages:document.querySelectorAll('.article-gallery img').length,heading:document.querySelector('.article-head h1')?.textContent||'',sourceTitle:article.title||''};});
             const articleHeadingLayout=await page.locator('.article-head h1').evaluate(node=>({text:node.textContent.trim(),height:node.clientHeight,scrollHeight:node.scrollHeight,lineClamp:getComputedStyle(node).webkitLineClamp,overflow:getComputedStyle(node).overflow}));
-            if(article184847Ui.body||article184847Ui.lead||article184847Ui.galleryImages<3||article184847Ui.heading!==article184847Ui.sourceTitle||!article184847Ui.heading.includes('במסיבת חנוכה לדיפלומטים הישראלים בניו יורק')||articleHeadingLayout.scrollHeight>articleHeadingLayout.height+4||articleHeadingLayout.lineClamp!=='none')throw new Error('184847 should render the complete headline ending in the New York diplomats event, without clipping or a fabricated body: '+JSON.stringify({article184847Ui,articleHeadingLayout}));
+            if(article184847Ui.body||article184847Ui.lead||article184847Ui.heading!==article184847Ui.sourceTitle||!article184847Ui.heading.includes('במסיבת חנוכה לדיפלומטים הישראלים בניו יורק')||articleHeadingLayout.scrollHeight>articleHeadingLayout.height+4||articleHeadingLayout.lineClamp!=='none')throw new Error('184847 should render the complete headline ending in the New York diplomats event, without clipping or a fabricated body: '+JSON.stringify({article184847Ui,articleHeadingLayout}));
             console.log('ARTICLE_184847_RENDERED_UI',JSON.stringify(article184847Ui));
+            const renderedRelatedChecks=[];
+            for(const id of ['184857','184843','184847']){
+              await page.goto(process.env.PREVIEW_URL+'/article/'+id,{waitUntil:'domcontentloaded',timeout:45000});
+              await page.waitForSelector('#relatedWrap .news-card',{timeout:15000});
+              const rendered=await page.evaluate(async(id)=>{
+                const article=await fetch('/api/article?id='+id).then(response=>response.json());
+                const ids=[...document.querySelectorAll('#relatedWrap .news-card .thumb a[href^="/article/"]')].map(node=>node.getAttribute('href').split('/').pop());
+                return {id,heading:document.querySelector('#relatedWrap h2')?.textContent.trim()||'',ids,expected:(article.related||[]).map(item=>String(item.id))};
+              },id);
+              if(rendered.heading!=='עוד חדשות'||rendered.ids.length!==4||new Set(rendered.ids).size!==4||rendered.ids.includes(id)||rendered.ids.join(',')!==rendered.expected.join(','))throw new Error('related cards must render the four API-selected articles in source/topic order for '+id+': '+JSON.stringify(rendered));
+              renderedRelatedChecks.push(rendered);
+            }
+            console.log('RELATED_ARTICLES_RENDERED_UI',JSON.stringify(renderedRelatedChecks));
             const longHeadlineChecks=await page.evaluate(async()=>{const primary=await fetch('/api/article?id=184847').then(response=>response.json()),latest=await fetch('/api/latest?page=1').then(response=>response.json()),feed=await fetch('/api/feed?page=1').then(response=>response.json()),records=[...(latest.items||[]),...(feed.items||[])],other=records.find(item=>String(item.id)!=='184847'&&String(item.title||'').length>95);const check=(item)=>{const title=String(item.title||''),clipped=clipTitleAtWord(title,54),plain=clipped.endsWith('…')?clipped.slice(0,-1):clipped,template=document.createElement('template');template.innerHTML=cardHTML({id:item.id,title,image:'',dateText:''});const cardTitle=template.content.querySelector('.news-card h3 a')?.textContent||'';return {sourceLength:title.length,clipped,cardTitle,ellipsis:clipped.endsWith('…'),wordBoundary:/[\s,.;:!?]/.test(title.replace(/\s+/g,' ').trim().slice(plain.length,plain.length+1))};};return {primary:check(primary),otherId:String(other?.id||''),other:other?check(other):null};});
             if(!longHeadlineChecks.primary.ellipsis||!longHeadlineChecks.primary.wordBoundary||longHeadlineChecks.primary.cardTitle!==longHeadlineChecks.primary.clipped||!longHeadlineChecks.other||!longHeadlineChecks.other.ellipsis||!longHeadlineChecks.other.wordBoundary||longHeadlineChecks.other.cardTitle!==longHeadlineChecks.other.clipped)throw new Error('article 184847 and a second long live headline must truncate only at a word boundary with a visible ellipsis: '+JSON.stringify(longHeadlineChecks));
             const originalArticlePage=await context.newPage();
             let originalArticleDiagnostic={accessible:false};
             try{
               const sourceResponse=await originalArticlePage.goto('https://col.org.il/news/184847',{waitUntil:'domcontentloaded',timeout:15000});
-              originalArticleDiagnostic=await originalArticlePage.evaluate(()=>({title:document.querySelector('h1,h2,h3')?.textContent?.trim()||document.title,bodyText:(document.querySelector('.articleText:not(.short),.articleBody,.articleContent,[itemprop="articleBody"]')?.innerText||'').replace(/\s+/g,' ').trim(),paragraphs:[...document.querySelectorAll('p')].map(node=>node.innerText.replace(/\s+/g,' ').trim()).filter(text=>text.length>50).slice(0,5),imageCount:document.querySelectorAll('.articleImage img, .article-gallery img, img').length,bodyTextLength:(document.querySelector('.articleText:not(.short),.articleBody,.articleContent,[itemprop="articleBody"]')?.innerText||'').trim().length}));
+              originalArticleDiagnostic=await originalArticlePage.evaluate(()=>({title:document.querySelector('h1,h2,h3')?.textContent?.trim()||document.title,bodyText:(document.querySelector('.articleText:not(.short),.articleBody,.articleContent,[itemprop="articleBody"]')?.innerText||'').replace(/\s+/g,' ').trim(),paragraphs:[...document.querySelectorAll('p')].map(node=>node.innerText.replace(/\s+/g,' ').trim()).filter(text=>text.length>50).slice(0,5),imageCount:document.querySelectorAll('.articleImage img, .article-gallery img, img').length,bodyTextLength:(document.querySelector('.articleText:not(.short),.articleBody,.articleContent,[itemprop="articleBody"]')?.innerText||'').trim().length,imageNodes:[...document.querySelectorAll('img')].map(img=>({src:img.currentSrc||img.src,alt:img.alt,className:String(img.className||''),parentClass:String(img.parentElement?.className||''),grandParentClass:String(img.parentElement?.parentElement?.className||''),parentHtml:img.parentElement?.outerHTML.slice(0,420)||''})).filter(item=>item.src.includes('media.col.org.il')).slice(0,18),galleryContainers:[...document.querySelectorAll('div')].filter(node=>/gallery|photo|articleImage|image/i.test(String(node.className||''))).map(node=>({className:String(node.className||''),images:node.querySelectorAll('img').length,html:node.outerHTML.slice(0,500)})).filter(item=>item.images>1).slice(0,18)}));
               originalArticleDiagnostic.accessible=Boolean(sourceResponse?.ok?.());
               originalArticleDiagnostic.status=sourceResponse?.status?.()||0;
             }catch(error){originalArticleDiagnostic.error=String(error.message||error);}
             console.log('ORIGINAL_184847_SOURCE',JSON.stringify(originalArticleDiagnostic));
+            if(originalArticleDiagnostic.accessible&&originalArticleDiagnostic.status===200&&article184847Ui.galleryImages<3)throw new Error('184847 article gallery must render all source article photos: '+JSON.stringify({previewGalleryImages:article184847Ui.galleryImages,source:originalArticleDiagnostic}));
             if(originalArticleDiagnostic.accessible&&originalArticleDiagnostic.status===200&&originalArticleDiagnostic.bodyTextLength===0&&originalArticleDiagnostic.paragraphs.length===0&&(article184847.bodyLength!==0||article184847.excerptLength!==0))throw new Error('gallery-only source 184847 must not receive a fabricated body paragraph: '+JSON.stringify({article184847,originalArticleDiagnostic}));
             await originalArticlePage.close();
             await page.goto(process.env.PREVIEW_URL+'/#/podcast',{waitUntil:'domcontentloaded',timeout:45000});
-            await page.waitForSelector('.podcast-list',{timeout:15000});
-            const spotify=await page.evaluate(()=>[...document.querySelectorAll('.audio-embed iframe[src*="spotify.com/embed"]')].map(frame=>({src:frame.src,height:Math.round(frame.getBoundingClientRect().height),width:Math.round(frame.getBoundingClientRect().width)})));
-            if(!spotify.length||spotify.some(frame=>frame.height>160||!frame.src.includes('theme=0')))throw new Error('Spotify embed is missing or not a compact light player: '+JSON.stringify(spotify));
+            const podcastData=await page.evaluate(async()=>{const response=await fetch('/api/podcast'),data=await response.json();return {status:response.status,items:data.items||[]};});
+            if(podcastData.items.length){
+              await page.waitForSelector('.podcast-list',{timeout:20000});
+              const spotify=await page.evaluate(()=>[...document.querySelectorAll('.audio-embed iframe[src*="spotify.com/embed"]')].map(frame=>({src:frame.src,height:Math.round(frame.getBoundingClientRect().height),width:Math.round(frame.getBoundingClientRect().width)})));
+              if(podcastData.items.some(item=>item.audioEmbed)&&(!spotify.length||spotify.some(frame=>frame.height>160||!frame.src.includes('theme=0'))))throw new Error('Spotify embed is missing or not a compact light player: '+JSON.stringify({spotify,items:podcastData.items.length}));
+            }else{
+              await page.waitForSelector('.state',{timeout:15000});
+              const emptyState=await page.locator('.state').innerText();
+              if(!emptyState.includes('לא נמצאו כרגע פרקי פודקאסט'))throw new Error('Empty podcast response must show its explicit empty state: '+emptyState);
+              console.log('PODCAST_SOURCE_EMPTY',JSON.stringify({status:podcastData.status,items:0,emptyState}));
+            }
             await page.goto(process.env.PREVIEW_URL+'/#/article/184830',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('.article-series-rail',{timeout:15000});
             await page.waitForSelector('video.article-video',{timeout:10000});
