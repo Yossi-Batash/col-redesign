@@ -528,7 +528,7 @@ async function renderArticle(id) {
   window.scrollTo({ top: 0 });
   try {
     const a = await api(`/api/article?id=${id}`);
-    let related = (latestCache[1] ? latestCache[1].items : []).filter((i) => i.id !== a.id).slice(0, 4);
+    const related = (Array.isArray(a.related) ? a.related : []).filter((item) => String(item.id) !== String(a.id)).slice(0, 4);
     app.innerHTML = `
     <article class="article-wrap">
       ${a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.title)}" referrerpolicy="no-referrer"><figcaption>${a.caption?esc(a.caption)+' · ':''}התוכן והתמונה: col.org.il</figcaption></figure>` : ''}
@@ -550,26 +550,14 @@ async function renderArticle(id) {
       <a class="btn ghost" href="#/">→ חזרה לכל החדשות</a>
     </article>
     <div id="relatedWrap">${related.length ? `
-      <div class="section-head"><h2>למקרה שפספסתם</h2></div>
+      <div class="section-head"><h2>עוד חדשות</h2></div>
       <div class="grid related-news-grid">${related.map(cardHTML).join('')}</div>` : ''}</div>`;
     observeReveals();
     const episodeRail=$('.article-series-rail');
     $('.article-series-next')?.addEventListener('click',()=>episodeRail?.scrollBy({left:episodeRail.clientWidth*.8,behavior:'smooth'}));
     $('.article-series-prev')?.addEventListener('click',()=>episodeRail?.scrollBy({left:-episodeRail.clientWidth*.8,behavior:'smooth'}));
     $('#shareArticle')?.addEventListener('click', () => shareCurrentArticle(a.id, a.title));
-    // Direct article links have no cached homepage — fetch it for "more news".
-    if (!related.length && !latestCache[1]) {
-      try {
-        latestCache[1] = await api('/api/latest?page=1');
-        related = latestCache[1].items.filter((i) => i.id !== a.id).slice(0, 4);
-        const wrap = $('#relatedWrap');
-        if (wrap && related.length) {
-          wrap.innerHTML = `<div class="section-head"><h2>עוד חדשות</h2></div>
-            <div class="grid">${related.map(cardHTML).join('')}</div>`;
-          observeReveals();
-        }
-      } catch { /* related news is optional */ }
-    }
+
   } catch (err) { app.innerHTML = errorHTML(err.message); }
 }
 
