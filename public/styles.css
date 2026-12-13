@@ -1619,3 +1619,32 @@ html[data-theme="dark"] body{background:#111418;color:#f0f1f3}
  .feed-slide-image{min-height:210px;aspect-ratio:16/10}
  .feed-slide p{min-height:0}
 }
+
+
+/* Round 21 follow-up: PR #20's single-card !important rules apply only
+   through tablet widths. Desktop restores the animated three-card track. */
+@media(min-width:901px){
+ .feed-carousel{overflow:hidden!important}
+ .feed-carousel-viewport{display:block!important;overflow:hidden!important;overflow-x:hidden!important;overflow-y:hidden!important}
+ .feed-carousel-track{
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:nowrap!important;
+  width:100%!important;
+  gap:16px!important;
+  direction:rtl!important;
+  transform:translateX(0)!important;
+  transition:transform .42s cubic-bezier(.22,.61,.36,1)!important;
+  will-change:transform!important;
+ }
+ .feed-carousel-track>.feed-slide{
+  display:block!important;
+  box-sizing:border-box!important;
+  flex:0 0 calc((100% - 32px)/3)!important;
+  width:calc((100% - 32px)/3)!important;
+  max-width:none!important;
+  min-width:0!important;
+  margin:0!important;
+ }
+ .feed-slide-image{aspect-ratio:16/10!important;min-height:190px!important}
+}
