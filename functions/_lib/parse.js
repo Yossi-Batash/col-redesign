@@ -7,26 +7,24 @@ import { CATEGORIES } from './categories.js';
 
 function categoryFromMarkup(markup = '') {
   const source = String(markup);
-  const idMatches = [...source.matchAll(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\\d+)|\\/(?:category)\\/(\\d+)(?:[&#"'\\s/?]|$)|[?&]id=(\\d+)(?:[&#"'\\s]|$)/gi)];
+  const idMatches = [...source.matchAll(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\d+)|\/category\/(\d+)(?:[&#"'\s/?]|$)|[?&]id=(\d+)(?:[&#"'\s]|$)/gi)];
   const idMatch = idMatches[idMatches.length - 1];
   const categoryId = idMatch ? Number(idMatch[1] || idMatch[2] || idMatch[3]) : null;
-  if (categoryId && CATEGORIES[categoryId]) {
-    return { categoryId, category: CATEGORIES[categoryId] };
-  }
+  if (categoryId && CATEGORIES[categoryId]) return { categoryId, category: CATEGORIES[categoryId] };
   const candidates = [];
   if (!source.includes('<')) candidates.push(source);
-  for (const tag of source.match(/<meta\\b[^>]*>/gi) || []) {
+  for (const tag of source.match(/<meta\b[^>]*>/gi) || []) {
     const key = (tag.match(/(?:property|name)=["']([^"']+)["']/i) || [])[1] || '';
     const value = (tag.match(/content=["']([^"']+)["']/i) || [])[1] || '';
     if (/^(?:article:section|og:section|category|news_keywords)$/i.test(key) && value) candidates.push(stripTags(value));
   }
-  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^"]*["'][^>]*>([\\s\\S]*?)<\\/(?:a|span|div|p)>/gi;
+  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^"]*["'][^>]*>([\s\S]*?)<\/(?:a|span|div|p)>/gi;
   let match;
   while ((match = labelRe.exec(source))) candidates.push(stripTags(match[1]));
   for (const candidate of candidates) {
-    const normalized = candidate.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\\s+/g, ' ').trim();
+    const normalized = candidate.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
     for (const [id, name] of Object.entries(CATEGORIES)) {
-      const expected = name.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\\s+/g, ' ').trim();
+      const expected = name.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
       if (normalized === expected) return { categoryId: Number(id), category: name };
     }
   }
@@ -510,16 +508,16 @@ export function parseArticle(html, id) {
     .find((value) => value.length > 55 && !isDuplicateArticleTitle(value) && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || '';
   const excerptCandidate=meta.description?decodeEntities(meta.description):(excerptM?stripTags(excerptM[1]):(bodyParts[0]?stripTags(bodyParts[0]):firstParagraph));
   const articleExcerpt=isDuplicateArticleTitle(excerptCandidate)?'':excerptCandidate;
-  const articleImageAt=html.search(/<div\\b[^>]*class=[\"'][^\"']*\\barticleImage\\b/i);
+  const articleImageAt=html.search(/<div\b[^>]*class=["'][^"']*\barticleImage\b/i);
   const articleHeaderAt=articleImageAt>=0?articleImageAt:(titleM?.index||0);
   const articleHeaderHtml=html.slice(Math.max(0,articleHeaderAt-5000),Math.min(html.length,articleHeaderAt+9000));
-  const articleSectionMeta=[...html.matchAll(/<meta\\b[^>]*>/gi)]
+  const articleSectionMeta=[...html.matchAll(/<meta\b[^>]*>/gi)]
     .map(match=>match[0])
-    .map(tag=>({key:(tag.match(/(?:property|name)=[\"']([^\"']+)[\"']/i)||[])[1]||'',value:(tag.match(/content=[\"']([^\"']+)[\"']/i)||[])[1]||''}))
+    .map(tag=>({key:(tag.match(/(?:property|name)=["']([^"']+)["']/i)||[])[1]||'',value:(tag.match(/content=["']([^"']+)["']/i)||[])[1]||''}))
     .find(item=>/^(?:article:section|og:section|category)$/i.test(item.key));
   const categoryInfo=categoryFromMarkup([meta.articleSection||'',articleSectionMeta?.value||'',articleHeaderHtml].filter(Boolean).join(' '));
-  const tagM=articleHeaderHtml.match(/<(?:div|span|a)[^>]*class=[\"'][^\"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^\\"']*[\"'][^>]*>([\\s\\S]*?)<\\/(?:div|span|a)>/i)
-    ||articleHeaderHtml.match(/<a\\b[^>]*href=[\"'][^\\"']*\\/(?:category|tag|tags)\\/[^\\"']*[\"'][^>]*>([\\s\\S]*?)<\\/a>/i);
+  const tagM=articleHeaderHtml.match(/<(?:div|span|a)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^"]*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i)
+    ||articleHeaderHtml.match(/<a\b[^>]*href=["'][^"']*\/(?:category|tag|tags)\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
   const tagCategory=categoryFromMarkup(tagM?tagM[1]:'');
   const resolvedCategory=categoryInfo.category?categoryInfo:tagCategory;
   const articleTag=tagM?stripTags(tagM[1]):(meta.articleSection?decodeEntities(meta.articleSection):resolvedCategory.category||'');
@@ -545,9 +543,9 @@ export function parseArticle(html, id) {
     audio: audioM ? audioM[1] : null,
     audioEmbed: resolvedAudioEmbed,
                 gallery: (() => {
-      const recommendationMarkers=[...html.matchAll(/(?:נצפה\\s+באתר|עוד\\s+באתר|למקרה\\s+שפספסתם|עוד\\s+חדשות)/gi)].map(match=>match.index);
+      const recommendationMarkers=[...html.matchAll(/(?:נצפה\s+באתר|עוד\s+באתר|למקרה\s+שפספסתם|עוד\s+חדשות)/gi)].map(match=>match.index);
       const gallerySource=recommendationMarkers.length?html.slice(0,Math.min(...recommendationMarkers)):html;
-      return [...new Set([...gallerySource.matchAll(/<(?:img|source)\\b[^>]*(?:src|data-src|data-lazy-src)=[\"']([^\\"']+)[\"'][^>]*>/gi)].map(match=>{const raw=decodeEntities(match[1]);return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw;}).filter(url=>/^https?:\\/\\//i.test(url)&&/media\\.col\\.org\\.il/i.test(url)&&!isPromotionalArticleImage(url)&&!/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url)&&!url.toLowerCase().split('?')[0].endsWith('.gif')))];
+      return [...new Set([...gallerySource.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["'][^>]*>/gi)].map(match=>{const raw=decodeEntities(match[1]);return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw;}).filter(url=>/^https?:\/\//i.test(url)&&/media\.col\.org\.il/i.test(url)&&!isPromotionalArticleImage(url)&&!/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url)&&!url.toLowerCase().split('?')[0].endsWith('.gif')))];
     })(),
     media: [
       ...[...html.matchAll(/<(?:video|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp4|webm|m3u8)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'video',url:match[1]})),
