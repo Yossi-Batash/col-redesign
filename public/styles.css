@@ -1572,7 +1572,7 @@ html[data-theme="dark"] body{background:#111418;color:#f0f1f3}
  .feed-carousel{position:relative!important;overflow:visible!important;padding-inline:4px!important}
  .feed-carousel-viewport{display:block!important;width:100%!important;max-height:none!important;height:auto!important;overflow:hidden!important;overflow-x:hidden!important;overflow-y:hidden!important;scroll-snap-type:none!important;overscroll-behavior:contain!important;touch-action:pan-y!important}
  .feed-carousel-track{display:block!important;flex-direction:initial!important;transform:none!important;transition:none!important;min-width:0!important}
- .feed-carousel-track>.feed-slide{display:block!important;box-sizing:border-box!important;flex:none!important;width:min(100% - 56px,760px)!important;max-width:760px!important;min-width:0!important;min-height:0!important;margin:0 auto!important;scroll-snap-align:none!important}
+ .feed-carousel-track>.feed-slide{display:block!important;box-sizing:border-box!important;flex:none!important;width:calc(100% - 56px)!important;max-width:760px!important;min-width:0!important;min-height:0!important;margin:0 auto!important;scroll-snap-align:none!important}
  .feed-carousel .carousel-toolbar{display:flex!important}
  .feed-carousel-dots{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:18px!important;visibility:visible!important;opacity:1!important}
  .feed-carousel-dots button{display:block!important;visibility:visible!important;opacity:1!important}
