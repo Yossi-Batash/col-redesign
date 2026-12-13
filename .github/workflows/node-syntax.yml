@@ -175,6 +175,8 @@ jobs:
             const errors=[];
             page.on('pageerror',error=>errors.push(error.message));
             const touchSwipe=async(fromRatio,toRatio)=>{
+              await page.evaluate(()=>window.scrollTo(0,0));
+              await page.waitForTimeout(100);
               const rect=await page.locator('#feedCarouselViewport').evaluate(node=>{const r=node.getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height};});
               const y=Math.round(rect.top+Math.min(rect.height*.5,Math.max(24,rect.height*.5)));
               const fromX=Math.round(rect.left+rect.width*fromRatio),toX=Math.round(rect.left+rect.width*toRatio);
