@@ -6,26 +6,26 @@ const ORIGIN = 'https://col.org.il';
 import { CATEGORIES } from './categories.js';
 
 function categoryFromMarkup(markup = '') {
-  const source = String(markup);
+  const source = String(markup || '');
   const idMatch = source.match(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\d+)/i)
     || source.match(/(?:\/category\/|[?&]id=)(\d+)(?:[&#"'\s]|$)/i);
-  if (idMatch && CATEGORIES[idMatch[1]]) {
-    return { categoryId: Number(idMatch[1]), category: CATEGORIES[idMatch[1]] };
-  }
+  if (idMatch && CATEGORIES[idMatch[1]]) return { categoryId: Number(idMatch[1]), category: CATEGORIES[idMatch[1]] };
   const candidates = [];
-  const metaRe = /<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category|news_keywords)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
-  let m;
-  while ((m = metaRe.exec(source))) candidates.push(stripTags(m[1]));
-  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"]*["'][^>]*>([\s\S]*?)<\/(?:a|span|div|p)>/gi;
-  while ((m = labelRe.exec(source))) candidates.push(stripTags(m[1]));
-  for (const candidate of candidates) {
-    const normalized = candidate.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
-    for (const [id, name] of Object.entries(CATEGORIES)) {
-      const expected = name.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
-      if (normalized === expected) return { categoryId: Number(id), category: name };
+  const addCandidate = value => { const text=stripTags(String(value||'')).replace(/\s+/g,' ').trim(); if(text)candidates.push(text); };
+  for (const meta of source.matchAll(/<meta\b[^>]*>/gi)) {
+    const attrs=Object.fromEntries([...meta[0].matchAll(/([\w:-]+)=["']([^"']*)["']/g)].map(item=>[item[1].toLowerCase(),decodeEntities(item[2])]));
+    if (['article:section','og:section','category'].includes(String(attrs.property||attrs.name||'').toLowerCase())) addCandidate(attrs.content);
+  }
+  const labelRe=/<(?:a|span|div|p)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|span|div|p)>/gi;
+  for(const match of source.matchAll(labelRe))addCandidate(match[1]);
+  for(const candidate of candidates){
+    const normalized=candidate.normalize('NFKC').replace(/[״”“"]/g,'"').replace(/[׳’']/g,"'").replace(/\s+/g,' ').trim();
+    for(const [id,name] of Object.entries(CATEGORIES)){
+      const expected=name.normalize('NFKC').replace(/[״”“"]/g,'"').replace(/[׳’']/g,"'").replace(/\s+/g,' ').trim();
+      if(normalized===expected)return {categoryId:Number(id),category:name};
     }
   }
-  return { categoryId: null, category: null };
+  return {categoryId:null,category:null};
 }
 
 export function decodeEntities(s = '') {
@@ -505,9 +505,14 @@ export function parseArticle(html, id) {
     .find((value) => value.length > 55 && !isDuplicateArticleTitle(value) && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || '';
   const excerptCandidate=meta.description?decodeEntities(meta.description):(excerptM?stripTags(excerptM[1]):(bodyParts[0]?stripTags(bodyParts[0]):firstParagraph));
   const articleExcerpt=isDuplicateArticleTitle(excerptCandidate)?'':excerptCandidate;
-  const categoryInfo = categoryFromMarkup(meta.articleSection || html.match(/<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category)["'][^>]*content=["']([^"']+)["']/i)?.[1] || '');
-  const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
-  const tagCategory = categoryFromMarkup(tagM ? tagM[1] : '');
+  const categoryInfo = categoryFromMarkup(meta.articleSection || '');
+  const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|news-tag|tag-label)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
+  const tagLinkM = html.match(/<a\b([^>]*href=["'][^"']*\/(?:tag|tags|topic|topics)\/[^"']+["'][^>]*)>([\s\S]*?)<\/a>/i);
+  const dateLabelM = html.match(/>([^<>]{2,48})\s*\|\s*(?:יום\s+[א-ת]|(?:0?[1-9]|[12]\d|3[01])\.\d{1,2}\.\d{2,4})/i);
+  const rawTag = tagM ? stripTags(tagM[1]) : (tagLinkM ? stripTags(tagLinkM[2]) : (dateLabelM && !/^(?:מערכת COL|COL)$/i.test(stripTags(dateLabelM[1])) ? stripTags(dateLabelM[1]) : ''));
+  const tagUrlRaw = tagLinkM?.[1].match(/href=["']([^"']+)["']/i)?.[1] || '';
+  const tagUrl = tagUrlRaw ? (tagUrlRaw.startsWith('http') ? new URL(tagUrlRaw).pathname + new URL(tagUrlRaw).search : tagUrlRaw) : '';
+  const tagCategory = categoryFromMarkup(rawTag);
   const resolvedCategory = categoryInfo.category ? categoryInfo : tagCategory;
   return {
     id: Number(id),
@@ -515,7 +520,8 @@ export function parseArticle(html, id) {
     excerpt: articleExcerpt,
     image: Array.isArray(meta.image) ? meta.image[0] : (typeof meta.image === 'string' ? meta.image : (meta.image && meta.image.url ? meta.image.url : (imgM ? imgM[1] : null))),
     caption: capM ? stripTags(capM[1]) : '',
-    tag: tagM ? stripTags(tagM[1]) : (resolvedCategory.category || ''),
+    tag: rawTag || resolvedCategory.category || '',
+    tagUrl,
     category: resolvedCategory.category,
     categoryId: resolvedCategory.categoryId,
     kind: 'news',
@@ -530,7 +536,11 @@ export function parseArticle(html, id) {
     video: resolvedVideo,
     audio: audioM ? audioM[1] : null,
     audioEmbed: resolvedAudioEmbed,
-                gallery: [...new Set([...html.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["'][^>]*>/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url) && !isPromotionalArticleImage(url) && !/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url) && !url.toLowerCase().split('?')[0].endsWith('.gif')))],
+                gallery: [...new Set([...extractArticleTextBlocks(html).map(block => sanitizeBody(block.html)).join('\n').matchAll(/<img\b[^>]*src=["']([^"']+)["'][^>]*>/gi)]
+      .map(match => decodeEntities(match[1]))
+      .filter(url => /^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url)
+        && !isPromotionalArticleImage(url) && !/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url)
+        && !url.toLowerCase().split('?')[0].endsWith('.gif')))],
     media: [
       ...[...html.matchAll(/<(?:video|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp4|webm|m3u8)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'video',url:match[1]})),
       ...[...html.matchAll(/<(?:audio|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'audio',url:match[1]})),

@@ -85,6 +85,8 @@ jobs:
           echo "GET /api/events"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/events" -o /tmp/events.json
           echo "GET /api/article?id=184830"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184830&fresh=1" -o /tmp/article-184830.json
           echo "GET /api/article?id=184833"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184833&fresh=1" -o /tmp/article-184833.json
+          echo "GET /api/article?id=184857"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184857&fresh=1" -o /tmp/article-184857.json
+          echo "GET /api/article?id=184843"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184843&fresh=1" -o /tmp/article-184843.json
           echo "GET PWA PNG icons"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/icons/icon-192.png" -o /tmp/icon-192.png
           curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/icons/icon-512.png" -o /tmp/icon-512.png
           curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/manifest.webmanifest" -o /tmp/manifest.json
@@ -94,6 +96,16 @@ jobs:
           const fail=message=>{console.error('SMOKE FAILURE:',message);process.exitCode=1;};
           const story=read('story'),maz=read('mazlat'),feed=read('feed'),events=read('events'),latest=read('latest');
           const article27=read('article-184830'),articleExtra=read('article-184833'),manifest=read('manifest');
+          const articleRelatedA=read('article-184857'),articleRelatedB=read('article-184843');
+          const relatedA=articleRelatedA.related||[],relatedB=articleRelatedB.related||[];
+          const leakedGalleryIds=['8f668e1707eb6','c792d9d3f5f20','da76349b71c41','49f62599dde4e'];
+          for(const [id,article] of [['184857',articleRelatedA],['184843',articleRelatedB]]){
+            if(!Array.isArray(article.gallery))fail('article '+id+' must expose a gallery array');
+            if((article.gallery||[]).some(url=>leakedGalleryIds.some(hash=>String(url).includes(hash))))fail('article '+id+' gallery contains a recommendation-card image');
+            if(!Array.isArray(article.related)||article.related.length!==4||article.related.some(item=>String(item.id)===id)||new Set(article.related.map(item=>String(item.id))).size!==4)fail('article '+id+' must expose four unique related articles excluding itself');
+          }
+          if(relatedA.map(item=>String(item.id)).join(',')===relatedB.map(item=>String(item.id)).join(','))fail('related article lists for 184857 and 184843 must not be identical');
+          if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>leakedGalleryIds.some(hash=>String(url).includes(hash)))))fail('feed article galleries contain recommendation-card images');
           console.log('FEED_DIAGNOSTICS',JSON.stringify((feed.items||[]).map(({id,title,excerpt,city,dateText})=>({id,title,excerpt,city,dateText}))));
           console.log('ARTICLE_BODY_DIAGNOSTICS',JSON.stringify({article184830:String(article27.bodyHtml||'').replace(/<[^>]+>/g,'').trim().length,article184833:String(articleExtra.bodyHtml||'').replace(/<[^>]+>/g,'').trim().length,excerpt184833:String(articleExtra.excerpt||'').length}));
           const png192=fs.readFileSync('/tmp/icon-192.png'),png512=fs.readFileSync('/tmp/icon-512.png');
