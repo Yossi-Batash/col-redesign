@@ -535,7 +535,7 @@ async function renderArticle(id) {
       ${a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.title)}" referrerpolicy="no-referrer"><figcaption>${a.caption?esc(a.caption)+' · ':''}התוכן והתמונה: col.org.il</figcaption></figure>` : ''}
       <header class="article-head">
         ${a.tag ? `<span class="tag-chip">מדור: ${esc(a.tag)}</span>` : ''}
-        <div class="article-title-row"><h1>${esc(a.title)}</h1><button class="share-btn article-share-icon" id="shareArticle" type="button" data-share-id="${esc(a.id)}" data-share-title="${esc(a.title||'')}" aria-label="שיתוף כתבה" title="שיתוף כתבה">${IC.share}</button></div>
+        <div class="article-title-row"><h1>${esc(a.title)}</h1><button class="share-btn article-share-icon" id="shareArticle" type="button" data-share-id="${esc(String(a.id ?? ''))}" data-share-title="${esc(a.title||'')}" aria-label="שיתוף כתבה" title="שיתוף כתבה">${IC.share}</button></div>
         <div class="article-meta">${a.author?`<span>מאת: ${esc(a.author)}</span>`:'' }${a.datePublished ? `<span>${IC.clock} ${hebrewDate(a.datePublished)}</span>` : ''}</div>
       </header>
       ${a.excerpt && !(a.bodyHtml || '').includes(a.excerpt) ? `<p class="lead">${esc(a.excerpt)}</p>` : ''}
