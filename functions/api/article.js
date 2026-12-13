@@ -81,7 +81,7 @@ export async function onRequestGet(context) {
       let categoryItems=[],tagItems=[];
       const sourceLookups=[];
       if(article.categoryId)sourceLookups.push(fetchCol(`/category/${article.categoryId}`).then(source=>({type:'category',html:source.html||''})).catch(error=>({type:'category',error})));
-      if(article.tagId)sourceLookups.push(fetchCol(`/tags?id=${article.tagId}`).then(source=>({type:'tag',html:source.html||''})).catch(error=>({type:'tag',error})));
+      if(article.tagId)sourceLookups.push(fetchCol(`/feed?type=tags&id=${article.tagId}`).then(source=>({type:'tag',html:source.html||''})).catch(error=>({type:'tag',error})));
       const lookupResults=await Promise.all(sourceLookups);
       for(const lookup of lookupResults){
         if(lookup.error){console.warn('COL related source lookup failed:',lookup.type,lookup.error?.message||lookup.error);continue;}
