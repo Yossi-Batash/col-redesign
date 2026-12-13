@@ -297,17 +297,17 @@ jobs:
               if(afterGallery!==feedSource.ids[(galleryIndex+1)%28])throw new Error('carousel must advance to the next API article only after the final gallery image: '+JSON.stringify({afterGallery,expected:feedSource.ids[(galleryIndex+1)%28],galleryStart}));
             }
             await page.locator('[data-feed-dot="0"]').click();
-            await page.locator('#feedCarouselTrack .feed-slide-image img').click({timeout:10000});
+            await page.locator('#feedCarouselTrack .feed-slide-image img').first().click({timeout:10000});
             await page.waitForURL(url=>url.pathname==='/article/'+firstFeedId,{timeout:10000});
             await page.waitForSelector('.article-wrap',{timeout:10000});
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
-            await page.locator('#feedCarouselTrack .feed-slide-link p').click({timeout:10000});
+            await page.locator('#feedCarouselTrack .feed-slide-link p').first().click({timeout:10000});
             await page.waitForURL(url=>url.pathname.startsWith('/article/'),{timeout:10000});
             await page.waitForSelector('.article-wrap',{timeout:10000});
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
-            const keyboardLink=page.locator('#feedCarouselTrack .feed-slide-link');
+            const keyboardLink=page.locator('#feedCarouselTrack .feed-slide-link').first();
             await keyboardLink.focus();
             await keyboardLink.press('Enter');
             await page.waitForURL(url=>url.pathname.startsWith('/article/'),{timeout:10000});
