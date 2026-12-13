@@ -190,40 +190,37 @@ async function loadTicker() {
 }
 
 /* ---------- home ---------- */
-function feedItemImages(item){const clean=url=>String(url||'').split('#')[0].split('?')[0].toLowerCase();const primary=String(item.image||'');const own=(item.gallery||[]).filter(url=>{const value=String(url||'');return value&&value!==primary&&!/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(value);});return [...new Map([primary,...own].filter(Boolean).map(url=>[clean(url),url])).values()];}
+function feedItemImages(item){const clean=url=>String(url||'').split('#')[0].split('?')[0].toLowerCase();const primary=String(item.image||'');return [...new Map([primary,...(item.gallery||[])].filter(Boolean).map(url=>[clean(url),url])).values()];}
 function feedSlotMarkup(item,slot,imageIndex=0){
  const images=feedItemImages(item),image=images[imageIndex]||item.image||'';
  const when=item.datePublished?relTime(item.datePublished):(String(item.dateText||'').match(/לפני|אתמול|עכשיו/)?item.dateText:(displayHebrewDate(item.dateText)||''));
  const segments=images.map((_,i)=>'<i data-gallery-index="'+i+'" class="'+(i===imageIndex?'active':'')+'"></i>').join('');
- return '<article class="feed-slide" data-article-id="'+esc(String(item.id))+'" data-feed-slot="'+slot+'" data-image-index="'+imageIndex+'"><a class="feed-slide-link" href="/article/'+item.id+'"><div class="feed-slide-image">'+(image?'<img src="'+esc(image)+'" alt="" loading="eager" fetchpriority="high" decoding="async">':'<span>COL</span>')+'</div><div class="feed-slide-progress">'+segments+'</div><div class="feed-slide-meta"><span>'+(item.city?'<b>📍 '+esc(item.city)+'</b>':'')+'</span><time>'+esc(when)+'</time></div><p>'+esc(clipText(item.excerpt||item.title||'',220))+'</p></a></article>';
+ return '<article class="feed-slide" data-article-id="'+esc(String(item.id))+'" data-feed-slot="'+slot+'" data-image-index="'+imageIndex+'"><a class="feed-slide-link" href="/article/'+encodeURIComponent(String(item.id))+'"><div class="feed-slide-image">'+(image?'<img src="'+esc(image)+'" alt="" loading="eager" fetchpriority="high" decoding="async">':'<span class="feed-image-fallback">COL</span>')+'</div><div class="feed-slide-progress" aria-label="'+images.length+' תמונות">'+segments+'</div><div class="feed-slide-meta"><span>'+(item.city?'<b>📍 '+esc(item.city)+'</b>':'')+'</span><time>'+esc(when)+'</time></div><p>'+esc(clipText(item.excerpt||item.title||'',220))+'</p></a></article>';
 }
 function uniqueFeedSlides(items){
  const seenIds=new Set(),out=[];
- const orderedItems=[...(items||[])],firstPreferred=orderedItems.findIndex(item=>String(item?.id||'')==='184847');
- if(firstPreferred>0)orderedItems.unshift(orderedItems.splice(firstPreferred,1)[0]);
  const placeholder=url=>/(?:placeholder|no[-_]?image|blank|share_arrow|sprite|blurhash|loading|default[-_]?image|blur|lowres|lazy|transparent|pixel|tiny|1x1|banners?_payed_links|whats?app|wa[_-]?logo|advert|promo)/i.test(String(url||''))||/^data:image/i.test(String(url||''));
- for(const item of orderedItems){
+ for(const item of (items||[])){
   if(!item||item.id==null||seenIds.has(String(item.id)))continue;
   const images=feedItemImages(item).filter(url=>!placeholder(url));
-  const primary=images[0]||'';
-  if(!primary)continue;
   seenIds.add(String(item.id));
-  out.push({...item,image:primary,gallery:images.slice(1)});
-  if(out.length>=30)break;
+  out.push({...item,image:images[0]||'',gallery:images.slice(1)});
+  if(out.length>=28)break;
  }
  return out;
 }
 function feedCarouselMarkup(items){
  const slides=uniqueFeedSlides(items),pages=slides.length;
  if(!slides.length)return '<section class="home-feed"><div class="section-head"><span aria-hidden="true"></span><a href="#/feed">לכל הפיד ←</a></div><div class="feed-empty" aria-live="polite">לא נמצאו עדכונים כרגע.</div></section>';
- return '<section class="home-feed"><div class="section-head"><span aria-hidden="true"></span><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><button class="carousel-arrow feed-arrow feed-next" data-feed-next aria-label="הבא">‹</button><div class="feed-carousel-viewport" id="feedCarouselViewport"><div class="feed-carousel-track" id="feedCarouselTrack" data-feed-validating="true">'+feedSlotMarkup(slides[0],0)+'</div></div><button class="carousel-arrow feed-arrow feed-prev" data-feed-prev aria-label="הקודם">›</button><div class="feed-carousel-dots" id="feedCarouselDots">'+Array.from({length:pages},(_,i)=>'<button data-feed-dot="'+i+'" class="'+(i===0?'active':'')+'" aria-label="עמוד '+(i+1)+'"></button>').join('')+'</div><span class="feed-carousel-page" id="feedCarouselPage">1 / '+pages+'</span></div></section>';
+ const visible=window.matchMedia('(min-width: 901px)').matches?3:1;
+ return '<section class="home-feed"><div class="section-head"><span aria-hidden="true"></span><a href="#/feed">לכל הפיד ←</a></div><div class="feed-carousel"><button class="carousel-arrow feed-arrow feed-next" data-feed-next aria-label="הבא">‹</button><div class="feed-carousel-viewport" id="feedCarouselViewport"><div class="feed-carousel-track" id="feedCarouselTrack" data-feed-validating="true">'+slides.slice(0,visible).map((item,i)=>feedSlotMarkup(item,i,0)).join('')+'</div></div><button class="carousel-arrow feed-arrow feed-prev" data-feed-prev aria-label="הקודם">›</button><div class="feed-carousel-dots" id="feedCarouselDots">'+Array.from({length:pages},(_,i)=>'<button data-feed-dot="'+i+'" class="'+(i===0?'active':'')+'" aria-label="עמוד '+(i+1)+'"></button>').join('')+'</div><span class="feed-carousel-page" id="feedCarouselPage">1 / '+pages+'</span></div></section>';
 }
 async function wireFeedCarousel(items){
  window.__colFeedController?.destroy();
  const track=$('#feedCarouselTrack'),viewport=$('#feedCarouselViewport'),dots=[...document.querySelectorAll('[data-feed-dot]')];
  if(!track||!viewport||!dots.length)return;
  const slides=uniqueFeedSlides(items);if(!slides.length)return;
- const events=new AbortController();let index=0,disposed=false,tickCount=0,timer=null,down=null,suppressClick=false,pressedHref='';
+ const events=new AbortController();let index=0,imageIndex=0,disposed=false,tickCount=0,timer=null,down=null,suppressClick=false,pressedHref='',moving=false;
  const failed=new Set(),loaded=new Set();
  const preload=url=>new Promise(resolve=>{
   if(!url||failed.has(url)){resolve(false);return;}
@@ -233,33 +230,47 @@ async function wireFeedCarousel(items){
   image.onerror=()=>{failed.add(url);resolve(false);};
   image.src=url;
  });
- const prepare=async()=>{await Promise.all(slides.map(async item=>{const urls=feedItemImages(item),results=await Promise.all(urls.map(url=>preload(url)));const valid=urls.filter((_,i)=>results[i]);if(valid.length){item.image=valid[0];item.gallery=valid.slice(1);}}));};
+ const prepare=async()=>{await Promise.all(slides.map(async item=>{const urls=feedItemImages(item),results=await Promise.all(urls.map(url=>preload(url)));const valid=urls.filter((_,i)=>results[i]);item.image=valid[0]||'';item.gallery=valid.slice(1);}));};
+ const visibleCount=()=>window.matchMedia('(min-width: 901px)').matches?3:1;
  const controller={destroy(){disposed=true;if(timer!==null)clearTimeout(timer);timer=null;events.abort();}};
  window.__colFeedController=controller;
- const render=()=>{
+ const render=(direction=0)=>{
   if(disposed||window.__colFeedController!==controller)return;
-  const template=document.createElement('template');template.innerHTML=feedSlotMarkup(slides[index],0,0);
-  const next=template.content.firstElementChild;next.classList.add('feed-slide-enter');
-  const current=track.querySelector('.feed-slide');if(current)current.replaceWith(next);else track.append(next);
-  const img=next.querySelector('.feed-slide-image img');
-  if(img){const mark=()=>img.parentElement?.classList.add('is-loaded');if(img.complete&&img.naturalWidth)mark();else img.addEventListener('load',mark,{once:true});}
+  const count=visibleCount(),visible=Array.from({length:count},(_,slot)=>slides[(index+slot)%slides.length]);
+  track.innerHTML=visible.map((item,slot)=>feedSlotMarkup(item,slot,slot===0?imageIndex:0)).join('');
+  track.style.transition='none';
+  track.style.transform=direction?(direction>0?'translateX(33.333%)':'translateX(-33.333%)'):'translateX(0)';
+  const imgs=[...track.querySelectorAll('.feed-slide-image img')];
+  imgs.forEach(img=>{const mark=()=>img.parentElement?.classList.add('is-loaded');if(img.complete&&img.naturalWidth)mark();else img.addEventListener('load',mark,{once:true});});
   dots.forEach((dot,i)=>dot.classList.toggle('active',i===index));
   const page=$('#feedCarouselPage');if(page)page.textContent=(index+1)+' / '+slides.length;
   track.dataset.carouselIndex=String(index);track.dataset.carouselArticleId=String(slides[index].id);
+  track.dataset.carouselImageIndex=String(imageIndex);track.dataset.carouselImageCount=String(feedItemImages(slides[index]).length);
   track.dataset.carouselTickCount=String(tickCount);
+  if(direction){requestAnimationFrame(()=>requestAnimationFrame(()=>{if(disposed)return;track.style.transition='transform .42s cubic-bezier(.22,.61,.36,1)';track.style.transform='translateX(0)';}));}
  };
  const schedule=()=>{
   if(disposed||window.__colFeedController!==controller)return;
   if(timer!==null)clearTimeout(timer);
-  timer=setTimeout(()=>{timer=null;track.dataset.carouselLastAdvanceAt=String(Date.now());move(1,true);},4000);
+  timer=setTimeout(()=>{
+   timer=null;track.dataset.carouselLastAdvanceAt=String(Date.now());
+   const count=feedItemImages(slides[index]).length;
+   if(imageIndex+1<count){imageIndex++;tickCount++;render();schedule();}
+   else{index=(index+1)%slides.length;imageIndex=0;tickCount++;render(1);schedule();}
+  },4000);
   track.dataset.carouselIntervalMs='4000';track.dataset.carouselTimerCount='1';
  };
  const move=(delta,automatic=false)=>{
-  index=(index+delta+slides.length)%slides.length;
-  if(automatic){tickCount++;} 
-  render();schedule();
+  if(moving)return;
+  if(timer!==null)clearTimeout(timer);timer=null;
+  index=(index+delta+slides.length)%slides.length;imageIndex=0;
+  if(automatic)tickCount++;
+  render(delta);schedule();
  };
- const goTo=next=>{const target=Math.max(0,Math.min(slides.length-1,next));if(target===index){schedule();return;}index=target;render();schedule();};
+ const goTo=next=>{
+  if(timer!==null)clearTimeout(timer);timer=null;
+  index=(next%slides.length+slides.length)%slides.length;imageIndex=0;render();schedule();
+ };
  $('[data-feed-prev]')?.addEventListener('click',()=>move(-1),{signal:events.signal});
  $('[data-feed-next]')?.addEventListener('click',()=>move(1),{signal:events.signal});
  dots.forEach(dot=>dot.addEventListener('click',()=>goTo(Number(dot.dataset.feedDot)),{signal:events.signal}));
@@ -286,6 +297,7 @@ async function wireFeedCarousel(items){
   event.preventDefault();window.location.assign(href);
  },{capture:true,signal:events.signal});
  viewport.addEventListener('lostpointercapture',()=>{if(down){down=null;pressedHref='';schedule();}},{signal:events.signal});
+ window.addEventListener('resize',()=>{render();schedule();},{signal:events.signal});
  await prepare();
  if(disposed||window.__colFeedController!==controller)return;
  track.removeAttribute('data-feed-validating');render();schedule();
@@ -309,7 +321,7 @@ function wireStoryHls(root=document){
 }
 function storyWidgetMarkup(items){const episodes=(items||[]).filter(item=>item&&item.id!=null).sort((a,b)=>Number(b.number||0)-Number(a.number||0));return '<section class="sidebar-widget story-widget" id="storyWidget"><div class="story-widget-head"><strong>שלוחים story</strong><span>פרקים '+(episodes.length?esc(String(episodes[episodes.length-1].number||1))+'–'+esc(String(episodes[0].number||episodes.length)):'')+'</span></div><p class="story-series-counts"><span>טומסק <b>(11)</b></span><span>נובוסיבירסק <b>(10)</b></span><span>אומסק <b>(6)</b></span></p><div class="story-widget-controls"><button type="button" data-story-prev aria-label="הפרק הקודם">‹</button><span data-story-counter>1 / '+episodes.length+'</span><button type="button" data-story-next aria-label="הפרק הבא">›</button></div><div class="story-episode-rail" aria-label="פרקי שלוחים סטורי">'+episodes.map((item,index)=>'<a class="story-episode-thumb" data-story-episode="'+index+'" href="#/shluchim-story/'+encodeURIComponent(item.id)+'" aria-label="פרק '+esc(String(item.number||''))+'" style="box-sizing:border-box!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important"><img src="'+esc(item.image||'')+'" alt="" loading="'+(index<4?'eager':'lazy')+'"'+(index<4?' fetchpriority="high"':'')+' decoding="async" style="box-sizing:border-box!important;display:block!important;flex:0 0 180px!important;width:180px!important;min-width:180px!important;max-width:180px!important;height:112px!important;min-height:112px!important;max-height:112px!important;object-fit:cover!important"><strong>פרק '+esc(String(item.number||''))+'</strong></a>').join('')+'</div><button type="button" class="story-view-large" data-story-view-large>צפייה בגדול</button><a class="story-all" href="#/shluchim-story">לכל פרקי שלוחים סטורי ‹</a></section>';}
 function openStoryModal(items,startIndex=0){const list=(items||[]).filter(item=>item&&(item.video||item.image));if(!list.length)return;let index=Math.max(0,Math.min(list.length-1,Number(startIndex)||0));document.querySelector('.story-modal')?.remove();const modal=document.createElement('div');modal.className='story-modal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','צפייה בפרק בגדול');modal.innerHTML='<button type="button" class="story-modal-close" aria-label="סגירה">×</button><div class="story-modal-counter"></div><button type="button" class="story-modal-prev" aria-label="הפרק הקודם">‹</button><div class="story-modal-player"></div><button type="button" class="story-modal-next" aria-label="הפרק הבא">›</button>';document.body.append(modal);const player=modal.querySelector('.story-modal-player'),counter=modal.querySelector('.story-modal-counter');const draw=()=>{const item=list[index];counter.textContent=(index+1)+' / '+list.length;player.innerHTML=storyPlayerMarkup(item,'',true);wireStoryHls(player);};const close=()=>{modal.remove();document.removeEventListener('keydown',keyHandler);};const move=delta=>{index=(index+delta+list.length)%list.length;draw();};const keyHandler=event=>{if(event.key==='Escape')close();if(event.key==='ArrowLeft')move(1);if(event.key==='ArrowRight')move(-1);};modal.querySelector('.story-modal-close').addEventListener('click',close);modal.querySelector('.story-modal-prev').addEventListener('click',()=>move(-1));modal.querySelector('.story-modal-next').addEventListener('click',()=>move(1));modal.addEventListener('click',event=>{if(event.target===modal)close();});document.addEventListener('keydown',keyHandler);draw();}
-function wireStoryWidget(items){const root=$('#storyWidget');if(!root)return;const episodes=(items||[]).filter(item=>item&&item.id!=null).sort((a,b)=>Number(b.number||0)-Number(a.number||0)),counter=root.querySelector('[data-story-counter]');let index=0;const draw=()=>{const cards=[...root.querySelectorAll('[data-story-episode]')];cards.forEach((card,i)=>card.classList.toggle('active',i===index));if(counter)counter.textContent=(index+1)+' / '+episodes.length;cards[index]?.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});};const move=delta=>{index=(index+delta+episodes.length)%episodes.length;draw();};root.querySelector('[data-story-prev]')?.addEventListener('click',()=>move(-1));root.querySelector('[data-story-next]')?.addEventListener('click',()=>move(1));root.querySelectorAll('[data-story-episode]').forEach(card=>card.addEventListener('click',()=>{index=Number(card.dataset.storyEpisode)||0;draw();}));root.querySelector('[data-story-view-large]')?.addEventListener('click',()=>openStoryModal(episodes,index));draw();}
+function wireStoryWidget(items){const root=$('#storyWidget');if(!root)return;const episodes=(items||[]).filter(item=>item&&item.id!=null).sort((a,b)=>Number(b.number||0)-Number(a.number||0)),counter=root.querySelector('[data-story-counter]');let index=0;const draw=(shouldScroll=false)=>{const cards=[...root.querySelectorAll('[data-story-episode]')];cards.forEach((card,i)=>card.classList.toggle('active',i===index));if(counter)counter.textContent=(index+1)+' / '+episodes.length;if(shouldScroll)cards[index]?.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});};const move=delta=>{index=(index+delta+episodes.length)%episodes.length;draw(true);};root.querySelector('[data-story-prev]')?.addEventListener('click',()=>move(-1));root.querySelector('[data-story-next]')?.addEventListener('click',()=>move(1));root.querySelectorAll('[data-story-episode]').forEach(card=>card.addEventListener('click',()=>{index=Number(card.dataset.storyEpisode)||0;draw();}));root.querySelector('[data-story-view-large]')?.addEventListener('click',()=>openStoryModal(episodes,index));draw();}
 
 async function renderHome() {
   setActiveNav('#/');app.style.minHeight='';document.body.classList.add('home-loading-state');
@@ -321,13 +333,13 @@ async function renderHome() {
     const cachedFeedKey='col-home-feed-v1';
     let cachedFeed=null;try{cachedFeed=JSON.parse(localStorage.getItem(cachedFeedKey)||'null');}catch{}
     const latestPromise=api('/api/latest?page=1&fast=1&fresh='+Date.now());
-    const feedPromise = Promise.all([api('/api/feed?page=1&fresh=1'),api('/api/feed?page=2'),api('/api/feed?page=3')]).then(pages=>({items:[...new Map(pages.flatMap(x=>x.items||[]).map(x=>[String(x.id),x])).values()].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0,45)})).catch(()=>cachedFeed||({items:[]}));
+    const feedPromise = api('/api/feed?page=1&fresh=1').catch(()=>cachedFeed||({items:[]}));
     const mazalPromise = api('/api/mazlat').catch(() => ({items:[]}));
     const eventsPromise = api('/api/events').catch(() => ({weddings:[],sections:[]}));
     const storyPromise = api('/api/shluchim-story').catch(() => ({items:[]}));
     const latest=cachedLatest?.items?.length?cachedLatest:await latestPromise;
     latestPromise.then(data=>{if(data?.items?.length)try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch{}});
-    const feed = cachedFeed?.items?.length?cachedFeed:await feedPromise;
+    const feed = await feedPromise;
     if(feed?.items?.length)try{localStorage.setItem(cachedFeedKey,JSON.stringify(feed));}catch{}
     const mazal={items:[]},events={weddings:[],sections:[]},storyData=await storyPromise;
     const items = (latest.items || []).filter((item) => item && item.id != null).sort((a, b) => newsTimestamp(b) - newsTimestamp(a));
