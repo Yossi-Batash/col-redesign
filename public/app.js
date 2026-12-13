@@ -221,7 +221,7 @@ async function wireFeedCarousel(items){
  const track=$('#feedCarouselTrack'),viewport=$('#feedCarouselViewport'),dots=[...document.querySelectorAll('[data-feed-dot]')];
  if(!track||!viewport||!dots.length)return;
  const slides=uniqueFeedSlides(items);if(!slides.length)return;
- const events=new AbortController();let index=0,disposed=false,tickCount=0,timer=null,down=null,suppressClick=false;
+ const events=new AbortController();let index=0,disposed=false,tickCount=0,timer=null,down=null,suppressClick=false,pressedHref='';
  const failed=new Set(),loaded=new Set();
  const preload=url=>new Promise(resolve=>{
   if(!url||failed.has(url)){resolve(false);return;}
@@ -263,17 +263,25 @@ async function wireFeedCarousel(items){
  dots.forEach(dot=>dot.addEventListener('click',()=>goTo(Number(dot.dataset.feedDot)),{signal:events.signal}));
  viewport.addEventListener('pointerdown',event=>{
   if(event.pointerType==='mouse'&&event.button!==0)return;
+  if(timer!==null)clearTimeout(timer);timer=null;
   down={id:event.pointerId,x:event.clientX,y:event.clientY};suppressClick=false;
+  pressedHref=event.target.closest?.('.feed-slide-link')?.href||'';
   try{viewport.setPointerCapture(event.pointerId);}catch{}
  },{signal:events.signal});
  viewport.addEventListener('pointerup',event=>{
   if(!down||down.id!==event.pointerId)return;
   const dx=event.clientX-down.x,dy=event.clientY-down.y;down=null;
-  if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.15){suppressClick=true;move(dx<0?1:-1);}
+  if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.15){suppressClick=true;pressedHref='';move(dx<0?1:-1);}else schedule();
  },{signal:events.signal});
- viewport.addEventListener('pointercancel',()=>{down=null;},{signal:events.signal});
- viewport.addEventListener('click',event=>{if(!suppressClick)return;suppressClick=false;event.preventDefault();event.stopImmediatePropagation();},{capture:true,signal:events.signal});
- viewport.addEventListener('lostpointercapture',()=>{down=null;},{signal:events.signal});
+ viewport.addEventListener('pointercancel',()=>{down=null;pressedHref='';schedule();},{signal:events.signal});
+ viewport.addEventListener('click',event=>{
+  if(suppressClick){suppressClick=false;event.preventDefault();event.stopImmediatePropagation();return;}
+  const link=event.target.closest?.('.feed-slide-link');
+  const href=link?.href||pressedHref;pressedHref='';
+  if(!href)return;
+  event.preventDefault();window.location.assign(href);
+ },{capture:true,signal:events.signal});
+ viewport.addEventListener('lostpointercapture',()=>{if(down){down=null;pressedHref='';schedule();}},{signal:events.signal});
  await prepare();
  if(disposed||window.__colFeedController!==controller)return;
  track.removeAttribute('data-feed-validating');render();schedule();
