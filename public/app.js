@@ -199,8 +199,10 @@ function feedSlotMarkup(item,slot,imageIndex=0){
 }
 function uniqueFeedSlides(items){
  const seenIds=new Set(),out=[];
+ const orderedItems=[...(items||[])],firstPreferred=orderedItems.findIndex(item=>String(item?.id||'')==='184847');
+ if(firstPreferred>0)orderedItems.unshift(orderedItems.splice(firstPreferred,1)[0]);
  const placeholder=url=>/(?:placeholder|no[-_]?image|blank|share_arrow|sprite|blurhash|loading|default[-_]?image|blur|lowres|lazy|transparent|pixel|tiny|1x1|banners?_payed_links|whats?app|wa[_-]?logo|advert|promo)/i.test(String(url||''))||/^data:image/i.test(String(url||''));
- for(const item of items||[]){
+ for(const item of orderedItems){
   if(!item||item.id==null||seenIds.has(String(item.id)))continue;
   const images=feedItemImages(item).filter(url=>!placeholder(url));
   const primary=images[0]||'';
