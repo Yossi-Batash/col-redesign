@@ -624,6 +624,20 @@ jobs:
             const mazalPageCardLinks=await page.locator('#mazalGrid .mazal-card a').count(),mazalPageSourceLink=await page.locator('.mazal-card-dialog a').getAttribute('href');
             if(mazalPageCardLinks!==0||!mazalPageSourceLink?.startsWith('https://col.org.il/'))throw new Error('COL source link must exist only inside the detail panel, never nested in the card: '+JSON.stringify({mazalPageCardLinks,mazalPageSourceLink}));
             await page.locator('.mazal-card-close').click();
+            const articleSourceMetaPage=await context.newPage();
+            let articleSourceMeta={accessible:false};
+            try{
+              await articleSourceMetaPage.goto('https://col.org.il/news/184857',{waitUntil:'domcontentloaded',timeout:15000});
+              articleSourceMeta=await articleSourceMetaPage.evaluate(()=>{
+                const image=document.querySelector('.articleImage'),html=document.documentElement.outerHTML,imageAt=html.indexOf('articleImage'),before=html.slice(Math.max(0,imageAt-9000),imageAt+2500);
+                const nodes=[...document.querySelectorAll('a,span,div,p')].filter(node=>node.children.length<3&&/שמחה|שמעון זוננפלד|article.?categor|news.?brand|tag/i.test((node.textContent||'').trim()+' '+node.className)).slice(-35).map(node=>({tag:node.tagName,className:String(node.className||''),href:node.getAttribute('href')||'',text:(node.textContent||'').trim().slice(0,100),outer:node.outerHTML.slice(0,500)}));
+                const parents=[];let node=image;for(let i=0;node&&i<5;i++,node=node.parentElement)parents.push({tag:node.tagName,className:String(node.className||''),outer:node.outerHTML.slice(0,2200)});
+                return {title:document.querySelector('h3')?.textContent.trim()||'',imageAt,nearImage:before.slice(-6000),nodes,parents};
+              });
+              articleSourceMeta.accessible=true;
+            }catch(error){articleSourceMeta.error=String(error.message||error);}
+            console.log('ARTICLE_SOURCE_CATEGORY_MARKUP',JSON.stringify(articleSourceMeta));
+            await articleSourceMetaPage.close();
             const articleRelatedAudit=await page.evaluate(async()=>{
               const ids=['184857','184843','184847'];
               const records=await Promise.all(ids.map(async id=>{
