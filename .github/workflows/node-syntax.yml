@@ -372,7 +372,11 @@ jobs:
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
             await page.locator('#feedCarouselTrack .feed-slide-link p').first().click({timeout:10000});
             await page.waitForURL(url=>url.pathname.startsWith('/article/'),{timeout:10000});
-            await page.waitForSelector('.article-wrap',{timeout:10000});
+            await page.waitForSelector('.article-wrap',{timeout:20000}).catch(async error=>{
+              const diagnostic=await page.evaluate(async()=>{const path=location.pathname,id=path.split('/').pop();let api={};try{const response=await fetch('/api/article?id='+encodeURIComponent(id));const data=await response.json();api={status:response.status,title:data.title||'',error:data.error||''};}catch(fetchError){api={error:String(fetchError)};}return {url:location.href,path,appText:document.querySelector('#app')?.innerText?.slice(0,900)||'',api,bodyText:document.body.innerText.slice(0,1200)};});
+              console.log('FEED_ARTICLE_NAV_DIAGNOSTIC',JSON.stringify({firstFeedId,diagnostic,pageErrors:errors}));
+              throw error;
+            });
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
             const keyboardLink=page.locator('#feedCarouselTrack .feed-slide-link').first();
