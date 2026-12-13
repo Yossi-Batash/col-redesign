@@ -284,7 +284,7 @@ async function wireFeedCarousel(items){
  viewport.addEventListener('pointerup',event=>{
   if(!down||down.id!==event.pointerId)return;
   const dx=event.clientX-down.x,dy=event.clientY-down.y;down=null;
-  if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.15){suppressClick=true;pressedHref='';move(dx<0?1:-1);}else schedule();
+  if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.15){suppressClick=true;pressedHref='';move(dx<0?-1:1);}else schedule();
  },{signal:events.signal});
  viewport.addEventListener('focusin',()=>{if(timer!==null)clearTimeout(timer);timer=null;},{signal:events.signal});
  viewport.addEventListener('focusout',()=>schedule(),{signal:events.signal});
