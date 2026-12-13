@@ -267,7 +267,7 @@ jobs:
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
             const feedSource=await page.evaluate(async()=>{const data=await fetch('/api/feed?page=1&fresh=1').then(response=>response.json());return {ids:(data.items||[]).slice(0,28).map(item=>String(item.id)),items:data.items||[]};});
-            const firstFeedId=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
+            const firstFeedId=await page.locator('#feedCarouselTrack .feed-slide').first().getAttribute('data-article-id');
             if(feedSource.ids.length!==28||new Set(feedSource.ids).size!==28)throw new Error('fresh /api/feed must provide exactly 28 unique articles: '+JSON.stringify({count:feedSource.ids.length,ids:feedSource.ids}));
             if(firstFeedId!==feedSource.ids[0])throw new Error('feed carousel must start with the first fresh /api/feed article: '+JSON.stringify({firstFeedId,expected:feedSource.ids[0]}));
             const visibleFeedIds=await page.locator('#feedCarouselTrack .feed-slide').evaluateAll(nodes=>nodes.map(node=>node.dataset.articleId));
