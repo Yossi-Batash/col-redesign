@@ -18,6 +18,7 @@ on:
       - fix/col-round-11-feed-timer-story-deeplink
       - fix/col-round-12-story-wheel-diary-video
       - fix/col-round-20-mobile-feed-carousel
+      - fix/col-round-22-feed-swipe-direction
   pull_request:
     branches:
       - main
