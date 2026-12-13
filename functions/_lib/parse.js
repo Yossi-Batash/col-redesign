@@ -7,21 +7,26 @@ import { CATEGORIES } from './categories.js';
 
 function categoryFromMarkup(markup = '') {
   const source = String(markup);
-  const idMatch = source.match(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\d+)/i)
-    || source.match(/(?:\/category\/|[?&]id=)(\d+)(?:[&#"'\s]|$)/i);
-  if (idMatch && CATEGORIES[idMatch[1]]) {
-    return { categoryId: Number(idMatch[1]), category: CATEGORIES[idMatch[1]] };
+  const idMatches = [...source.matchAll(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\\d+)|\\/(?:category)\\/(\\d+)(?:[&#"'\\s/?]|$)|[?&]id=(\\d+)(?:[&#"'\\s]|$)/gi)];
+  const idMatch = idMatches[idMatches.length - 1];
+  const categoryId = idMatch ? Number(idMatch[1] || idMatch[2] || idMatch[3]) : null;
+  if (categoryId && CATEGORIES[categoryId]) {
+    return { categoryId, category: CATEGORIES[categoryId] };
   }
   const candidates = [];
-  const metaRe = /<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category|news_keywords)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
-  let m;
-  while ((m = metaRe.exec(source))) candidates.push(stripTags(m[1]));
-  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"]*["'][^>]*>([\s\S]*?)<\/(?:a|span|div|p)>/gi;
-  while ((m = labelRe.exec(source))) candidates.push(stripTags(m[1]));
+  if (!source.includes('<')) candidates.push(source);
+  for (const tag of source.match(/<meta\\b[^>]*>/gi) || []) {
+    const key = (tag.match(/(?:property|name)=["']([^"']+)["']/i) || [])[1] || '';
+    const value = (tag.match(/content=["']([^"']+)["']/i) || [])[1] || '';
+    if (/^(?:article:section|og:section|category|news_keywords)$/i.test(key) && value) candidates.push(stripTags(value));
+  }
+  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^"]*["'][^>]*>([\\s\\S]*?)<\\/(?:a|span|div|p)>/gi;
+  let match;
+  while ((match = labelRe.exec(source))) candidates.push(stripTags(match[1]));
   for (const candidate of candidates) {
-    const normalized = candidate.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
+    const normalized = candidate.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\\s+/g, ' ').trim();
     for (const [id, name] of Object.entries(CATEGORIES)) {
-      const expected = name.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
+      const expected = name.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\\s+/g, ' ').trim();
       if (normalized === expected) return { categoryId: Number(id), category: name };
     }
   }
