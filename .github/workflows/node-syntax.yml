@@ -286,7 +286,7 @@ jobs:
             if(galleryIndex>=0){
               await page.locator('[data-feed-dot="'+galleryIndex+'"]').click();
               await page.waitForFunction(()=>Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselImageCount||0)>1,{timeout:5000});
-              const galleryStart=await page.evaluate(()=>{const track=document.querySelector('#feedCarouselTrack');return {id:track.dataset.carouselArticleId,count:Number(track.dataset.carouselImageCount),segments:track.querySelectorAll('.feed-slide-progress i').length,index:Number(track.dataset.carouselImageIndex)};});
+              const galleryStart=await page.evaluate(()=>{const track=document.querySelector('#feedCarouselTrack');return {id:track.dataset.carouselArticleId,count:Number(track.dataset.carouselImageCount),segments:track.querySelector('.feed-slide')?.querySelectorAll('.feed-slide-progress i').length||0,index:Number(track.dataset.carouselImageIndex)};});
               if(galleryStart.id!==feedSource.ids[galleryIndex]||galleryStart.count!==galleryStart.segments||galleryStart.index!==0)throw new Error('feed card gallery progress segments must match all source images: '+JSON.stringify(galleryStart));
               await page.waitForFunction(()=>Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselImageIndex||0)===1,{timeout:5500});
               const gallerySecond=await page.evaluate(()=>({id:document.querySelector('#feedCarouselTrack')?.dataset.carouselArticleId||'',index:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselImageIndex||0)}));
