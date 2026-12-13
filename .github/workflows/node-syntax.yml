@@ -99,6 +99,8 @@ jobs:
           const article27=read('article-184830'),articleExtra=read('article-184833'),manifest=read('manifest');
           const articleRelatedA=read('article-184857'),articleRelatedB=read('article-184843'),articleRelatedC=read('article-184847');
           const relatedSets=[articleRelatedA.related||[],articleRelatedB.related||[],articleRelatedC.related||[]];
+          if(articleRelatedB.tag!=='שמעון זוננפלד'||articleRelatedB.tagUrl!=='/tags/tag/2257')fail('article 184843 must extract its source newsTags label and archive URL');
+          if(articleRelatedA.author!=='שמחה')fail('article 184857 must preserve its source editor/byline separately from tags');
           const leakedGalleryIds=['8f668e1707eb6','c792d9d3f5f20','da76349b71c41','49f62599dde4e'];
           for(const [id,article] of [['184857',articleRelatedA],['184843',articleRelatedB],['184847',articleRelatedC]]){
             if(!Array.isArray(article.gallery))fail('article '+id+' must expose a gallery array');
@@ -657,23 +659,6 @@ jobs:
               originalArticleDiagnostic.status=sourceResponse?.status?.()||0;
             }catch(error){originalArticleDiagnostic.error=String(error.message||error);}
             console.log('ORIGINAL_184847_SOURCE',JSON.stringify(originalArticleDiagnostic));
-            const taxonomySourceDiagnostics=[];
-            for(const id of ['184857','184843']){
-              try{
-                const response=await originalArticlePage.goto('https://col.org.il/news/'+id,{waitUntil:'domcontentloaded',timeout:15000});
-                const diagnostic=await originalArticlePage.evaluate(()=>({
-                  title:document.querySelector('h1,h2,h3')?.textContent?.trim()||document.title,
-                  meta:[...document.querySelectorAll('meta')].map(node=>({name:node.getAttribute('name')||'',property:node.getAttribute('property')||'',content:node.getAttribute('content')||''})).filter(item=>/article|section|category|tag|keyword|og:title/i.test(item.name+' '+item.property)),
-                  jsonLd:[...document.querySelectorAll('script[type="application/ld+json"]')].map(node=>{try{const value=JSON.parse(node.textContent);return {headline:value.headline,articleSection:value.articleSection,keywords:value.keywords,about:value.about,genre:value.genre}}catch{return null}}).filter(Boolean),
-                  taxonomyNodes:[...document.querySelectorAll('[class]')].filter(node=>/category|tag|branding|section|label|date|article/i.test(String(node.className||''))&&node.innerText?.trim()).slice(0,45).map(node=>({tag:node.tagName,className:String(node.className||''),text:node.innerText.trim().slice(0,140),href:node.getAttribute('href')||'',html:node.outerHTML.slice(0,350)})),
-                  taxonomyLinks:[...document.querySelectorAll('a[href]')].filter(node=>/category|categories|tag|tags|topic|topics/i.test(node.getAttribute('href')||'')).slice(0,50).map(node=>({text:node.innerText.trim().slice(0,100),href:node.getAttribute('href')})),
-                  bodyStart:document.body.innerText.slice(0,1900),
-                  titleContext:(()=>{const node=[...document.querySelectorAll('h1,h2,h3')].find(item=>item.textContent.trim().length>35);let parent=node;for(let i=0;i<3&&parent?.parentElement;i++)parent=parent.parentElement;return parent?.outerHTML.slice(0,6000)||''})()
-                }));
-                taxonomySourceDiagnostics.push({id,status:response?.status()||0,...diagnostic});
-              }catch(error){taxonomySourceDiagnostics.push({id,error:String(error.message||error)});}
-            }
-            console.log('ARTICLE_TAXONOMY_SOURCE_DIAGNOSTICS',JSON.stringify(taxonomySourceDiagnostics));
             if(originalArticleDiagnostic.accessible&&originalArticleDiagnostic.status===200&&article184847Ui.galleryImages<3)throw new Error('184847 article gallery must render all source article photos: '+JSON.stringify({previewGalleryImages:article184847Ui.galleryImages,source:originalArticleDiagnostic}));
             if(originalArticleDiagnostic.accessible&&originalArticleDiagnostic.status===200&&originalArticleDiagnostic.bodyTextLength===0&&originalArticleDiagnostic.paragraphs.length===0&&(article184847.bodyLength!==0||article184847.excerptLength!==0))throw new Error('gallery-only source 184847 must not receive a fabricated body paragraph: '+JSON.stringify({article184847,originalArticleDiagnostic}));
             await originalArticlePage.close();

@@ -61,9 +61,26 @@ function sourceImage(block) {
   return /^https?:\/\//i.test(url) ? url : null;
 }
 
+function extractNewsTagData(markup) {
+  const source = String(markup || '');
+  const opening = /<div\b[^>]*class=["'][^"']*\bnewsTags\b[^"']*["'][^>]*>/i.exec(source);
+  if (!opening) return { tag: '', tagUrl: '' };
+  const inner = extractDivInner(source, opening.index) || opening[0];
+  const links = [...inner.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+    .map(match => ({
+      text: stripTags(match[2]).replace(/\s+/g, ' ').trim(),
+      href: match[1].match(/href=["']([^"']+)["']/i)?.[1] || ''
+    })).filter(item => item.text);
+  const tag = [...new Set(links.map(item => item.text))].join(', ');
+  const rawUrl = links.find(item => item.href)?.href || '';
+  const tagUrl = rawUrl ? (rawUrl.startsWith('http') ? new URL(rawUrl).pathname + new URL(rawUrl).search : rawUrl) : '';
+  return { tag, tagUrl };
+}
+
 function parseCard(block, id) {
   const image = sourceImage(block);
   const categoryInfo = categoryFromMarkup(block);
+  const sourceTags = extractNewsTagData(block);
   const tagM = block.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
   const linkCandidates = [...block.matchAll(/<a\b([^>]*href=["'](?:https?:\/\/col\.org\.il)?\/news\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
   const linkM = linkCandidates.find((match) => /title=["']/i.test(match[1])) || linkCandidates.find((match) => stripTags(match[3]).trim().length > 5) || null;
@@ -81,7 +98,8 @@ function parseCard(block, id) {
     title: decodeEntities(titleM[1]),
     excerpt: excerptM ? stripTags(excerptM[1]).replace(/\|\s*(לכתבה|לקריאה|צפו|להאזנה|לצפייה|לסיפור המלא).*$/, '').trim() : '',
     image,
-    tag: tagM ? stripTags(tagM[1]) : (categoryInfo.category || ''),
+    tag: sourceTags.tag || (tagM ? stripTags(tagM[1]) : (categoryInfo.category || '')),
+    tagUrl: sourceTags.tagUrl,
     category: categoryInfo.category,
     categoryId: categoryInfo.categoryId,
     kind: 'news',
@@ -535,15 +553,17 @@ export function parseArticle(html, id) {
     return ['article:section','og:section','category'].includes(String(attrs.property || attrs.name || '').toLowerCase()) ? attrs.content : '';
   }).find(Boolean) || '';
   const categoryInfo = categoryFromMarkup(meta.articleSection || sectionMeta);
+  const sourceTags = extractNewsTagData(html);
   const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|news-tag|tag-label)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
-  const dateLabelM = html.match(/>([^<>]{2,48})\s*\|\s*(?:יום\s+[א-ת]|(?:0?[1-9]|[12]\d|3[01])\.\d{1,2}\.\d{2,4})/i);
-  const rawTag = tagM ? stripTags(tagM[1]) : (dateLabelM && !/^(?:מערכת COL|COL)$/i.test(stripTags(dateLabelM[1])) ? stripTags(dateLabelM[1]) : '');
+  const rawTag = sourceTags.tag || (tagM ? stripTags(tagM[1]) : '');
   const tagLinkCandidates = [...html.matchAll(/<a\b([^>]*href=["'][^"']*\/(?:tag|tags|topic|topics|category|categories)\/[^"']+["'][^>]*)>([\s\S]*?)<\/a>/gi)];
   const tagLinkM = tagLinkCandidates.find(match => rawTag && stripTags(match[2]).replace(/\s+/g,' ').trim() === rawTag.replace(/\s+/g,' ').trim()) || null;
-  const tagUrlRaw = tagLinkM?.[1].match(/href=["']([^"']+)["']/i)?.[1] || tagM?.[0].match(/href=["']([^"']+)["']/i)?.[1] || '';
+  const tagUrlRaw = sourceTags.tagUrl || tagLinkM?.[1].match(/href=["']([^"']+)["']/i)?.[1] || tagM?.[0].match(/href=["']([^"']+)["']/i)?.[1] || '';
   const tagUrl = tagUrlRaw ? (tagUrlRaw.startsWith('http') ? new URL(tagUrlRaw).pathname + new URL(tagUrlRaw).search : tagUrlRaw) : '';
   const tagCategory = categoryFromMarkup(rawTag);
   const resolvedCategory = categoryInfo.category ? categoryInfo : tagCategory;
+  const authorM = html.match(/<span[^>]*class=["'][^"']*\beditorName\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
+  const author = authorM ? stripTags(authorM[1]).replace(/\s+/g, ' ').trim() : '';
   return {
     id: Number(id),
     title: canonicalTitle,
@@ -552,6 +572,7 @@ export function parseArticle(html, id) {
     caption: capM ? stripTags(capM[1]) : '',
     tag: rawTag || resolvedCategory.category || '',
     tagUrl,
+    author,
     category: resolvedCategory.category,
     categoryId: resolvedCategory.categoryId,
     kind: 'news',
