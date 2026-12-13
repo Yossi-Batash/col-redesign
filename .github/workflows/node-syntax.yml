@@ -169,11 +169,14 @@ jobs:
           const { chromium } = require('playwright');
           (async()=>{
             const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-            const context=await browser.newContext({viewport:{width:1920,height:1080},serviceWorkers:'block'});
+            const context=await browser.newContext({viewport:{width:1920,height:1080},serviceWorkers:'block',hasTouch:true});
             const page=await context.newPage();
             const errors=[];
             page.on('pageerror',error=>errors.push(error.message));
-            const touchSwipe=async(fromX,toX,y=350)=>{
+            const touchSwipe=async(fromRatio,toRatio)=>{
+              const rect=await page.locator('#feedCarouselViewport').evaluate(node=>{const r=node.getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height};});
+              const y=Math.round(rect.top+Math.min(rect.height*.5,Math.max(24,rect.height*.5)));
+              const fromX=Math.round(rect.left+rect.width*fromRatio),toX=Math.round(rect.left+rect.width*toRatio);
               const session=await context.newCDPSession(page);
               await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:fromX,y,id:1}]});
               await new Promise(resolve=>setTimeout(resolve,60));
@@ -223,10 +226,10 @@ jobs:
             if(!desktopCarouselGeometry.transition.includes('transform'))throw new Error('desktop feed track must have a transform transition: '+JSON.stringify(desktopCarouselGeometry));
             const desktopTouchViewport=await page.locator('#feedCarouselViewport').evaluate(node=>Math.round(node.getBoundingClientRect().width));
             const desktopSwipeStart=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
-            await touchSwipe(page,Math.round(desktopTouchViewport*.72),Math.round(desktopTouchViewport*.28),420);
+            await touchSwipe(.72,.28);
             const desktopSwipeLeft=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
             if(desktopSwipeLeft!==(desktopSwipeStart-1+desktop.slideCount)%desktop.slideCount)throw new Error('real desktop touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeLeft,count:desktop.slideCount}));
-            await touchSwipe(page,Math.round(desktopTouchViewport*.28),Math.round(desktopTouchViewport*.72),420);
+            await touchSwipe(.28,.72);
             const desktopSwipeRight=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
             if(desktopSwipeRight!==(desktopSwipeStart+1)%desktop.slideCount)throw new Error('real desktop touch swipe right must move exactly one card to the next/left-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeRight,count:desktop.slideCount}));
             await page.locator('[data-feed-dot="0"]').click();
@@ -284,10 +287,10 @@ jobs:
             if(mobileCarousel.slides!==1||mobileCarousel.slideWidths.some(width=>width<300))throw new Error('390px homepage feed carousel must show one large image card: '+JSON.stringify(mobileCarousel));
             if(mobileCarousel.dots>1){
               const swipeBefore=mobileCarousel.active;
-              await touchSwipe(page,320,175,420);
+              await touchSwipe(.82,.45);
               const swipeAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
               if(swipeAfter!==(swipeBefore-1+mobileCarousel.dots)%mobileCarousel.dots)throw new Error('390px real touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({swipeBefore,swipeAfter,dots:mobileCarousel.dots,hash:await page.evaluate(()=>location.hash)}));
-              await touchSwipe(page,175,320,420);
+              await touchSwipe(.45,.82);
               const swipeRightAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
               if(swipeRightAfter!==(swipeBefore+1)%mobileCarousel.dots)throw new Error('390px real touch swipe right must move exactly one card to the next/left-hand article: '+JSON.stringify({swipeBefore,swipeAfter,swipeRightAfter,dots:mobileCarousel.dots}));
             }
