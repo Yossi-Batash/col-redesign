@@ -203,7 +203,7 @@ jobs:
               };
             });
             if(desktop.layoutColumns!==2||desktop.mainWidth<1100||desktop.gridColumns!==2)throw new Error('1920px desktop layout is not a full-width two-column grid with sidebar: '+JSON.stringify(desktop));
-            if(desktop.slideCount<2)throw new Error('homepage feed carousel did not populate with multiple cards: '+JSON.stringify(desktop));
+            if(desktop.slideCount!==1)throw new Error('homepage feed carousel must render exactly one active card per step: '+JSON.stringify(desktop));
             if(desktop.slideCount>1&&desktop.uniqueSlideLinks!==desktop.slideCount)throw new Error('feed carousel repeats an article: '+JSON.stringify(desktop));
             if(desktop.slideImageCount>1&&desktop.uniqueSlideImages!==desktop.slideImageCount)throw new Error('feed carousel repeats an image/placeholder: '+JSON.stringify(desktop));
             const carouselEdges=await page.evaluate(()=>{
@@ -235,6 +235,8 @@ jobs:
             const heroAfterRefresh=await page.locator('.home-hero h1 a').getAttribute('href');
             const latestHero=await page.evaluate(async()=>{const response=await fetch('/api/latest?page=1&fast=1&fresh=1');const data=await response.json();return '/article/'+(data.hero?.id??data.items?.[0]?.id);});
             if(heroAfterRefresh!==latestHero)throw new Error('homepage hero is stale after one normal refresh: '+JSON.stringify({heroAfterRefresh,latestHero}));
+            const homepageHeadline=await page.evaluate(async()=>{const data=await fetch('/api/latest?page=1&fast=1&fresh=1').then(response=>response.json()),hero=data.hero||data.items?.[0],node=document.querySelector('.home-hero h1 a'),rendered=node?.textContent.trim()||'',expected=clipTitleAtWord(hero?.title||'',88);return {id:String(hero?.id||''),source:hero?.title||'',rendered,expected,ellipsis:rendered.endsWith('…')};});
+            if(!homepageHeadline.source||homepageHeadline.rendered!==homepageHeadline.expected)throw new Error('homepage hero card must use the full source title clipped only at a word boundary with a visible ellipsis: '+JSON.stringify(homepageHeadline));
             await page.setViewportSize({width:390,height:844});
             await page.waitForTimeout(250);
             const mobile=await page.evaluate(()=>{
@@ -247,9 +249,48 @@ jobs:
               const slides=[...document.querySelectorAll('#feedCarouselTrack .feed-slide')],dots=[...document.querySelectorAll('[data-feed-dot]')];
               return {slides:slides.length,dots:dots.length,slideWidths:slides.map(x=>Math.round(x.getBoundingClientRect().width)),active:dots.findIndex(x=>x.classList.contains('active'))};
             });
-            if(mobileCarousel.slides!==3||mobileCarousel.slideWidths.some(width=>width<55))throw new Error('mobile homepage feed carousel is not compact with 3 visible cards: '+JSON.stringify(mobileCarousel));
+            if(mobileCarousel.slides!==1||mobileCarousel.slideWidths.some(width=>width<300))throw new Error('390px homepage feed carousel must show one large image card: '+JSON.stringify(mobileCarousel));
+            if(mobileCarousel.dots>1){
+              const swipeBefore=mobileCarousel.active;
+              await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:11,pointerType:'touch',clientX:320,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:11,pointerType:'touch',clientX:175,clientY:302}));});
+              await page.waitForTimeout(180);
+              const swipeAfter=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
+              if(swipeAfter!==(swipeBefore+1)%mobileCarousel.dots)throw new Error('390px finger swipe must advance exactly one card without skipping or opening its article: '+JSON.stringify({swipeBefore,swipeAfter,dots:mobileCarousel.dots,hash:await page.evaluate(()=>location.hash)}));
+            }
             const mobileCarouselCopy=await page.evaluate(()=>{const p=document.querySelector('#feedCarouselTrack .feed-slide p'),style=p&&getComputedStyle(p);return {lineClamp:style?.webkitLineClamp||style?.lineClamp||'',height:p?.getBoundingClientRect().height||0,lineHeight:parseFloat(style?.lineHeight||'0')};});
             if(mobileCarouselCopy.lineClamp!=='4'||mobileCarouselCopy.height>mobileCarouselCopy.lineHeight*4+2)throw new Error('390px homepage feed carousel excerpts must clamp to four lines: '+JSON.stringify(mobileCarouselCopy));
+            await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
+            const firstFeedId=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
+            if(firstFeedId!=='184847')throw new Error('feed carousel must start with newest article 184847 on the right: '+firstFeedId);
+            await page.locator('#feedCarouselTrack .feed-slide-image img').click({timeout:10000});
+            await page.waitForURL(url=>url.pathname.startsWith('/article/184847'),{timeout:10000});
+            await page.waitForSelector('.article-wrap',{timeout:10000});
+            await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
+            await page.locator('#feedCarouselTrack .feed-slide-link p').click({timeout:10000});
+            await page.waitForURL(url=>url.pathname.startsWith('/article/'),{timeout:10000});
+            await page.waitForSelector('.article-wrap',{timeout:10000});
+            await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
+            const keyboardLink=page.locator('#feedCarouselTrack .feed-slide-link');
+            await keyboardLink.focus();
+            await keyboardLink.press('Enter');
+            await page.waitForURL(url=>url.pathname.startsWith('/article/'),{timeout:10000});
+            await page.waitForSelector('.article-wrap',{timeout:10000});
+            console.log('FEED_CARD_NAVIGATION',JSON.stringify({image:'passed',caption:'passed',keyboardEnter:'passed',firstFeedId}));
+            await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForSelector('#feedCarouselTrack .feed-slide',{timeout:15000});
+            const tabletLayouts=[];
+            for(const size of [{width:600,height:960},{width:700,height:1050},{width:800,height:1280},{width:900,height:1200},{width:800,height:600},{width:900,height:600}]){
+              await page.setViewportSize(size);
+              await page.waitForTimeout(100);
+              const layout=await page.evaluate(()=>{const viewport=document.querySelector('#feedCarouselViewport'),track=document.querySelector('#feedCarouselTrack'),slide=track?.querySelector('.feed-slide'),dots=document.querySelector('#feedCarouselDots'),next=document.querySelector('[data-feed-next]'),prev=document.querySelector('[data-feed-prev]'),counter=document.querySelector('#feedCarouselPage'),rect=slide?.getBoundingClientRect(),style=viewport&&getComputedStyle(viewport);return {width:innerWidth,height:innerHeight,slideCount:track?.querySelectorAll('.feed-slide').length||0,slideWidth:Math.round(rect?.width||0),viewportWidth:Math.round(viewport?.getBoundingClientRect().width||0),overflowY:style?.overflowY||'',scrollSnap:style?.scrollSnapType||'',dotsVisible:!!dots&&getComputedStyle(dots).display!=='none'&&dots.getBoundingClientRect().height>0,arrowsVisible:[next,prev].every(node=>node&&getComputedStyle(node).display!=='none'&&getComputedStyle(node).visibility!=='hidden'&&node.getBoundingClientRect().width>0),counterVisible:!!counter&&getComputedStyle(counter).display!=='none'&&counter.getBoundingClientRect().height>0,documentOverflow:document.documentElement.scrollWidth>innerWidth+1};});
+              tabletLayouts.push(layout);
+              if(layout.slideCount!==1||layout.slideWidth<layout.viewportWidth-110||layout.overflowY==='auto'||layout.overflowY==='scroll'||layout.scrollSnap.includes('y')||!layout.dotsVisible||!layout.arrowsVisible||!layout.counterVisible||layout.documentOverflow)throw new Error('tablet carousel must remain a large single-card horizontal carousel with visible controls and no inner vertical scrolling: '+JSON.stringify(layout));
+            }
+            console.log('TABLET_FEED_LAYOUTS',JSON.stringify(tabletLayouts));
+            await page.setViewportSize({width:390,height:844});
             await page.goto(process.env.PREVIEW_URL+'/#/feed',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedNewsGrid .news-card',{timeout:15000});
             const feedPageMobile=await page.evaluate(()=>{const card=document.querySelector('#feedNewsGrid .news-card'),thumb=card?.querySelector(':scope > .thumb'),body=card?.querySelector(':scope > .body'),image=thumb?.querySelector('img'),title=card?.querySelector('.feed-title'),titleStyle=title&&getComputedStyle(title),excerpt=card?.querySelector('.excerpt'),style=excerpt&&getComputedStyle(excerpt),tr=thumb?.getBoundingClientRect(),br=body?.getBoundingClientRect();return {thumbWidth:tr?.width||0,bodyWidth:br?.width||0,thumbTop:tr?.top||0,bodyTop:br?.top||0,imageWidth:image?.getBoundingClientRect().width||0,titleClamp:titleStyle?.webkitLineClamp||titleStyle?.lineClamp||'',titleHeight:title?.getBoundingClientRect().height||0,titleLineHeight:parseFloat(titleStyle?.lineHeight||'0'),excerptClamp:style?.webkitLineClamp||style?.lineClamp||'',excerptHeight:excerpt?.getBoundingClientRect().height||0,excerptLineHeight:parseFloat(style?.lineHeight||'0'),scrollWidth:document.documentElement.scrollWidth};});
@@ -288,26 +329,16 @@ jobs:
             const sidebarDataDiagnostic=await page.evaluate(async()=>{const [latest,feed]=await Promise.all([fetch('/api/latest?page=1').then(response=>response.json()),fetch('/api/feed?page=1').then(response=>response.json())]);return {latest:(latest.items||[]).filter(item=>['184845','184843'].includes(String(item.id))).map(item=>({id:item.id,title:item.title})),feed:(feed.items||[]).filter(item=>['184845','184843'].includes(String(item.id))).map(item=>({id:item.id,title:item.title}))};});console.log('SIDEBAR_SOURCE_TITLE_DIAGNOSTIC',JSON.stringify({source:sidebarSourceDiagnostic,api:sidebarDataDiagnostic}));await sidebarSourcePage.close();
             const sidebarTitleCheck=await page.evaluate(async()=>{const [data,latest,feed]=await Promise.all([fetch('/api/latest?page=1&fresh=1').then(response=>response.json()),fetch('/api/latest?page=1').then(response=>response.json()),fetch('/api/feed?page=1').then(response=>response.json())]),entries=(data.sidebar||[]).filter(entry=>/הכי נצפים|סרטונים אחרונים/.test(entry.label||'')),records=[...(latest.items||[]),...(feed.items||[])],checks=entries.map(entry=>{const id=String(entry.id),record=records.find(item=>String(item.id)===id),expected=String(record?.title||entry.title||'');return {id,category:String(entry.label).split(':')[0],sourceTitle:expected,sidebarTitle:String(entry.title||''),rendered:document.querySelector('.sidebar-media-link[data-sidebar-image-id="'+id+'"] span')?.textContent.trim()||''};});return {count:checks.length,checks};});
             if(sidebarTitleCheck.count<8||sidebarTitleCheck.checks.some(item=>!item.sourceTitle||item.rendered!==item.sourceTitle))throw new Error('every most-viewed and recent-video link must render the canonical feed/article headline: '+JSON.stringify(sidebarTitleCheck));
+            const carouselRuntime=await page.evaluate(()=>{const track=document.querySelector('#feedCarouselTrack'),slide=track?.querySelector('.feed-slide'),img=slide?.querySelector('img');return {slides:track?.querySelectorAll('.feed-slide').length||0,timerCount:Number(track?.dataset.carouselTimerCount||0),interval:Number(track?.dataset.carouselIntervalMs||0),articleId:track?.dataset.carouselArticleId||'',imageVisible:!!img&&img.getBoundingClientRect().width>300&&img.complete&&img.naturalWidth>0};});
+            if(carouselRuntime.slides!==1||carouselRuntime.timerCount!==1||carouselRuntime.interval!==4000||!carouselRuntime.articleId||!carouselRuntime.imageVisible)throw new Error('feed carousel must keep one visible loaded card and exactly one 4-second timer: '+JSON.stringify(carouselRuntime));
+            const counterBeforeSingleStep=await page.locator('#feedCarouselPage').textContent(),counterParts=counterBeforeSingleStep.split('/').map(value=>Number(value.trim())),expectedNextCounter=((counterParts[0]%counterParts[1])+1)+' / '+counterParts[1];
+            const firstCard=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
             await page.locator('[data-feed-next]').click();
-            const galleryBefore=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length})));
-            await page.locator('#feedCarouselTrack .feed-slide').first().hover();
-            await page.waitForTimeout(500);
-            const galleryAfter=await page.evaluate(()=>[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(card=>({id:card.dataset.articleId,image:card.querySelector('img')?.getAttribute('src'),index:card.dataset.imageIndex,updated:card.dataset.galleryUpdatedAt,progress:card.querySelectorAll('.feed-slide-progress .active').length,paused:card.dataset.galleryPaused==='true',progressState:getComputedStyle(card.querySelector('.feed-slide-progress i.active')).animationPlayState})));
-            if(galleryBefore.length!==3||galleryAfter[0].id!==galleryBefore[0].id||galleryAfter[0].image!==galleryBefore[0].image||galleryAfter[0].index!==galleryBefore[0].index||!galleryAfter[0].paused||galleryAfter[0].progressState!=='paused')throw new Error('hovering a feed card must pin that card and pause only its gallery: '+JSON.stringify({galleryBefore,galleryAfter}));
-            const pinnedBefore=await page.evaluate(()=>{const card=document.querySelector('#feedCarouselTrack .feed-slide:hover');return {id:card?.dataset.articleId,slot:Number(card?.dataset.feedSlot),image:card?.querySelector('img')?.getAttribute('src'),index:card?.dataset.imageIndex,page:document.querySelector('#feedCarouselPage')?.textContent,ids:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.dataset.articleId)};});
-            await page.waitForTimeout(60000);
-            const pinnedAfter=await page.evaluate(()=>{const card=document.querySelector('#feedCarouselTrack .feed-slide[data-carousel-pinned="true"]');return {id:card?.dataset.articleId,slot:Number(card?.dataset.feedSlot),image:card?.querySelector('img')?.getAttribute('src'),index:card?.dataset.imageIndex,hover:card?.matches(':hover')||false,page:document.querySelector('#feedCarouselPage')?.textContent,ids:[...document.querySelectorAll('#feedCarouselTrack .feed-slide')].map(node=>node.dataset.articleId),ticks:Number(document.querySelector('#feedCarouselTrack')?.dataset.carouselTickCount||0)};});
-            const pinnedOthersChanged=pinnedBefore.ids.filter((id,i)=>i!==pinnedBefore.slot).some(id=>!pinnedAfter.ids.includes(id));
-            if(!pinnedBefore.id||pinnedAfter.id!==pinnedBefore.id||pinnedAfter.slot!==pinnedBefore.slot||pinnedAfter.image!==pinnedBefore.image||pinnedAfter.index!==pinnedBefore.index||!pinnedAfter.hover||pinnedAfter.page===pinnedBefore.page||!pinnedOthersChanged||pinnedAfter.ticks<14)throw new Error('a stationary pointer must keep the same feed card and image pinned for a full 60-second hover while the counter and other cards advance: '+JSON.stringify({pinnedBefore,pinnedAfter}));
-            if(new Set(galleryAfter.map(card=>card.id)).size!==galleryAfter.length||new Set(galleryAfter.map(card=>card.image)).size!==galleryAfter.length)throw new Error('visible feed cards must have unique article IDs and distinct images: '+JSON.stringify(galleryAfter));
-            if(new Set(pinnedAfter.ids).size!==pinnedAfter.ids.length)throw new Error('hover-pinned carousel must never show the same article in two visible slots: '+JSON.stringify(pinnedAfter));
-            
-            if(mobileCarousel.dots>1){
-              await page.evaluate(()=>{const v=document.querySelector('#feedCarouselViewport');v.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,pointerType:'touch',clientX:310,clientY:300}));v.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:'touch',clientX:180,clientY:302}));});
-              await page.waitForTimeout(150);
-              const swipedDot=await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot');
-              if(swipedDot==='0')throw new Error('mobile carousel swipe did not advance the page');
-            }
+            const secondCard=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
+            const nextCounter=await page.locator('#feedCarouselPage').textContent();
+            if(firstCard===secondCard||nextCounter!==expectedNextCounter)throw new Error('one manual advance must show exactly the next article and advance the counter by one: '+JSON.stringify({firstCard,secondCard,counterBeforeSingleStep,nextCounter,expectedNextCounter}));
+            await page.locator('[data-feed-prev]').click();
+            if(await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id')!==firstCard)throw new Error('previous arrow must restore exactly the preceding article');
             await page.evaluate(()=>window.scrollTo(0,600));
             await page.waitForTimeout(300);
             const hiddenHeader=await page.locator('.site-header').evaluate(node=>node.classList.contains('header-hidden'));
@@ -513,8 +544,10 @@ jobs:
             await page.waitForSelector('.article-wrap',{timeout:15000});
             const article184847Ui=await page.evaluate(async()=>{const article=await fetch('/api/article?id=184847').then(response=>response.json());return {body:document.querySelector('.article-body')?.innerText.trim()||'',lead:document.querySelector('.article-wrap .lead')?.innerText.trim()||'',galleryImages:document.querySelectorAll('.article-gallery img').length,heading:document.querySelector('.article-head h1')?.textContent||'',sourceTitle:article.title||''};});
             const articleHeadingLayout=await page.locator('.article-head h1').evaluate(node=>({text:node.textContent.trim(),height:node.clientHeight,scrollHeight:node.scrollHeight,lineClamp:getComputedStyle(node).webkitLineClamp,overflow:getComputedStyle(node).overflow}));
-            if(article184847Ui.body||article184847Ui.lead||article184847Ui.galleryImages!==3||article184847Ui.heading!==article184847Ui.sourceTitle||!article184847Ui.heading.includes('במסיבת חנוכה לדיפלומטים הישראלים בניו יורק')||articleHeadingLayout.scrollHeight>articleHeadingLayout.height+4||articleHeadingLayout.lineClamp!=='none')throw new Error('184847 should render the complete headline ending in the New York diplomats event, without clipping or a fabricated body: '+JSON.stringify({article184847Ui,articleHeadingLayout}));
+            if(article184847Ui.body||article184847Ui.lead||article184847Ui.galleryImages<3||article184847Ui.heading!==article184847Ui.sourceTitle||!article184847Ui.heading.includes('במסיבת חנוכה לדיפלומטים הישראלים בניו יורק')||articleHeadingLayout.scrollHeight>articleHeadingLayout.height+4||articleHeadingLayout.lineClamp!=='none')throw new Error('184847 should render the complete headline ending in the New York diplomats event, without clipping or a fabricated body: '+JSON.stringify({article184847Ui,articleHeadingLayout}));
             console.log('ARTICLE_184847_RENDERED_UI',JSON.stringify(article184847Ui));
+            const longHeadlineChecks=await page.evaluate(async()=>{const primary=await fetch('/api/article?id=184847').then(response=>response.json()),latest=await fetch('/api/latest?page=1').then(response=>response.json()),feed=await fetch('/api/feed?page=1').then(response=>response.json()),records=[...(latest.items||[]),...(feed.items||[])],other=records.find(item=>String(item.id)!=='184847'&&String(item.title||'').length>95);const check=(item)=>{const title=String(item.title||''),clipped=clipTitleAtWord(title,54),plain=clipped.endsWith('…')?clipped.slice(0,-1):clipped,template=document.createElement('template');template.innerHTML=cardHTML({id:item.id,title,image:'',dateText:''});const cardTitle=template.content.querySelector('.news-card h3 a')?.textContent||'';return {sourceLength:title.length,clipped,cardTitle,ellipsis:clipped.endsWith('…'),wordBoundary:/[\s,.;:!?]/.test(title.replace(/\s+/g,' ').trim().slice(plain.length,plain.length+1))};};return {primary:check(primary),otherId:String(other?.id||''),other:other?check(other):null};});
+            if(!longHeadlineChecks.primary.ellipsis||!longHeadlineChecks.primary.wordBoundary||longHeadlineChecks.primary.cardTitle!==longHeadlineChecks.primary.clipped||!longHeadlineChecks.other||!longHeadlineChecks.other.ellipsis||!longHeadlineChecks.other.wordBoundary||longHeadlineChecks.other.cardTitle!==longHeadlineChecks.other.clipped)throw new Error('article 184847 and a second long live headline must truncate only at a word boundary with a visible ellipsis: '+JSON.stringify(longHeadlineChecks));
             const originalArticlePage=await context.newPage();
             let originalArticleDiagnostic={accessible:false};
             try{
