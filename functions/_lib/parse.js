@@ -372,7 +372,7 @@ function extractArticleGalleryImages(html) {
   const articleHtml = stopAt >= 0 ? source.slice(0, stopAt) : source;
   const scopes = extractArticleTextBlocks(articleHtml).map(block => block.html);
   // COL keeps some photo galleries in a sibling image container rather than in articleText.
-  const galleryOpen = /<div\b[^>]*class=["'][^"']*(?:articleImage|articleGallery|article-gallery|articleImages|article-images|articlePhotos|article-photos|photo-gallery|gallery-container)[^"']*["'][^>]*>/gi;
+  const galleryOpen = /<div\b[^>]*class=["'][^"']*(?:articleImage|articleGallery|article-gallery|articleImages|article-images|articlePhotos|article-photos|item_gallery|photo-gallery|gallery-container)[^"']*["'][^>]*>/gi;
   let match;
   while ((match = galleryOpen.exec(articleHtml)) !== null) {
     const inner = extractDivInner(articleHtml, match.index);
