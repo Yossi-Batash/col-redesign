@@ -513,7 +513,9 @@ export function parseArticle(html, id) {
   const articleExcerpt=isDuplicateArticleTitle(excerptCandidate)?'':excerptCandidate;
   const articleImageAt=html.search(/<div\b[^>]*class=["'][^"']*\barticleImage\b/i);
   const articleHeaderAt=articleImageAt>=0?articleImageAt:(titleM?.index||0);
-  const articleHeaderHtml=html.slice(Math.max(0,articleHeaderAt-5000),Math.min(html.length,articleHeaderAt+9000));
+  const newsTopMatches=[...html.slice(0,articleHeaderAt).matchAll(/<div\b[^>]*class=["'][^"']*\bnewsTop\b[^"']*["'][^>]*>/gi)];
+  const newsTopAt=newsTopMatches.length?newsTopMatches[newsTopMatches.length-1].index:-1;
+  const articleHeaderHtml=html.slice(newsTopAt>=0?newsTopAt:Math.max(0,articleHeaderAt-5000),Math.min(html.length,articleHeaderAt+9000));
   const articleSectionMeta=[...html.matchAll(/<meta\b[^>]*>/gi)]
     .map(match=>match[0])
     .map(tag=>({key:(tag.match(/(?:property|name)=["']([^"']+)["']/i)||[])[1]||'',value:(tag.match(/content=["']([^"']+)["']/i)||[])[1]||''}))
