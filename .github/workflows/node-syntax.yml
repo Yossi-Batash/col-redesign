@@ -643,7 +643,7 @@ jobs:
               const records=await Promise.all(ids.map(async id=>{
                 const response=await fetch('/api/article?id='+id+'&fresh=1',{cache:'no-store'});
                 const article=await response.json();
-                return {id,status:response.status,title:article.title||'',categoryId:article.categoryId||null,category:article.category||null,tag:article.tag||'',related:(article.related||[]).map(item=>({id:String(item.id),title:item.title||'',categoryId:item.categoryId||null,tag:item.tag||''})),gallery:(article.gallery||[]).map(url=>String(url))};
+                return {id,status:response.status,title:article.title||'',categoryId:article.categoryId||null,category:article.category||null,tagId:article.tagId||null,tag:article.tag||'',related:(article.related||[]).map(item=>({id:String(item.id),title:item.title||'',categoryId:item.categoryId||null,tagId:item.tagId||null,tag:item.tag||''})),gallery:(article.gallery||[]).map(url=>String(url))};
               }));
               const forbiddenGalleryHashes=['8f668e1707eb6','c792d9d3f5f20','da76349b71c41','49f62599dde4e'];
               const galleryLeaks=records.map(record=>({id:record.id,hashes:forbiddenGalleryHashes.filter(hash=>record.gallery.some(url=>url.includes(hash)))}));
@@ -656,8 +656,19 @@ jobs:
             console.log('ARTICLE_RELATED_AND_GALLERY_AUDIT',JSON.stringify(articleRelatedAudit));
             if(articleRelatedAudit.records.some(record=>record.status!==200||record.related.length!==4||new Set(record.related.map(item=>item.id)).size!==4||record.related.some(item=>item.id===record.id)))throw new Error('each article must return exactly four unique related articles excluding itself: '+JSON.stringify(articleRelatedAudit));
             if(articleRelatedAudit.distinctRelatedLists<2)throw new Error('related-news lists must vary by article rather than repeat the same latest-news block: '+JSON.stringify(articleRelatedAudit));
-            if(articleRelatedAudit.records.filter(record=>record.categoryId||record.tag).length<2)throw new Error('article parser must extract category or tag metadata from the tested source articles: '+JSON.stringify(articleRelatedAudit.records.map(({id,categoryId,category,tag})=>({id,categoryId,category,tag}))));
+            const article857=articleRelatedAudit.records.find(record=>record.id==='184857'),article843=articleRelatedAudit.records.find(record=>record.id==='184843'),article847=articleRelatedAudit.records.find(record=>record.id==='184847');
+            if(article857?.categoryId!==161||article847?.categoryId!==161||!article843?.tagId||!article843?.tag)throw new Error('source category/tag metadata must be parsed: 184857 and 184847 category 161 (שמחה), 184843 source tag: '+JSON.stringify(articleRelatedAudit.records.map(({id,categoryId,category,tagId,tag})=>({id,categoryId,category,tagId,tag}))));
+            if(!article857.related.some(item=>item.categoryId===161)||!article847.related.some(item=>item.categoryId===161)||!article843.related.some(item=>item.tagId===article843.tagId))throw new Error('related stories must prioritize the same source category/tag before topic and latest fallbacks: '+JSON.stringify(articleRelatedAudit.records));
             if(articleRelatedAudit.galleryLeaks.some(item=>item.hashes.length)||articleRelatedAudit.feedStatus!==200||articleRelatedAudit.feedLeaks.length)throw new Error('recommendation images must not leak into article galleries or /api/feed: '+JSON.stringify({galleryLeaks:articleRelatedAudit.galleryLeaks,feedStatus:articleRelatedAudit.feedStatus,feedLeaks:articleRelatedAudit.feedLeaks}));
+            for(const record of articleRelatedAudit.records){
+              await page.goto(process.env.PREVIEW_URL+'/article/'+record.id,{waitUntil:'domcontentloaded',timeout:45000});
+              await page.waitForSelector('.article-wrap',{timeout:15000});
+              const renderedRelated=await page.locator('#relatedWrap a[href^="/article/"]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href').split('/').pop()));
+              if(renderedRelated.length!==4||renderedRelated.join(',')!==record.related.map(item=>item.id).join(','))throw new Error('article '+record.id+' must render the exact four related API articles: '+JSON.stringify({expected:record.related.map(item=>item.id),renderedRelated}));
+              await page.locator('#relatedWrap a[href^="/article/"]').first().click();
+              await page.waitForFunction(expected=>location.pathname==='/article/'+expected,record.related[0].id,{timeout:8000});
+              await page.waitForSelector('.article-wrap',{timeout:10000});
+            }
             const article184847=await page.evaluate(async()=>{const response=await fetch('/api/article?id=184847'),article=await response.json();return {status:response.status,title:article.title||'',bodyText:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(),bodyLength:String(article.bodyHtml||'').replace(/<[^>]+>/g,' ').trim().length,excerptLength:String(article.excerpt||'').trim().length,galleryCount:article.gallery?.length||0,image:!!article.image};});
             console.log('ARTICLE_184847_SOURCE_DIAGNOSTIC',JSON.stringify(article184847));
             await page.goto(process.env.PREVIEW_URL+'/article/184847',{waitUntil:'domcontentloaded',timeout:45000});
