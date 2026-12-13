@@ -203,7 +203,7 @@ jobs:
               };
             });
             if(desktop.layoutColumns!==2||desktop.mainWidth<1100||desktop.gridColumns!==2)throw new Error('1920px desktop layout is not a full-width two-column grid with sidebar: '+JSON.stringify(desktop));
-            if(desktop.slideCount!==1)throw new Error('homepage feed carousel must render exactly one active card per step: '+JSON.stringify(desktop));
+            if(desktop.slideCount!==3)throw new Error('1920px homepage feed carousel must show three side-by-side cards: '+JSON.stringify(desktop));
             if(desktop.slideCount>1&&desktop.uniqueSlideLinks!==desktop.slideCount)throw new Error('feed carousel repeats an article: '+JSON.stringify(desktop));
             if(desktop.slideImageCount>1&&desktop.uniqueSlideImages!==desktop.slideImageCount)throw new Error('feed carousel repeats an image/placeholder: '+JSON.stringify(desktop));
             const carouselEdges=await page.evaluate(()=>{
@@ -261,10 +261,16 @@ jobs:
             if(mobileCarouselCopy.lineClamp!=='4'||mobileCarouselCopy.height>mobileCarouselCopy.lineHeight*4+2)throw new Error('390px homepage feed carousel excerpts must clamp to four lines: '+JSON.stringify(mobileCarouselCopy));
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
+            const feedSource=await page.evaluate(async()=>{const data=await fetch('/api/feed?page=1&fresh=1').then(response=>response.json());return {ids:(data.items||[]).slice(0,28).map(item=>String(item.id)),items:data.items||[]};});
             const firstFeedId=await page.locator('#feedCarouselTrack .feed-slide').getAttribute('data-article-id');
-            if(firstFeedId!=='184847')throw new Error('feed carousel must start with newest article 184847 on the right: '+firstFeedId);
+            if(feedSource.ids.length!==28||new Set(feedSource.ids).size!==28)throw new Error('fresh /api/feed must provide exactly 28 unique articles: '+JSON.stringify({count:feedSource.ids.length,ids:feedSource.ids}));
+            if(firstFeedId!==feedSource.ids[0])throw new Error('feed carousel must start with the first fresh /api/feed article: '+JSON.stringify({firstFeedId,expected:feedSource.ids[0]}));
+            const visibleFeedIds=await page.locator('#feedCarouselTrack .feed-slide').evaluateAll(nodes=>nodes.map(node=>node.dataset.articleId));
+            if(JSON.stringify(visibleFeedIds)!==JSON.stringify(feedSource.ids.slice(0,3)))throw new Error('desktop carousel must preserve the exact API order in its first three cards: '+JSON.stringify({visibleFeedIds,expected:feedSource.ids.slice(0,3)}));
+            const initialScroll=await page.evaluate(()=>({y:scrollY,top:document.querySelector('.home-feed')?.getBoundingClientRect().top||0,height:document.querySelector('.home-feed')?.getBoundingClientRect().height||0}));
+            if(initialScroll.y>2||initialScroll.top<0||initialScroll.height<120)throw new Error('fresh homepage load must remain at the top with the full feed carousel visible: '+JSON.stringify(initialScroll));
             await page.locator('#feedCarouselTrack .feed-slide-image img').click({timeout:10000});
-            await page.waitForURL(url=>url.pathname.startsWith('/article/184847'),{timeout:10000});
+            await page.waitForURL(url=>url.pathname==='/article/'+firstFeedId,{timeout:10000});
             await page.waitForSelector('.article-wrap',{timeout:10000});
             await page.goto(process.env.PREVIEW_URL+'/',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForSelector('#feedCarouselTrack .feed-slide-link',{timeout:15000});
