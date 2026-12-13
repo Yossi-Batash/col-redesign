@@ -536,10 +536,11 @@ export function parseArticle(html, id) {
   }).find(Boolean) || '';
   const categoryInfo = categoryFromMarkup(meta.articleSection || sectionMeta);
   const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|news-tag|tag-label)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
-  const tagLinkM = html.match(/<a\b([^>]*href=["'][^"']*\/(?:tag|tags|topic|topics)\/[^"']+["'][^>]*)>([\s\S]*?)<\/a>/i);
   const dateLabelM = html.match(/>([^<>]{2,48})\s*\|\s*(?:יום\s+[א-ת]|(?:0?[1-9]|[12]\d|3[01])\.\d{1,2}\.\d{2,4})/i);
-  const rawTag = tagM ? stripTags(tagM[1]) : (tagLinkM ? stripTags(tagLinkM[2]) : (dateLabelM && !/^(?:מערכת COL|COL)$/i.test(stripTags(dateLabelM[1])) ? stripTags(dateLabelM[1]) : ''));
-  const tagUrlRaw = tagLinkM?.[1].match(/href=["']([^"']+)["']/i)?.[1] || '';
+  const rawTag = tagM ? stripTags(tagM[1]) : (dateLabelM && !/^(?:מערכת COL|COL)$/i.test(stripTags(dateLabelM[1])) ? stripTags(dateLabelM[1]) : '');
+  const tagLinkCandidates = [...html.matchAll(/<a\b([^>]*href=["'][^"']*\/(?:tag|tags|topic|topics|category|categories)\/[^"']+["'][^>]*)>([\s\S]*?)<\/a>/gi)];
+  const tagLinkM = tagLinkCandidates.find(match => rawTag && stripTags(match[2]).replace(/\s+/g,' ').trim() === rawTag.replace(/\s+/g,' ').trim()) || null;
+  const tagUrlRaw = tagLinkM?.[1].match(/href=["']([^"']+)["']/i)?.[1] || tagM?.[0].match(/href=["']([^"']+)["']/i)?.[1] || '';
   const tagUrl = tagUrlRaw ? (tagUrlRaw.startsWith('http') ? new URL(tagUrlRaw).pathname + new URL(tagUrlRaw).search : tagUrlRaw) : '';
   const tagCategory = categoryFromMarkup(rawTag);
   const resolvedCategory = categoryInfo.category ? categoryInfo : tagCategory;

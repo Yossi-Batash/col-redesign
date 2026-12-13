@@ -44,7 +44,7 @@ export async function onRequestGet(context) {
       // Prefer exact source category/tag archives, then headline/topic similarity.
       const relatedSources = [Promise.resolve(sourceItems)];
       if (article.categoryId) relatedSources.push(fetchCol(`/category/${article.categoryId}`).then(result => parseList(result.html).items).catch(() => []));
-      if (article.tagUrl && /^\/(?:tag|tags|topic|topics)\//i.test(article.tagUrl)) relatedSources.push(fetchCol(article.tagUrl).then(result => parseList(result.html).items).catch(() => []));
+      if (article.tagUrl && /^\/(?:tag|tags|topic|topics|category|categories)\//i.test(article.tagUrl)) relatedSources.push(fetchCol(article.tagUrl).then(result => parseList(result.html).items).catch(() => []));
       const relatedLists = await Promise.all(relatedSources);
       article.related = rankRelated(article, relatedLists.flat(), 4);
       return jsonResponse({ ...article, cached: false });
