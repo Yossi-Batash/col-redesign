@@ -544,7 +544,9 @@ export function parseArticle(html, id) {
     audioEmbed: resolvedAudioEmbed,
                 gallery: (() => {
       const recommendationMarkers=[...html.matchAll(/(?:נצפה\s+באתר|עוד\s+באתר|למקרה\s+שפספסתם|עוד\s+חדשות)/gi)].map(match=>match.index);
-      const gallerySource=recommendationMarkers.length?html.slice(0,Math.min(...recommendationMarkers)):html;
+      const galleryEnd=recommendationMarkers.length?Math.min(...recommendationMarkers):html.length;
+      const galleryStart=articleImageAt>=0?articleImageAt:(titleM?.index||0);
+      const gallerySource=html.slice(Math.min(galleryStart,galleryEnd),galleryEnd);
       return [...new Set([...gallerySource.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["'][^>]*>/gi)].map(match=>{const raw=decodeEntities(match[1]);return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw;}).filter(url=>/^https?:\/\//i.test(url)&&/media\.col\.org\.il/i.test(url)&&!isPromotionalArticleImage(url)&&!/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url)&&!url.toLowerCase().split('?')[0].endsWith('.gif')))];
     })(),
     media: [
