@@ -108,7 +108,7 @@ jobs:
           const uniqueRelatedLists=new Set(relatedSets.map(items=>items.map(item=>String(item.id)).join(',')));
           if(uniqueRelatedLists.size<2)fail('related article lists for the three sampled articles must be topic-dependent, not one shared latest-news list');
           if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>leakedGalleryIds.some(hash=>String(url).includes(hash)))))fail('feed article galleries contain recommendation-card images');
-          if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>!/^https:\/\/media\\.col\\.org\\.il\\//i.test(String(url)))))fail('feed gallery contains a non-COL media URL');
+          if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>!/^https:\/\/media\.col\.org\.il\//i.test(String(url)))))fail('feed gallery contains a non-COL media URL');
           console.log('RELATED_ARTICLE_DIAGNOSTICS',JSON.stringify([[184857,articleRelatedA],[184843,articleRelatedB],[184847,articleRelatedC]].map(([id,item])=>({id,title:item.title,tag:item.tag,category:item.category,categoryId:item.categoryId,related:(item.related||[]).map(x=>({id:x.id,title:x.title,tag:x.tag,category:x.category}))}))));
           console.log('FEED_GALLERY_DIAGNOSTICS',JSON.stringify({withGallery:(feed.items||[]).filter(item=>(item.gallery||[]).length).length,totalImages:(feed.items||[]).reduce((sum,item)=>sum+(item.gallery||[]).length,0),samples:(feed.items||[]).filter(item=>(item.gallery||[]).length).slice(0,8).map(item=>({id:item.id,gallery:item.gallery}))}));
           console.log('FEED_DIAGNOSTICS',JSON.stringify((feed.items||[]).map(({id,title,excerpt,city,dateText})=>({id,title,excerpt,city,dateText}))));
