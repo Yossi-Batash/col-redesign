@@ -505,17 +505,26 @@ export function parseArticle(html, id) {
     .find((value) => value.length > 55 && !isDuplicateArticleTitle(value) && !/^(?:מערכת COL|צילום:|לכתבה המלאה|תגובות|שתפו)/.test(value)) || '';
   const excerptCandidate=meta.description?decodeEntities(meta.description):(excerptM?stripTags(excerptM[1]):(bodyParts[0]?stripTags(bodyParts[0]):firstParagraph));
   const articleExcerpt=isDuplicateArticleTitle(excerptCandidate)?'':excerptCandidate;
-  const categoryInfo = categoryFromMarkup(meta.articleSection || html.match(/<meta\b[^>]*(?:property|name)=["'](?:article:section|og:section|category)["'][^>]*content=["']([^"']+)["']/i)?.[1] || '');
-  const tagM = html.match(/<(?:div|span|a)[^>]*class=["'][^"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i);
-  const tagCategory = categoryFromMarkup(tagM ? tagM[1] : '');
-  const resolvedCategory = categoryInfo.category ? categoryInfo : tagCategory;
+  const articleImageAt=html.search(/<div\\b[^>]*class=[\"'][^\"']*\\barticleImage\\b/i);
+  const articleHeaderAt=articleImageAt>=0?articleImageAt:(titleM?.index||0);
+  const articleHeaderHtml=html.slice(Math.max(0,articleHeaderAt-5000),Math.min(html.length,articleHeaderAt+9000));
+  const articleSectionMeta=[...html.matchAll(/<meta\\b[^>]*>/gi)]
+    .map(match=>match[0])
+    .map(tag=>({key:(tag.match(/(?:property|name)=[\"']([^\"']+)[\"']/i)||[])[1]||'',value:(tag.match(/content=[\"']([^\"']+)[\"']/i)||[])[1]||''}))
+    .find(item=>/^(?:article:section|og:section|category)$/i.test(item.key));
+  const categoryInfo=categoryFromMarkup([meta.articleSection||'',articleSectionMeta?.value||'',articleHeaderHtml].filter(Boolean).join(' '));
+  const tagM=articleHeaderHtml.match(/<(?:div|span|a)[^>]*class=[\"'][^\"']*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^\\"']*[\"'][^>]*>([\\s\\S]*?)<\\/(?:div|span|a)>/i)
+    ||articleHeaderHtml.match(/<a\\b[^>]*href=[\"'][^\\"']*\\/(?:category|tag|tags)\\/[^\\"']*[\"'][^>]*>([\\s\\S]*?)<\\/a>/i);
+  const tagCategory=categoryFromMarkup(tagM?tagM[1]:'');
+  const resolvedCategory=categoryInfo.category?categoryInfo:tagCategory;
+  const articleTag=tagM?stripTags(tagM[1]):(meta.articleSection?decodeEntities(meta.articleSection):resolvedCategory.category||'');
   return {
     id: Number(id),
     title: canonicalTitle,
     excerpt: articleExcerpt,
     image: Array.isArray(meta.image) ? meta.image[0] : (typeof meta.image === 'string' ? meta.image : (meta.image && meta.image.url ? meta.image.url : (imgM ? imgM[1] : null))),
     caption: capM ? stripTags(capM[1]) : '',
-    tag: tagM ? stripTags(tagM[1]) : (resolvedCategory.category || ''),
+    tag: articleTag,
     category: resolvedCategory.category,
     categoryId: resolvedCategory.categoryId,
     kind: 'news',
@@ -530,7 +539,11 @@ export function parseArticle(html, id) {
     video: resolvedVideo,
     audio: audioM ? audioM[1] : null,
     audioEmbed: resolvedAudioEmbed,
-                gallery: [...new Set([...html.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src)=["']([^"']+)["'][^>]*>/gi)].map(match => { const raw=decodeEntities(match[1]); return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw; }).filter(url => /^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url) && !isPromotionalArticleImage(url) && !/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url) && !url.toLowerCase().split('?')[0].endsWith('.gif')))],
+                gallery: (() => {
+      const recommendationMarkers=[...html.matchAll(/(?:נצפה\\s+באתר|עוד\\s+באתר|למקרה\\s+שפספסתם|עוד\\s+חדשות)/gi)].map(match=>match.index);
+      const gallerySource=recommendationMarkers.length?html.slice(0,Math.min(...recommendationMarkers)):html;
+      return [...new Set([...gallerySource.matchAll(/<(?:img|source)\\b[^>]*(?:src|data-src|data-lazy-src)=[\"']([^\\"']+)[\"'][^>]*>/gi)].map(match=>{const raw=decodeEntities(match[1]);return raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw;}).filter(url=>/^https?:\\/\\//i.test(url)&&/media\\.col\\.org\\.il/i.test(url)&&!isPromotionalArticleImage(url)&&!/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url)&&!url.toLowerCase().split('?')[0].endsWith('.gif')))];
+    })(),
     media: [
       ...[...html.matchAll(/<(?:video|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp4|webm|m3u8)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'video',url:match[1]})),
       ...[...html.matchAll(/<(?:audio|source)\b[^>]*(?:src|data-src)=["']([^"']+\.(?:mp3|m4a|aac|ogg|wav)(?:\?[^"']*)?)["']/gi)].map(match => ({type:'audio',url:match[1]})),
