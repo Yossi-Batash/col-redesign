@@ -664,7 +664,8 @@ jobs:
               await page.goto(process.env.PREVIEW_URL+'/article/'+record.id,{waitUntil:'domcontentloaded',timeout:45000});
               await page.waitForSelector('.article-wrap',{timeout:15000});
               const renderedRelated=await page.locator('#relatedWrap a[href^="/article/"]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href').split('/').pop()));
-              if(renderedRelated.length!==4||renderedRelated.join(',')!==record.related.map(item=>item.id).join(','))throw new Error('article '+record.id+' must render the exact four related API articles: '+JSON.stringify({expected:record.related.map(item=>item.id),renderedRelated}));
+              const relatedUiDebug=await page.evaluate(async id=>{const response=await fetch('/api/article?id='+id,{cache:'no-store'}),data=await response.json();return {apiStatus:response.status,apiRelated:(data.related||[]).map(item=>String(item.id)),wrapExists:!!document.querySelector('#relatedWrap'),wrapHtml:document.querySelector('#relatedWrap')?.innerHTML.slice(0,1800)||'',heading:document.querySelector('.article-head h1')?.textContent||''};},record.id);
+              if(renderedRelated.length!==4||renderedRelated.join(',')!==record.related.map(item=>item.id).join(','))throw new Error('article '+record.id+' must render the exact four related API articles: '+JSON.stringify({expected:record.related.map(item=>item.id),renderedRelated,relatedUiDebug}));
               await page.locator('#relatedWrap a[href^="/article/"]').first().click();
               await page.waitForFunction(expected=>location.pathname==='/article/'+expected,record.related[0].id,{timeout:8000});
               await page.waitForSelector('.article-wrap',{timeout:10000});
