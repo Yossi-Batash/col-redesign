@@ -240,13 +240,14 @@ jobs:
             if(desktopCarouselGeometry.display!=='flex'||desktopCarouselGeometry.rects.length!==3||Math.max(...desktopCarouselGeometry.rects.map(r=>r.y))-Math.min(...desktopCarouselGeometry.rects.map(r=>r.y))>3||desktopCarouselGeometry.rects.some(r=>r.width<desktopCarouselGeometry.viewportWidth*.28||r.width>desktopCarouselGeometry.viewportWidth*.38)||new Set(desktopCarouselGeometry.rects.map(r=>Math.round(r.x))).size!==3)throw new Error('1920px feed cards must be three equal-width cards aligned on one horizontal row: '+JSON.stringify(desktopCarouselGeometry));
             if(!desktopCarouselGeometry.transition.includes('transform'))throw new Error('desktop feed track must have a transform transition: '+JSON.stringify(desktopCarouselGeometry));
             const desktopTouchViewport=await page.locator('#feedCarouselViewport').evaluate(node=>Math.round(node.getBoundingClientRect().width));
+            const desktopDotCount=await page.locator('[data-feed-dot]').count();
             const desktopSwipeStart=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
             await touchSwipe(.72,.28);
             const desktopSwipeLeft=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
-            if(desktopSwipeLeft!==(desktopSwipeStart-1+desktop.slideCount)%desktop.slideCount)throw new Error('real desktop touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeLeft,count:desktop.slideCount,trace:await page.evaluate(()=>({events:window.__feedTouchTrace||[],bounds:window.__feedTouchBounds}))}));
+            if(desktopSwipeLeft!==(desktopSwipeStart-1+desktopDotCount)%desktopDotCount)throw new Error('real desktop touch swipe left must move exactly one card to the previous/right-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeLeft,count:desktopDotCount,trace:await page.evaluate(()=>({events:window.__feedTouchTrace||[],bounds:window.__feedTouchBounds}))}));
             await touchSwipe(.28,.72);
             const desktopSwipeRight=Number(await page.locator('[data-feed-dot].active').getAttribute('data-feed-dot'));
-            if(desktopSwipeRight!==(desktopSwipeStart+1)%desktop.slideCount)throw new Error('real desktop touch swipe right must move exactly one card to the next/left-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeRight,count:desktop.slideCount}));
+            if(desktopSwipeRight!==(desktopSwipeStart+1)%desktopDotCount)throw new Error('real desktop touch swipe right must move exactly one card to the next/left-hand article: '+JSON.stringify({desktopSwipeStart,desktopSwipeRight,count:desktop.slideCount}));
             await page.locator('[data-feed-dot="0"]').click();
             const desktopTrackBefore=await page.locator('#feedCarouselTrack').evaluate(node=>node.dataset.carouselArticleId);
             await page.locator('[data-feed-next]').click();
