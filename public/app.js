@@ -238,7 +238,7 @@ async function wireFeedCarousel(items){
   if(disposed||window.__colFeedController!==controller)return;
   const count=visibleCount(),visible=Array.from({length:count},(_,slot)=>slides[(index+slot)%slides.length]);
   track.innerHTML=visible.map((item,slot)=>feedSlotMarkup(item,slot,slot===0?imageIndex:0)).join('');
-  track.style.setProperty('transition','none','important');
+  if(direction)track.style.setProperty('transition','none','important');else track.style.removeProperty('transition');
   const shift=(100/count).toFixed(3)+'%';track.style.setProperty('transform',direction?(direction>0?'translateX('+shift+')':'translateX(-'+shift+')'):'translateX(0)','important');
   const imgs=[...track.querySelectorAll('.feed-slide-image img')];
   imgs.forEach(img=>{const mark=()=>img.parentElement?.classList.add('is-loaded');if(img.complete&&img.naturalWidth)mark();else img.addEventListener('load',mark,{once:true});});
