@@ -7,9 +7,9 @@ import { CATEGORIES } from './categories.js';
 
 function categoryFromMarkup(markup = '') {
   const source = String(markup);
-  const idMatches = [...source.matchAll(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\d+)|\/category\/(\d+)(?:[&#"'\s/?]|$)|[?&]id=(\d+)(?:[&#"'\s]|$)/gi)];
+  const idMatches = [...source.matchAll(/(?:data-category(?:-id)?|data-cat|category_id)=["']?(\d+)|\/category\/(\d+)(?:[&#"'\s/?]|$)/gi)];
   const idMatch = idMatches[idMatches.length - 1];
-  const categoryId = idMatch ? Number(idMatch[1] || idMatch[2] || idMatch[3]) : null;
+  const categoryId = idMatch ? Number(idMatch[1] || idMatch[2]) : null;
   if (categoryId && CATEGORIES[categoryId]) return { categoryId, category: CATEGORIES[categoryId] };
   const candidates = [];
   if (!source.includes('<')) candidates.push(source);
@@ -18,11 +18,14 @@ function categoryFromMarkup(markup = '') {
     const value = (tag.match(/content=["']([^"']+)["']/i) || [])[1] || '';
     if (/^(?:article:section|og:section|category|news_keywords)$/i.test(key) && value) candidates.push(stripTags(value));
   }
-  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^"]*["'][^>]*>([\s\S]*?)<\/(?:a|span|div|p)>/gi;
+  const labelRe = /<(?:a|span|div|p)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag|editorName)[^"]*["'][^>]*>([\s\S]*?)<\/(?:a|span|div|p)>/gi;
   let match;
   while ((match = labelRe.exec(source))) candidates.push(stripTags(match[1]));
+  const aliases = { 'שמחה': 161, 'שמחות': 161, 'שמחות אנ״ש': 161, 'חב״ד בישראל': 2, 'חב״ד בעולם': 1, 'כינוסים ואירועים': 160, 'קהילות': 152, 'בחצרות קדשינו': 168, 'יוצאים לשליחות': 132, 'נשות חב״ד': 166, 'ברוך דיין האמת': 165, 'בעולם החרדי': 3, 'חדשות כלליות': 158, 'לילדים': 172, 'רדיו COL': 173 };
   for (const candidate of candidates) {
     const normalized = candidate.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
+    const aliasId = aliases[normalized];
+    if (aliasId && CATEGORIES[aliasId]) return { categoryId: aliasId, category: CATEGORIES[aliasId] };
     for (const [id, name] of Object.entries(CATEGORIES)) {
       const expected = name.normalize('NFKC').replace(/[״”“"]/g, '"').replace(/[׳’']/g, "'").replace(/\s+/g, ' ').trim();
       if (normalized === expected) return { categoryId: Number(id), category: name };
@@ -515,12 +518,16 @@ export function parseArticle(html, id) {
     .map(match=>match[0])
     .map(tag=>({key:(tag.match(/(?:property|name)=["']([^"']+)["']/i)||[])[1]||'',value:(tag.match(/content=["']([^"']+)["']/i)||[])[1]||''}))
     .find(item=>/^(?:article:section|og:section|category)$/i.test(item.key));
-  const categoryInfo=categoryFromMarkup([meta.articleSection||'',articleSectionMeta?.value||'',articleHeaderHtml].filter(Boolean).join(' '));
-  const tagM=articleHeaderHtml.match(/<(?:div|span|a)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^"]*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i)
-    ||articleHeaderHtml.match(/<a\b[^>]*href=["'][^"']*\/(?:category|tag|tags)\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
+  const editorNameM=articleHeaderHtml.match(/<span\b[^>]*class=["'][^"']*\beditorName\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
+  const editorCategoryLabel=editorNameM?stripTags(editorNameM[1]):'';
+  const categoryInfo=categoryFromMarkup([meta.articleSection||'',articleSectionMeta?.value||'',articleHeaderHtml,editorCategoryLabel].filter(Boolean).join(' '));
+  const tagLinkM=articleHeaderHtml.match(/<a\b[^>]*href=["'][^"']*\/tags\?[^"']*\bid=(\d+)[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
+  const tagM=tagLinkM?null:(articleHeaderHtml.match(/<(?:div|span|a)[^>]*class=["'][^"]*(?:newsBranding|image_branding|articleCategory|article-category|news-category|category-label|category_name|article-tag|articleTag)[^"]*["'][^>]*>([\s\S]*?)<\/(?:div|span|a)>/i)
+    ||articleHeaderHtml.match(/<a\b[^>]*href=["'][^"']*\/(?:category|tag|tags)\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/i));
   const tagCategory=categoryFromMarkup(tagM?tagM[1]:'');
   const resolvedCategory=categoryInfo.category?categoryInfo:tagCategory;
-  const articleTag=tagM?stripTags(tagM[1]):(meta.articleSection?decodeEntities(meta.articleSection):resolvedCategory.category||'');
+  const articleTag=tagLinkM?stripTags(tagLinkM[2]):(tagM?stripTags(tagM[1]):(resolvedCategory.category?editorCategoryLabel:''));
+  const tagId=tagLinkM?Number(tagLinkM[1]):null;
   return {
     id: Number(id),
     title: canonicalTitle,
@@ -528,6 +535,7 @@ export function parseArticle(html, id) {
     image: Array.isArray(meta.image) ? meta.image[0] : (typeof meta.image === 'string' ? meta.image : (meta.image && meta.image.url ? meta.image.url : (imgM ? imgM[1] : null))),
     caption: capM ? stripTags(capM[1]) : '',
     tag: articleTag,
+    tagId,
     category: resolvedCategory.category,
     categoryId: resolvedCategory.categoryId,
     kind: 'news',
