@@ -204,6 +204,20 @@ jobs:
             });
             if(desktop.layoutColumns!==2||desktop.mainWidth<1100||desktop.gridColumns!==2)throw new Error('1920px desktop layout is not a full-width two-column grid with sidebar: '+JSON.stringify(desktop));
             if(desktop.slideCount!==3)throw new Error('1920px homepage feed carousel must show three side-by-side cards: '+JSON.stringify(desktop));
+            const desktopCarouselGeometry=await page.evaluate(()=>{
+              const track=document.querySelector('#feedCarouselTrack'),viewport=document.querySelector('#feedCarouselViewport');
+              const cards=[...(track?.querySelectorAll(':scope > .feed-slide')||[])],rects=cards.map(card=>{const r=card.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};});
+              const style=track?getComputedStyle(track):null;
+              return {display:style?.display||'',flexDirection:style?.flexDirection||'',transition:style?.transition||'',transform:style?.transform||'',viewportWidth:viewport?.getBoundingClientRect().width||0,rects};
+            });
+            if(desktopCarouselGeometry.display!=='flex'||desktopCarouselGeometry.rects.length!==3||Math.max(...desktopCarouselGeometry.rects.map(r=>r.y))-Math.min(...desktopCarouselGeometry.rects.map(r=>r.y))>3||desktopCarouselGeometry.rects.some(r=>r.width<desktopCarouselGeometry.viewportWidth*.28||r.width>desktopCarouselGeometry.viewportWidth*.38)||new Set(desktopCarouselGeometry.rects.map(r=>Math.round(r.x))).size!==3)throw new Error('1920px feed cards must be three equal-width cards aligned on one horizontal row: '+JSON.stringify(desktopCarouselGeometry));
+            if(!desktopCarouselGeometry.transition.includes('transform'))throw new Error('desktop feed track must have a transform transition: '+JSON.stringify(desktopCarouselGeometry));
+            const desktopTrackBefore=await page.locator('#feedCarouselTrack').evaluate(node=>node.dataset.carouselArticleId);
+            await page.locator('[data-feed-next]').click();
+            await page.waitForTimeout(110);
+            const desktopMotion=await page.locator('#feedCarouselTrack').evaluate(node=>({transform:getComputedStyle(node).transform,transition:getComputedStyle(node).transition,first:node.dataset.carouselArticleId}));
+            if(desktopMotion.first===desktopTrackBefore||desktopMotion.transform==='none'||desktopMotion.transform==='matrix(1, 0, 0, 1, 0, 0)')throw new Error('desktop next step must visibly animate the track by one card: '+JSON.stringify({desktopTrackBefore,desktopMotion}));
+            await page.waitForTimeout(450);
             if(desktop.slideCount>1&&desktop.uniqueSlideLinks!==desktop.slideCount)throw new Error('feed carousel repeats an article: '+JSON.stringify(desktop));
             if(desktop.slideImageCount>1&&desktop.uniqueSlideImages!==desktop.slideImageCount)throw new Error('feed carousel repeats an image/placeholder: '+JSON.stringify(desktop));
             const carouselEdges=await page.evaluate(()=>{
