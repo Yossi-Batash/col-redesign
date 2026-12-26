@@ -7,6 +7,68 @@ const nav = $('#mainNav');
 const strip = $('#catStrip');
 const footerCats = $('#footerCats');
 
+const IMAGE_PROXY_PREFIX = '/api/img?url=';
+const APPROVED_IMAGE_HOSTS = new Set(['media.col.org.il','col.org.il','lh3.googleusercontent.com','collive.com']);
+
+function imageProxySource(raw) {
+  const value=String(raw||'').trim();
+  if(!value||value.startsWith(IMAGE_PROXY_PREFIX)||value.startsWith('data:')||value.startsWith('blob:'))return value;
+  if(value.startsWith('/')&&!value.startsWith('//')&&!value.startsWith('/files/'))return value;
+  try{
+    const url=new URL(value,'https://col.org.il/');
+    if(url.protocol==='http:'&&APPROVED_IMAGE_HOSTS.has(url.hostname.toLowerCase()))url.protocol='https:';
+    if(url.protocol!=='https:'||!APPROVED_IMAGE_HOSTS.has(url.hostname.toLowerCase())||url.username||url.password||(url.port&&url.port!=='443'))return value;
+    url.hash='';
+    return IMAGE_PROXY_PREFIX+encodeURIComponent(url.href);
+  }catch{return value;}
+}
+
+function originalImageSource(image) {
+  try{
+    const source=new URL(image.getAttribute('src')||image.src,location.href);
+    return source.pathname==='/api/img'?source.searchParams.get('url')||'':'';
+  }catch{return '';}
+}
+
+function prepareImageElement(image) {
+  if(!(image instanceof HTMLImageElement))return;
+  image.referrerPolicy='no-referrer';
+  image.setAttribute('referrerpolicy','no-referrer');
+  if(image.dataset.imageFallback==='1')return;
+  const current=image.getAttribute('src')||'';
+  if(!current)return;
+  const proxied=imageProxySource(current);
+  if(proxied&&proxied!==current){
+    image.dataset.imageOriginal=current;
+    image.setAttribute('src',proxied);
+  }
+}
+
+document.addEventListener('error',event=>{
+  const image=event.target;
+  if(!(image instanceof HTMLImageElement))return;
+  image.referrerPolicy='no-referrer';
+  if(image.dataset.imageFallback==='1')return;
+  const original=originalImageSource(image);
+  if(!original)return;
+  image.dataset.imageFallback='1';
+  image.src=original;
+},true);
+
+const imageObserver=new MutationObserver(records=>{
+  for(const record of records){
+    if(record.type==='attributes'){prepareImageElement(record.target);continue;}
+    for(const node of record.addedNodes){
+      if(node instanceof HTMLImageElement)prepareImageElement(node);
+      else if(node.querySelectorAll)node.querySelectorAll('img').forEach(prepareImageElement);
+    }
+  }
+});
+if(document.documentElement){
+  document.querySelectorAll('img').forEach(prepareImageElement);
+  imageObserver.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
+}
+
 const esc = (s = '') =>
   s.replace(/קריית מלאכי/g, 'קרית מלאכי').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
 
@@ -113,7 +175,7 @@ function wireMazalShidduch(items){
  const root=$('.mazal-shidduch-widget');if(!root)return;
  const list=(items||[]).filter(item=>item.type==='shidduch'&&item.image);if(!list.length)return;
  if(root.__mazalController)root.__mazalController.destroy();
- list.forEach(item=>{const image=new Image();image.decoding='async';image.src=item.image;});
+ list.forEach(item=>{const image=new Image();image.decoding='async';image.src=imageProxySource(item.image);});
  let index=0;
  const draw=()=>{const item=list[index],img=root.querySelector('[data-mazal-image]'),open=root.querySelector('[data-mazal-open]');if(img){img.src=item.image;img.dataset.cardIndex=String(index);img.dataset.cardId=String(item.id||index);img.alt='כרטיס שידוכים '+(index+1);}if(open)open.dataset.cardId=String(item.id||index);root.dataset.currentCardIndex=String(index);root.querySelectorAll('[data-mazal-dot]').forEach((dot,i)=>dot.classList.toggle('active',i===index));};
  const move=delta=>{index=(index+delta+list.length)%list.length;draw();};
@@ -228,8 +290,8 @@ async function wireFeedCarousel(items){
   if(loaded.has(url)){resolve(true);return;}
   const image=new Image();image.decoding='async';
   image.onload=()=>{loaded.add(url);resolve(true);};
-  image.onerror=()=>{failed.add(url);resolve(false);};
-  image.src=url;
+  image.onerror=()=>{const fallback=originalImageSource(image);if(fallback&&image.dataset.imageFallback!=='1'){image.dataset.imageFallback='1';image.src=fallback;return;}failed.add(url);resolve(false);};
+  image.src=imageProxySource(url);
  });
  const prepare=async()=>{await Promise.all(slides.map(async item=>{const urls=feedItemImages(item),results=await Promise.all(urls.map(url=>preload(url)));const valid=urls.filter((_,i)=>results[i]);item.image=valid[0]||'';item.gallery=valid.slice(1);}));};
  const visibleCount=()=>window.matchMedia('(min-width: 901px)').matches?3:1;
@@ -676,7 +738,7 @@ async function renderShluchimStory(selectedId=''){
   const selectedById=requested?items.findIndex(item=>String(item.id)===requested):-1;
   const selectedByNumber=requested?items.findIndex(item=>String(item.number||'')===requested):-1;
   const initial=selectedById>=0?selectedById:(selectedByNumber>=0?selectedByNumber:0);
-  app.innerHTML='<section class="story-feed-page"><header class="story-feed-top"><a class="story-feed-logo" href="/" aria-label="דף הבית"><img src="https://col.org.il/files/website/img/col/logo_temp.jpg" alt="COL"></a><span class="story-feed-counter" id="storyFeedCounter">'+(initial+1)+' / '+items.length+'</span><button class="story-feed-prev" type="button" aria-label="הפרק הקודם">‹</button><button class="story-feed-next" type="button" aria-label="הפרק הבא">›</button><button type="button" class="story-feed-view-large" data-story-view-large>צפייה בגדול</button><a class="story-feed-back" href="/">← חזרה</a></header><nav class="story-episode-nav" aria-label="ניווט בין פרקים">'+items.map((item,index)=>'<button type="button" data-story-jump="'+index+'" class="'+(index===initial?'active':'')+'" aria-label="פרק '+esc(String(item.number||index+1))+'"><img src="'+esc(item.image||'')+'" alt="" loading="'+(index<4?'eager':'lazy')+'"'+(index<4?' fetchpriority="high"':'')+' decoding="async"><span>פרק '+esc(String(item.number||index+1))+'</span></button>').join('')+'</nav><div class="story-feed-scroll" id="storyFeedScroll">'+items.map((item,index)=>'<article class="story-feed-item" data-story-index="'+index+'">'+(item.video&&/\.(?:mp4|webm)(?:[?#]|$)/i.test(item.video)?'<video src="'+esc(item.video)+'" muted playsinline loop preload="metadata"></video>':item.video?'<video data-hls-src="'+esc(item.video)+'" muted playsinline loop preload="metadata"></video>':(item.image?'<img src="'+esc(item.image)+'" alt="">':''))+'<div class="story-feed-caption"><span>'+esc(item.city||'שלוחים סטורי')+' · פרק '+esc(String(item.number||index+1))+'</span><h2>'+esc(item.title||'')+'</h2><a href="'+esc(item.url||'/article/'+item.id)+'">לכתבה המלאה ←</a></div></article>').join('')+'</div></section>';
+  app.innerHTML='<section class="story-feed-page"><header class="story-feed-top"><a class="story-feed-logo" href="/" aria-label="דף הבית"><img src="'+imageProxySource('https://col.org.il/files/website/img/col/logo_temp.jpg')+'" alt="COL"></a><span class="story-feed-counter" id="storyFeedCounter">'+(initial+1)+' / '+items.length+'</span><button class="story-feed-prev" type="button" aria-label="הפרק הקודם">‹</button><button class="story-feed-next" type="button" aria-label="הפרק הבא">›</button><button type="button" class="story-feed-view-large" data-story-view-large>צפייה בגדול</button><a class="story-feed-back" href="/">← חזרה</a></header><nav class="story-episode-nav" aria-label="ניווט בין פרקים">'+items.map((item,index)=>'<button type="button" data-story-jump="'+index+'" class="'+(index===initial?'active':'')+'" aria-label="פרק '+esc(String(item.number||index+1))+'"><img src="'+esc(item.image||'')+'" alt="" loading="'+(index<4?'eager':'lazy')+'"'+(index<4?' fetchpriority="high"':'')+' decoding="async"><span>פרק '+esc(String(item.number||index+1))+'</span></button>').join('')+'</nav><div class="story-feed-scroll" id="storyFeedScroll">'+items.map((item,index)=>'<article class="story-feed-item" data-story-index="'+index+'">'+(item.video&&/\.(?:mp4|webm)(?:[?#]|$)/i.test(item.video)?'<video src="'+esc(item.video)+'" muted playsinline loop preload="metadata"></video>':item.video?'<video data-hls-src="'+esc(item.video)+'" muted playsinline loop preload="metadata"></video>':(item.image?'<img src="'+esc(item.image)+'" alt="">':''))+'<div class="story-feed-caption"><span>'+esc(item.city||'שלוחים סטורי')+' · פרק '+esc(String(item.number||index+1))+'</span><h2>'+esc(item.title||'')+'</h2><a href="'+esc(item.url||'/article/'+item.id)+'">לכתבה המלאה ←</a></div></article>').join('')+'</div></section>';
   app.querySelectorAll('.story-feed-item').forEach((card,index)=>{const media=card.querySelector('video, img');if(media){media.setAttribute('role','button');media.setAttribute('tabindex','0');media.setAttribute('aria-label','צפייה בפרק בגדול');let pointerStart=null,suppressClick=false,resetClickGuard=null;media.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse'&&event.button!==0)return;pointerStart={x:event.clientX,y:event.clientY};suppressClick=false;try{media.setPointerCapture(event.pointerId);}catch{}},{passive:true});media.addEventListener('pointerup',event=>{if(!pointerStart)return;const dx=event.clientX-pointerStart.x,dy=event.clientY-pointerStart.y;pointerStart=null;if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){suppressClick=true;goTo(activeIndex+(dx<0?1:-1));clearTimeout(resetClickGuard);resetClickGuard=setTimeout(()=>{suppressClick=false;},500);}else if(Math.abs(dx)>10||Math.abs(dy)>10){suppressClick=true;clearTimeout(resetClickGuard);resetClickGuard=setTimeout(()=>{suppressClick=false;},500);}},{passive:true});media.addEventListener('pointercancel',()=>{pointerStart=null;suppressClick=true;clearTimeout(resetClickGuard);resetClickGuard=setTimeout(()=>{suppressClick=false;},500);},{passive:true});media.addEventListener('click',event=>{if(suppressClick){event.preventDefault();event.stopPropagation();return;}openStoryModal(items,index);});media.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openStoryModal(items,index);}});}});
   const scroller=$('#storyFeedScroll'),cards=[...scroller.querySelectorAll('.story-feed-item')],episodeRail=app.querySelector('.story-episode-nav');
   let activeIndex=initial;
