@@ -253,7 +253,7 @@ async function loadTicker() {
 }
 
 /* ---------- home ---------- */
-function feedItemImages(item){const clean=url=>String(url||'').split('#')[0].split('?')[0].toLowerCase();const primary=String(item.image||'');return [...new Map([primary,...(item.gallery||[])].filter(Boolean).map(url=>[clean(url),url])).values()];}
+function feedItemImages(item){const clean=url=>{try{const parsed=new URL(String(url||''),location.href),source=parsed.pathname==='/api/img'?parsed.searchParams.get('url')||url:url;return String(source).split('#')[0].split('?')[0].toLowerCase();}catch{return String(url||'').split('#')[0].split('?')[0].toLowerCase();}};const primary=String(item.image||'');return [...new Map([primary,...(item.gallery||[])].filter(Boolean).map(url=>[clean(url),url])).values()];}
 function feedSlotMarkup(item,slot,imageIndex=0){
  const images=feedItemImages(item),image=images[imageIndex]||item.image||'';
  const when=item.datePublished?relTime(item.datePublished):(String(item.dateText||'').match(/לפני|אתמול|עכשיו/)?item.dateText:(displayHebrewDate(item.dateText)||''));
