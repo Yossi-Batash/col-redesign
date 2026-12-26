@@ -28,7 +28,10 @@ function imageFrom(block) {
   const raw=candidates.find(value=>!/(?:share_arrow_close|share_arrow|sprite|placeholder|blank\.gif|logo|banners?_payed|whats?app|wa[_-]?logo|advert|promo)/i.test(value)&&!/^data:image/i.test(value));
   if(!raw)return null;
   const src=raw.startsWith('//')?'https:'+raw:raw.startsWith('/')?ORIGIN+raw:raw;
-  return /^https?:\/\//i.test(src)?src:null;
+  try {
+    const host=new URL(src).hostname.toLowerCase();
+    return ['media.col.org.il','col.org.il','lh3.googleusercontent.com','collive.com'].includes(host)?src:null;
+  } catch { return null; }
 }
 
 
