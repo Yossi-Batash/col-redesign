@@ -17,7 +17,7 @@ function imageProxySource(raw) {
   try{
     const url=new URL(value,'https://col.org.il/');
     if(url.protocol==='http:'&&APPROVED_IMAGE_HOSTS.has(url.hostname.toLowerCase()))url.protocol='https:';
-    if(url.protocol!=='https:'||!APPROVED_IMAGE_HOSTS.has(url.hostname.toLowerCase())||url.username||url.password||(url.port&&url.port!=='443'))return /^https?:|^\\/\\//i.test(value)?'':value;
+    if(url.protocol!=='https:'||!APPROVED_IMAGE_HOSTS.has(url.hostname.toLowerCase())||url.username||url.password||(url.port&&url.port!=='443'))return (value.startsWith('http://')||value.startsWith('https://')||value.startsWith('//'))?'':value;
     url.hash='';
     return IMAGE_PROXY_PREFIX+encodeURIComponent(url.href);
   }catch{return value;}
