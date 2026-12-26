@@ -206,7 +206,7 @@ export function parseSwiperFeedSlides(html) {
     const nearestDate=dateMatches.map(value=>({index:value.index,text:value[0]})).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
     const imageMatches=[...context.matchAll(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original|src)=["']([^"']+)["'][^>]*>/gi)];
     const nearestImage=imageMatches.map(value=>({index:value.index,url:value[1]}))
-      .filter(value=>/media\.col\.org\.il|\/files\/uploads\//i.test(value.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(value.url))
+      .filter(value=>/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com|\/files\/uploads\/)/i.test(value.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(value.url))
       .sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
     let image=item.image||nearestImage?.url||'';
     if(image.startsWith('//'))image='https:'+image;else if(image.startsWith('/'))image=ORIGIN+image;
@@ -236,7 +236,7 @@ export function parseFlashList(html) {
     const contextStart=Math.max(0,match.index-2200),contextEnd=Math.min(top.length,re.lastIndex+1600);
     const context=top.slice(contextStart,contextEnd);
     const imageTags=[...context.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/gi)];
-    const nearest=imageTags.map(item=>({index:item.index,url:item[1]})).filter(item=>/media\.col\.org\.il|\/files\/uploads\//i.test(item.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite)/i.test(item.url)).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
+    const nearest=imageTags.map(item=>({index:item.index,url:item[1]})).filter(item=>/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com|\/files\/uploads\/)/i.test(item.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite)/i.test(item.url)).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
     let image=nearest?.url||'';
     if(image.startsWith('//'))image='https:'+image;else if(image.startsWith('/'))image=ORIGIN+image;
     if(!/^https?:\/\//i.test(image))continue;
