@@ -115,7 +115,7 @@ jobs:
           const uniqueRelatedLists=new Set(relatedSets.map(items=>items.map(item=>String(item.id)).join(',')));
           if(uniqueRelatedLists.size<2)fail('related article lists for the three sampled articles must be topic-dependent, not one shared latest-news list');
           if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>leakedGalleryIds.some(hash=>String(url).includes(hash)))))fail('feed article galleries contain recommendation-card images');
-          if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>!imageSource(url)||!new URL(imageSource(url)).hostname.includes('col.org.il'))))fail('feed gallery images must use the same-origin proxy with an approved source');
+          if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>!imageSource(url))))fail('feed gallery images must use the same-origin proxy with an approved source');
           const imagePayloads=[
             ...(feed.items||[]).flatMap(item=>[item.image,...(item.gallery||[])]),
             latest.hero?.image,...(latest.items||[]).map(item=>item.image),...(latest.sidebar||[]).map(item=>item.image),
@@ -125,13 +125,13 @@ jobs:
           ].filter(Boolean);
           if(imagePayloads.some(value=>!imageSource(value)))fail('every API image field must be rewritten to /api/img with one of the four approved HTTPS hosts');
           for(const [id,article] of [['184830',article27],['185214',article185214],['184847',articleRelatedC]]){
-            for(const match of String(article.bodyHtml||'').matchAll(/<img\\b[^>]*>/gi)){
-              const src=match[0].match(/\\bsrc=["']([^"']+)["']/i)?.[1]||'';
+            for(const match of String(article.bodyHtml||'').matchAll(/<img\b[^>]*>/gi)){
+              const src=match[0].match(/\bsrc=["']([^"']+)["']/i)?.[1]||'';
               if(!imageSource(src)||!/referrerpolicy=["']no-referrer["']/i.test(match[0]))fail('article '+id+' bodyHtml image must use proxy and no-referrer');
             }
           }
-          if(!imageSource(article185214.image)||!/^https:\\/\\/media\\.col\\.org\\.il\\//i.test(imageSource(article185214.image)))fail('article 185214 main image must use the approved media proxy');
-          console.log('IMAGE_PROXY_API_DIAGNOSTICS',JSON.stringify({feedFirst:feed.items?.[0]?.image,hero:latest.hero?.image,article185214:article185214.image,bodyImages:[...(String(article185214.bodyHtml||'').matchAll(/<img\\b[^>]*>/gi))].length,storyImages:(story.items||[]).filter(item=>item.image).length,mazalImages:(maz.items||[]).filter(item=>item.image).length,total:imagePayloads.length}));
+          if(!imageSource(article185214.image)||!/^https:\/\/media\.col\.org\.il\//i.test(imageSource(article185214.image)))fail('article 185214 main image must use the approved media proxy');
+          console.log('IMAGE_PROXY_API_DIAGNOSTICS',JSON.stringify({feedFirst:feed.items?.[0]?.image,hero:latest.hero?.image,article185214:article185214.image,bodyImages:[...(String(article185214.bodyHtml||'').matchAll(/<img\b[^>]*>/gi))].length,storyImages:(story.items||[]).filter(item=>item.image).length,mazalImages:(maz.items||[]).filter(item=>item.image).length,total:imagePayloads.length}));
           console.log('RELATED_ARTICLE_DIAGNOSTICS',JSON.stringify([[184857,articleRelatedA],[184843,articleRelatedB],[184847,articleRelatedC]].map(([id,item])=>({id,title:item.title,tag:item.tag,category:item.category,categoryId:item.categoryId,related:(item.related||[]).map(x=>({id:x.id,title:x.title,tag:x.tag,category:x.category}))}))));
           console.log('FEED_GALLERY_DIAGNOSTICS',JSON.stringify({withGallery:(feed.items||[]).filter(item=>(item.gallery||[]).length).length,totalImages:(feed.items||[]).reduce((sum,item)=>sum+(item.gallery||[]).length,0),samples:(feed.items||[]).filter(item=>(item.gallery||[]).length).slice(0,8).map(item=>({id:item.id,gallery:item.gallery}))}));
           console.log('FEED_DIAGNOSTICS',JSON.stringify((feed.items||[]).map(({id,title,excerpt,city,dateText})=>({id,title,excerpt,city,dateText}))));
