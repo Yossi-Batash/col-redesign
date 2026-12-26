@@ -257,7 +257,7 @@ function candidateBlocks(html, markers) {
 export function parseMazlat(html) {
   const candidates=candidateBlocks(html,['מזל טוב ל','מזל טוב לחתן','מזל טוב להולדת','בקשרי השידוכין','בקשרי שידוכין','נולדו','הולדת']).sort((a,b)=>a.index-b.index);
   const imageKey=value=>String(value||'').split(/[?#]/)[0].toLowerCase();
-  const imageLinks=[...html.matchAll(/(?:https?:)?\/\/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com)\/[^"'()<>\\s]+\.(?:jpe?g|png|webp)(?:\?[^"'()<>\\s]*)?/gi)]
+  const imageLinks=[...html.matchAll(/(?:https?:)?\/\/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com)\/[^"'()<>\s]+\.(?:jpe?g|png|webp)(?:\?[^"'()<>\s]*)?/gi)]
     .map(match=>({index:match.index,url:match[0].startsWith('//')?'https:'+match[0]:match[0]}))
     .filter((item,index,all)=>all.findIndex(other=>imageKey(other.url)===imageKey(item.url))===index)
     .sort((x,y)=>x.index-y.index);
