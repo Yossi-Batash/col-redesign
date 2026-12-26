@@ -15,9 +15,6 @@ export function normalizeApprovedImageUrl(raw) {
   if (!value || value.startsWith('data:') || value.startsWith('blob:')) return null;
   try {
     const url = new URL(value, 'https://col.org.il/');
-    if (url.protocol === 'http:' && APPROVED_IMAGE_HOSTS.has(url.hostname.toLowerCase())) {
-      url.protocol = 'https:';
-    }
     if (url.protocol !== 'https:' || !APPROVED_IMAGE_HOSTS.has(url.hostname.toLowerCase())) return null;
     if (url.username || url.password || (url.port && url.port !== '443')) return null;
     url.hash = '';
@@ -28,7 +25,17 @@ export function normalizeApprovedImageUrl(raw) {
 }
 
 export function imageProxyUrl(raw) {
-  const url = normalizeApprovedImageUrl(raw);
+  let source = String(raw || '').trim().replace(/&amp;/g, '&').replace(/&#38;/g, '&');
+  try {
+    const parsed = new URL(source, 'https://col.org.il/');
+    if (parsed.protocol === 'http:' && APPROVED_IMAGE_HOSTS.has(parsed.hostname.toLowerCase())) {
+      parsed.protocol = 'https:';
+      source = parsed.href;
+    }
+  } catch {
+    return '';
+  }
+  const url = normalizeApprovedImageUrl(source);
   return url ? '/api/img?url=' + encodeURIComponent(url.href) : '';
 }
 
