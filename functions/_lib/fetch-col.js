@@ -1,3 +1,4 @@
+import { rewriteImageData } from './image-proxy.js';
 // Fetch COL HTML without per-source or per-article cache operations.
 const ORIGIN = 'https://col.org.il';
 const UA = 'COL-Proxy/1.0';
@@ -21,7 +22,7 @@ export async function fetchCol(path) {
 export async function cachedEndpoint(context, build, ttl = 60) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const cacheUrl = new URL(context.request.url);
-  cacheUrl.searchParams.set('__cache_version', 'col-round-8');
+  cacheUrl.searchParams.set('__cache_version', 'col-image-proxy-1');
   const freshRequest=cacheUrl.searchParams.has('fresh');
   const request = new Request(cacheUrl.toString(), { method: 'GET' });
   if (cache && !freshRequest) {
@@ -42,7 +43,7 @@ export async function cachedEndpoint(context, build, ttl = 60) {
 }
 
 export function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: {
+  return new Response(JSON.stringify(rewriteImageData(data)), { status, headers: {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': status >= 400 ? 'no-store' : 'public, max-age=0, must-revalidate',
     'Access-Control-Allow-Origin': '*',
