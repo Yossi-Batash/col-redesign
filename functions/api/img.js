@@ -3,7 +3,8 @@ import { normalizeApprovedImageUrl } from '../_lib/image-proxy.js';
 const CACHE_TTL = 60 * 60 * 24 * 7;
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-export async function onRequestGet({ request, waitUntil }) {
+export async function onRequestGet(context) {
+  const { request } = context;
   const requestUrl = new URL(request.url);
   const raw = requestUrl.searchParams.get('url') || '';
   const sourceUrl = normalizeApprovedImageUrl(raw);
@@ -62,7 +63,7 @@ export async function onRequestGet({ request, waitUntil }) {
     if (cache) {
       try {
         const cached = response.clone();
-        if (typeof waitUntil === 'function') waitUntil(cache.put(cacheKey, cached));
+        if (typeof context.waitUntil === 'function') context.waitUntil(cache.put(cacheKey, cached));
         else await cache.put(cacheKey, cached);
       } catch (error) {
         console.error('COL image cache write failed:', error);
