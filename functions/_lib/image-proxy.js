@@ -7,7 +7,7 @@ const APPROVED_IMAGE_HOSTS = new Set([
 
 const IMAGE_FIELDS = new Set([
   'image', 'thumbnail', 'img', 'photo', 'poster', 'cover',
-  'logo', 'gallery', 'images', 'photos',
+  'logo', 'gallery', 'images', 'photos', 'thumb', 'thumbnailUrl', 'imageUrl', 'image_url', 'backgroundImage',
 ]);
 
 export function normalizeApprovedImageUrl(raw) {
