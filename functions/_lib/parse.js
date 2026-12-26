@@ -2,6 +2,7 @@
 // Runs inside Cloudflare Pages Functions — zero dependencies, regex only.
 
 const ORIGIN = 'https://col.org.il';
+const APPROVED_IMAGE_HOSTS = new Set(['media.col.org.il','col.org.il','lh3.googleusercontent.com','collive.com']);
 
 import { CATEGORIES } from './categories.js';
 
@@ -265,7 +266,7 @@ export function parseSearchResults(html) {
     const titleAttr = match[1].match(/title=["']([^"']+)["']/i);
     const title = (titleAttr ? stripTags(titleAttr[1]) : stripTags(match[3])).replace(/\s+/g, ' ').trim();
     if (title.length < 5 || title.length > 300 || /^(?:קרא עוד|לכתבה|המשך קריאה)$/i.test(title)) continue;
-    const image = block.match(/<(?:img|source)[^>]*(?:src|data-src|data-lazy-src)=["'](https?:)?(\/\/media\.col\.org\.il[^"']+|[^"']*media\.col\.org\.il[^"']*)["']/i);
+    const image = block.match(/<(?:img|source)[^>]*(?:src|data-src|data-lazy-src)=["'](https?:)?(\/\/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com)[^"']+)["']/i);
     const date = block.match(/<time[^>]*>([\s\S]*?)<\/time>|class=["'][^"']*(?:date|time)[^"']*["'][^>]*>([\s\S]*?)<\//i);
     const excerpt = block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
     seen.add(id);
@@ -346,9 +347,10 @@ function sanitizeBody(html) {
       return href ? `<a href="${href[1]}" target="_blank" rel="noopener">` : '<a>';
     }
     if (t === 'img') {
-      const src = attrs.match(/(?:data-src|data-lazy-src|data-original|src)="(https:\/\/media\.col\.org\.il[^"]+|\/[^"]+)"/i);
+      const src = attrs.match(/(?:data-src|data-lazy-src|data-original|src)="((?:https?:)?\/\/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com)[^"]+|\/[^"]+)"/i);
       const alt = attrs.match(/alt="([^"]*)"/i);
-      const imageUrl = src ? (src[1].startsWith('/') ? ORIGIN + src[1] : src[1]) : '';
+      const rawImageUrl = src?.[1] || '';
+      const imageUrl = rawImageUrl.startsWith('//') ? 'https:' + rawImageUrl : (rawImageUrl.startsWith('/') ? ORIGIN + rawImageUrl : rawImageUrl);
       if (!imageUrl || /banners?_pay(ed)?_links|whats?app|wa[_-]?logo|advert|banner|promo/i.test(imageUrl+' '+(alt?.[1]||''))) return '';
       return '<img src="'+imageUrl+'" alt="'+decodeEntities(alt ? alt[1] : '')+'" loading="lazy">';
     }
@@ -400,7 +402,9 @@ function extractArticleGalleryImages(html) {
   for (const match of scopes.join('\n').matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/gi)) {
     const raw = decodeEntities(match[1]);
     const url = raw.startsWith('//') ? 'https:' + raw : (raw.startsWith('/') ? ORIGIN + raw : raw);
-    if (/^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url)
+    let host='';
+    try { host=new URL(url).hostname.toLowerCase(); } catch {}
+    if (/^https?:\/\//i.test(url) && APPROVED_IMAGE_HOSTS.has(host)
       && !isPromotionalArticleImage(url) && !/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url)
       && !url.toLowerCase().split('?')[0].endsWith('.gif')) urls.push(url);
   }
