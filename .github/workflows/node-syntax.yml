@@ -40,8 +40,10 @@ jobs:
           echo "Running node --check for COL round 3"
           for file in \
             functions/_lib/fetch-col.js \
+            functions/_lib/image-proxy.js \
             functions/_lib/parse.js \
             functions/_lib/widgets.js \
+            functions/api/img.js \
             functions/api/latest.js \
             functions/api/category.js \
             functions/api/article.js \
@@ -88,6 +90,7 @@ jobs:
           echo "GET /api/article?id=184857"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184857&fresh=1" -o /tmp/article-184857.json
           echo "GET /api/article?id=184843"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184843&fresh=1" -o /tmp/article-184843.json
           echo "GET /api/article?id=184847"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=184847&fresh=1" -o /tmp/article-184847.json
+          echo "GET /api/article?id=185214"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/api/article?id=185214&fresh=1" -o /tmp/article-185214.json
           echo "GET PWA PNG icons"; curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/icons/icon-192.png" -o /tmp/icon-192.png
           curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/icons/icon-512.png" -o /tmp/icon-512.png
           curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL "$preview/manifest.webmanifest" -o /tmp/manifest.json
@@ -97,8 +100,10 @@ jobs:
           const fail=message=>{console.error('SMOKE FAILURE:',message);process.exitCode=1;};
           const story=read('story'),maz=read('mazlat'),feed=read('feed'),events=read('events'),latest=read('latest');
           const article27=read('article-184830'),articleExtra=read('article-184833'),manifest=read('manifest');
-          const articleRelatedA=read('article-184857'),articleRelatedB=read('article-184843'),articleRelatedC=read('article-184847');
+          const articleRelatedA=read('article-184857'),articleRelatedB=read('article-184843'),articleRelatedC=read('article-184847'),article185214=read('article-185214');
           const relatedSets=[articleRelatedA.related||[],articleRelatedB.related||[],articleRelatedC.related||[]];
+          const allowedImageHosts=new Set(['media.col.org.il','col.org.il','lh3.googleusercontent.com','collive.com']);
+          const imageSource=value=>{try{const url=new URL(String(value||''),'https://clone.invalid');if(url.pathname!=='/api/img')return '';const source=new URL(url.searchParams.get('url')||'');return source.protocol==='https:'&&allowedImageHosts.has(source.hostname)?source.href:'';}catch{return '';}};
           if(articleRelatedB.tag!=='שמעון זוננפלד'||articleRelatedB.tagUrl!=='/tags/tag/2257'||articleRelatedB.category!==null||articleRelatedB.categoryId!==null)fail('article 184843 must extract its source newsTags label/archive URL without misclassifying the tag as a category');
           if(articleRelatedA.author!=='שמחה'||articleRelatedA.tag!==''||articleRelatedA.category!==null)fail('article 184857 must preserve its editor/byline separately and not invent a category or tag when source newsTags are empty');
           const leakedGalleryIds=['8f668e1707eb6','c792d9d3f5f20','da76349b71c41','49f62599dde4e'];
@@ -110,7 +115,23 @@ jobs:
           const uniqueRelatedLists=new Set(relatedSets.map(items=>items.map(item=>String(item.id)).join(',')));
           if(uniqueRelatedLists.size<2)fail('related article lists for the three sampled articles must be topic-dependent, not one shared latest-news list');
           if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>leakedGalleryIds.some(hash=>String(url).includes(hash)))))fail('feed article galleries contain recommendation-card images');
-          if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>!/^https:\/\/media\.col\.org\.il\//i.test(String(url)))))fail('feed gallery contains a non-COL media URL');
+          if((feed.items||[]).some(item=>(item.gallery||[]).some(url=>!imageSource(url)||!new URL(imageSource(url)).hostname.includes('col.org.il'))))fail('feed gallery images must use the same-origin proxy with an approved source');
+          const imagePayloads=[
+            ...(feed.items||[]).flatMap(item=>[item.image,...(item.gallery||[])]),
+            latest.hero?.image,...(latest.items||[]).map(item=>item.image),...(latest.sidebar||[]).map(item=>item.image),
+            ...(story.items||[]).map(item=>item.image),...(maz.items||[]).map(item=>item.image),
+            article27.image,...(article27.gallery||[]),...(article27.series||[]).map(item=>item.image),
+            article185214.image,...(article185214.gallery||[]),...(article185214.related||[]).map(item=>item.image),
+          ].filter(Boolean);
+          if(imagePayloads.some(value=>!imageSource(value)))fail('every API image field must be rewritten to /api/img with one of the four approved HTTPS hosts');
+          for(const [id,article] of [['184830',article27],['185214',article185214],['184847',articleRelatedC]]){
+            for(const match of String(article.bodyHtml||'').matchAll(/<img\\b[^>]*>/gi)){
+              const src=match[0].match(/\\bsrc=["']([^"']+)["']/i)?.[1]||'';
+              if(!imageSource(src)||!/referrerpolicy=["']no-referrer["']/i.test(match[0]))fail('article '+id+' bodyHtml image must use proxy and no-referrer');
+            }
+          }
+          if(!imageSource(article185214.image)||!/^https:\\/\\/media\\.col\\.org\\.il\\//i.test(imageSource(article185214.image)))fail('article 185214 main image must use the approved media proxy');
+          console.log('IMAGE_PROXY_API_DIAGNOSTICS',JSON.stringify({feedFirst:feed.items?.[0]?.image,hero:latest.hero?.image,article185214:article185214.image,bodyImages:[...(String(article185214.bodyHtml||'').matchAll(/<img\\b[^>]*>/gi))].length,storyImages:(story.items||[]).filter(item=>item.image).length,mazalImages:(maz.items||[]).filter(item=>item.image).length,total:imagePayloads.length}));
           console.log('RELATED_ARTICLE_DIAGNOSTICS',JSON.stringify([[184857,articleRelatedA],[184843,articleRelatedB],[184847,articleRelatedC]].map(([id,item])=>({id,title:item.title,tag:item.tag,category:item.category,categoryId:item.categoryId,related:(item.related||[]).map(x=>({id:x.id,title:x.title,tag:x.tag,category:x.category}))}))));
           console.log('FEED_GALLERY_DIAGNOSTICS',JSON.stringify({withGallery:(feed.items||[]).filter(item=>(item.gallery||[]).length).length,totalImages:(feed.items||[]).reduce((sum,item)=>sum+(item.gallery||[]).length,0),samples:(feed.items||[]).filter(item=>(item.gallery||[]).length).slice(0,8).map(item=>({id:item.id,gallery:item.gallery}))}));
           console.log('FEED_DIAGNOSTICS',JSON.stringify((feed.items||[]).map(({id,title,excerpt,city,dateText})=>({id,title,excerpt,city,dateText}))));
@@ -123,8 +144,8 @@ jobs:
           if(story.items?.some(item=>item.city!==city(item.number)))fail('story episode city mapping mismatch');
           if(story.items?.some(item=>!item.video||!item.videoVerified||!String(item.videoContentType||'').startsWith('video/')))fail('one or more story URLs did not pass HEAD video Content-Type verification');
           const shidduch=(maz.items||[]).filter(item=>item.type==='shidduch');
-          if((maz.items||[]).length!==48||shidduch.length!==45||shidduch.some(item=>!item.image||!/^https:\/\/media\.col\.org\.il\/files\/uploads\//.test(String(item.image))||! /\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(String(item.image))||/(?:share_arrow|sprite|placeholder|logo)/i.test(String(item.image))))fail('All 45 shidduch records must have real media thumbnails');
-          const imageKey=value=>String(value||'').split(/[?#]/)[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\.(jpe?g|png|webp)$/i,'.$1').replace(/\/(?:thumb|thumbnail|small)\//gi,'/').toLowerCase();
+          if((maz.items||[]).length!==48||shidduch.length!==45||shidduch.some(item=>{const source=imageSource(item.image);return !source||!/^https:\/\/media\.col\.org\.il\/files\/uploads\//.test(source)||! /\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(source)||/(?:share_arrow|sprite|placeholder|logo)/i.test(source);}))fail('All 45 shidduch records must have real media thumbnails through the same-origin proxy');
+          const imageKey=value=>{const source=imageSource(value)||String(value||'');return source.split(/[?#]/)[0].replace(/_(?:small|thumb|thumbnail|blur|lowres|lazy)\.(jpe?g|png|webp)$/i,'.$1').replace(/\/(?:thumb|thumbnail|small)\//gi,'/').toLowerCase();};
           const mazalImageKeys=shidduch.map(item=>imageKey(item.image));
           if(new Set(mazalImageKeys).size!==mazalImageKeys.length)fail('Shidduch cards must not reuse the same image');
           if((feed.items||[]).length<3)fail('feed must expose at least three genuine feed items; got '+(feed.items||[]).length);
@@ -172,7 +193,18 @@ jobs:
           console.log('SIDEBAR_DIAGNOSTICS',JSON.stringify(sidebar.map(({label,url,image})=>({label,url,image}))));
           console.log(JSON.stringify({story:story.items.length,verifiedVideos:story.videoVerifiedCount,mazalItems:maz.items?.length,mazalImages:(maz.items||[]).filter(x=>x.image).length,shidduch:shidduch.length,feedItems:feed.items?.length,feedCities:feed.items?.filter(x=>x.city).length,sidebar:sidebar.length,eventsSections:events.sections?.length}));
           NODE
-
+          proxy_path=$(node -e "const a=require('/tmp/article-185214.json');process.stdout.write(a.image||'')")
+          if ! printf '%s' "$proxy_path" | grep -q '^/api/img?url='; then echo "Article 185214 main image is not proxied: $proxy_path"; exit 1; fi
+          echo "GET same-origin image proxy twice (cache check)"
+          curl --retry 3 --retry-all-errors --retry-delay 1 -fsS -D /tmp/image-proxy-first.headers "$preview$proxy_path" -o /tmp/image-proxy.bin
+          curl --retry 3 --retry-all-errors --retry-delay 1 -fsS -D /tmp/image-proxy-second.headers "$preview$proxy_path" -o /dev/null
+          grep -Eiq '^content-type: image/' /tmp/image-proxy-first.headers || { echo "Image proxy did not return an image Content-Type"; cat /tmp/image-proxy-first.headers; exit 1; }
+          grep -Eiq 'cache-control:.*s-maxage=' /tmp/image-proxy-first.headers || { echo "Image proxy is missing long-lived cache headers"; cat /tmp/image-proxy-first.headers; exit 1; }
+          grep -Eiq '^x-image-cache: HIT' /tmp/image-proxy-second.headers || { echo "Second image proxy request was not served from Cache API"; cat /tmp/image-proxy-second.headers; exit 1; }
+          forbidden_status=$(curl -sS -o /dev/null -w '%{http_code}' "$preview/api/img?url=https%3A%2F%2Fexample.com%2Fnot-an-image.jpg")
+          if [ "$forbidden_status" != "400" ]; then echo "Unapproved image host should return 400, got $forbidden_status"; exit 1; fi
+          node -e "const fs=require('fs'),b=fs.readFileSync('/tmp/image-proxy.bin');if(b.length<100)process.exit(1);console.log('IMAGE_PROXY_BYTES',b.length)"
+          
       - name: Browser-check desktop, mobile, first load and carousel
         if: steps.preview.outputs.url != ''
         env:
