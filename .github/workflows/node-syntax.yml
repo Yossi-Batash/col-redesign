@@ -766,6 +766,43 @@ jobs:
             }
             console.log('ARTICLE_RELATED_RESPONSIVE_MATRIX',JSON.stringify(articleResponsiveChecks));
 
+            const imageAuditPage=await context.newPage();
+            await imageAuditPage.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
+            await imageAuditPage.waitForFunction(()=>{
+              const hero=document.querySelector('.home-hero-image img'),feed=document.querySelector('#feedCarouselTrack .feed-slide img');
+              return hero&&feed&&hero.complete&&hero.naturalWidth>0&&feed.complete&&feed.naturalWidth>0;
+            },{timeout:25000});
+            const homeImageAudit=await imageAuditPage.evaluate(()=>{
+              const pick=selector=>{const img=document.querySelector(selector);if(!img)return null;const url=new URL(img.currentSrc||img.src,location.href);return {src:img.getAttribute('src'),path:url.pathname,naturalWidth:img.naturalWidth,referrerPolicy:img.referrerPolicy};};
+              return {hero:pick('.home-hero-image img'),firstFeed:pick('#feedCarouselTrack .feed-slide img'),allExternalImages:[...document.images].filter(img=>/^https?:/.test(img.getAttribute('src')||'')&&new URL(img.src).origin!==location.origin).map(img=>img.src)};
+            });
+            for(const [name,item] of Object.entries({hero:homeImageAudit.hero,firstFeed:homeImageAudit.firstFeed})){
+              if(!item||item.path!=='/api/img'||item.naturalWidth<=0||item.referrerPolicy!=='no-referrer')throw new Error('homepage '+name+' must load through the same-origin image proxy with no-referrer: '+JSON.stringify(item));
+            }
+            if(homeImageAudit.allExternalImages.length)throw new Error('homepage still renders direct external image URLs: '+JSON.stringify(homeImageAudit.allExternalImages));
+            await imageAuditPage.goto(process.env.PREVIEW_URL+'/article/185214',{waitUntil:'domcontentloaded',timeout:45000});
+            await imageAuditPage.waitForFunction(()=>{const img=document.querySelector('.article-hero img');return img&&img.complete&&img.naturalWidth>0;},{timeout:25000});
+            const article185214Image=await imageAuditPage.locator('.article-hero img').evaluate(img=>({path:new URL(img.currentSrc||img.src).pathname,width:img.naturalWidth,referrerPolicy:img.referrerPolicy,caption:img.closest('figure')?.querySelector('figcaption')?.textContent||''}));
+            if(article185214Image.path!=='/api/img'||article185214Image.width<=0||article185214Image.referrerPolicy!=='no-referrer'||!article185214Image.caption.includes('התוכן והתמונה: col.org.il'))throw new Error('article 185214 main image must load through proxy and preserve source credit: '+JSON.stringify(article185214Image));
+            await imageAuditPage.goto(process.env.PREVIEW_URL+'/article/184847',{waitUntil:'domcontentloaded',timeout:45000});
+            await imageAuditPage.waitForFunction(()=>{const imgs=[...document.querySelectorAll('.article-gallery img')];return imgs.length>=3&&imgs.every(img=>img.complete&&img.naturalWidth>0);},{timeout:25000});
+            const galleryProxyAudit=await imageAuditPage.locator('.article-gallery img').evaluateAll(imgs=>imgs.map(img=>({path:new URL(img.currentSrc||img.src).pathname,width:img.naturalWidth,referrerPolicy:img.referrerPolicy})));
+            if(galleryProxyAudit.some(img=>img.path!=='/api/img'||img.width<=0||img.referrerPolicy!=='no-referrer'))throw new Error('article gallery images must load through the proxy without referrer: '+JSON.stringify(galleryProxyAudit));
+            await imageAuditPage.goto(process.env.PREVIEW_URL+'/#/mazal-tov',{waitUntil:'domcontentloaded',timeout:45000});
+            await imageAuditPage.waitForFunction(()=>{const img=document.querySelector('.mazal-grid img');return img&&img.complete&&img.naturalWidth>0;},{timeout:25000});
+            const mazalProxyAudit=await imageAuditPage.locator('.mazal-grid img').first().evaluate(img=>({path:new URL(img.currentSrc||img.src).pathname,width:img.naturalWidth,referrerPolicy:img.referrerPolicy}));
+            if(mazalProxyAudit.path!=='/api/img'||mazalProxyAudit.width<=0||mazalProxyAudit.referrerPolicy!=='no-referrer')throw new Error('Mazal Tov image must load through proxy: '+JSON.stringify(mazalProxyAudit));
+            await imageAuditPage.goto(process.env.PREVIEW_URL+'/#/shluchim-story/17',{waitUntil:'domcontentloaded',timeout:45000});
+            await imageAuditPage.waitForFunction(()=>{const img=document.querySelector('.story-episode-nav button img');return img&&img.complete&&img.naturalWidth>0;},{timeout:25000});
+            const storyProxyAudit=await imageAuditPage.locator('.story-episode-nav button img').first().evaluate(img=>({path:new URL(img.currentSrc||img.src).pathname,width:img.naturalWidth,referrerPolicy:img.referrerPolicy}));
+            if(storyProxyAudit.path!=='/api/img'||storyProxyAudit.width<=0||storyProxyAudit.referrerPolicy!=='no-referrer')throw new Error('Shluchim Story thumbnails must load through proxy: '+JSON.stringify(storyProxyAudit));
+            const fallbackSource=await imageAuditPage.evaluate(async()=>{const data=await fetch('/api/article?id=185214').then(response=>response.json());return new URL(data.image,location.href).searchParams.get('url');});
+            await imageAuditPage.route('**/api/img?url=*',async route=>{if(new URL(route.request().url()).searchParams.get('url')===fallbackSource)await route.fulfill({status:502,contentType:'text/plain',body:'simulated proxy failure'});else await route.continue();});
+            await imageAuditPage.route(fallbackSource,route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jkioAAAAASUVORK5CYII=','base64')}));
+            const fallbackAudit=await imageAuditPage.evaluate(source=>new Promise(resolve=>{const img=document.createElement('img');img.onload=()=>resolve({src:img.src,width:img.naturalWidth,fallback:img.dataset.imageFallback||'',referrerPolicy:img.referrerPolicy});img.onerror=()=>resolve({error:true,src:img.src,fallback:img.dataset.imageFallback||''});document.body.append(img);img.src=source;}),fallbackSource);
+            if(fallbackAudit.error||fallbackAudit.fallback!=='1'||fallbackAudit.width!==1||fallbackAudit.src!==fallbackSource||fallbackAudit.referrerPolicy!=='no-referrer')throw new Error('failed proxy request must fall back to the original image URL: '+JSON.stringify(fallbackAudit));
+            console.log('IMAGE_PROXY_LIVE_AUDIT',JSON.stringify({homeImageAudit,article185214Image,galleryProxyAudit,mazalProxyAudit,storyProxyAudit,fallbackAudit}));
+            await imageAuditPage.close();
             if(errors.length)throw new Error('Browser JavaScript errors: '+errors.join(' | '));
             const productionPage=await context.newPage();
             await productionPage.setViewportSize({width:1920,height:1080});
