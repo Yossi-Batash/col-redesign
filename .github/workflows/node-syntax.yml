@@ -771,14 +771,14 @@ jobs:
             const imageAuditPage=await context.newPage();
             await imageAuditPage.goto(process.env.PREVIEW_URL,{waitUntil:'domcontentloaded',timeout:45000});
             await imageAuditPage.waitForFunction(()=>{
-              const hero=document.querySelector('.home-hero-image img'),feed=document.querySelector('#feedCarouselTrack .feed-slide img');
-              return hero&&feed&&hero.complete&&hero.naturalWidth>0&&feed.complete&&feed.naturalWidth>0;
+              const logo=document.querySelector('.brand-logo'),hero=document.querySelector('.home-hero-image img'),feed=document.querySelector('#feedCarouselTrack .feed-slide img');
+              return logo&&hero&&feed&&logo.complete&&logo.naturalWidth>0&&hero.complete&&hero.naturalWidth>0&&feed.complete&&feed.naturalWidth>0;
             },{timeout:25000});
             const homeImageAudit=await imageAuditPage.evaluate(()=>{
               const pick=selector=>{const img=document.querySelector(selector);if(!img)return null;const url=new URL(img.currentSrc||img.src,location.href);return {src:img.getAttribute('src'),path:url.pathname,naturalWidth:img.naturalWidth,referrerPolicy:img.referrerPolicy};};
-              return {hero:pick('.home-hero-image img'),firstFeed:pick('#feedCarouselTrack .feed-slide img'),allExternalImages:[...document.images].filter(img=>/^https?:/.test(img.getAttribute('src')||'')&&new URL(img.src).origin!==location.origin).map(img=>img.src)};
+              return {logo:pick('.brand-logo'),hero:pick('.home-hero-image img'),firstFeed:pick('#feedCarouselTrack .feed-slide img'),allExternalImages:[...document.images].filter(img=>/^https?:/.test(img.getAttribute('src')||'')&&new URL(img.src).origin!==location.origin).map(img=>img.src)};
             });
-            for(const [name,item] of Object.entries({hero:homeImageAudit.hero,firstFeed:homeImageAudit.firstFeed})){
+            for(const [name,item] of Object.entries({logo:homeImageAudit.logo,hero:homeImageAudit.hero,firstFeed:homeImageAudit.firstFeed})){
               if(!item||item.path!=='/api/img'||item.naturalWidth<=0||item.referrerPolicy!=='no-referrer')throw new Error('homepage '+name+' must load through the same-origin image proxy with no-referrer: '+JSON.stringify(item));
             }
             if(homeImageAudit.allExternalImages.length)throw new Error('homepage still renders direct external image URLs: '+JSON.stringify(homeImageAudit.allExternalImages));
