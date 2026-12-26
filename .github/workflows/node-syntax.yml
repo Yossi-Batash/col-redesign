@@ -203,6 +203,8 @@ jobs:
           grep -Eiq '^x-image-cache: HIT' /tmp/image-proxy-second.headers || { echo "Second image proxy request was not served from Cache API"; cat /tmp/image-proxy-second.headers; exit 1; }
           forbidden_status=$(curl -sS -o /dev/null -w '%{http_code}' "$preview/api/img?url=https%3A%2F%2Fexample.com%2Fnot-an-image.jpg")
           if [ "$forbidden_status" != "400" ]; then echo "Unapproved image host should return 400, got $forbidden_status"; exit 1; fi
+          http_status=$(curl -sS -o /dev/null -w '%{http_code}' "$preview/api/img?url=http%3A%2F%2Fmedia.col.org.il%2Ffiles%2Fuploads%2Ftest.jpg")
+          if [ "$http_status" != "400" ]; then echo "HTTP source URLs must be rejected, got $http_status"; exit 1; fi
           node -e "const fs=require('fs'),b=fs.readFileSync('/tmp/image-proxy.bin');if(b.length<100)process.exit(1);console.log('IMAGE_PROXY_BYTES',b.length)"
           
       - name: Browser-check desktop, mobile, first load and carousel
