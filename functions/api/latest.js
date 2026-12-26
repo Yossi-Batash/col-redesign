@@ -1,6 +1,7 @@
 import { fetchCol, jsonResponse, errorResponse, cachedEndpoint } from '../_lib/fetch-col.js';
 import { parseList, parseNewsSitemap, parseArticle } from '../_lib/parse.js';
 import { parseSidebar, parseShluchimStory } from '../_lib/widgets.js';
+import { imageProxyUrl } from '../_lib/image-proxy.js';
 
 export async function onRequestGet(context) {
   try {
@@ -20,7 +21,7 @@ export async function onRequestGet(context) {
         const article=sidebarArticles.get(String(item.id));
         if(!article)continue;
         if(article.title){item.title=article.title;const prefix=String(item.label||'').split(':')[0];item.label=prefix+': '+article.title;}
-        if(!item.image)item.image=article.image||article.gallery?.[0]||null;
+        if(!imageProxyUrl(item.image))item.image=article.image||article.gallery?.[0]||null;
       }
       const hero=parsed.hero?{...parsed.hero,datePublished:parsed.hero.datePublished||dates.get(String(parsed.hero.id))||''}:null;
       return jsonResponse({

@@ -2,6 +2,7 @@
 // Runs inside Cloudflare Pages Functions — zero dependencies, regex only.
 
 const ORIGIN = 'https://col.org.il';
+const APPROVED_IMAGE_HOSTS = new Set(['media.col.org.il','col.org.il','lh3.googleusercontent.com','collive.com']);
 
 import { CATEGORIES } from './categories.js';
 
@@ -205,7 +206,7 @@ export function parseSwiperFeedSlides(html) {
     const nearestDate=dateMatches.map(value=>({index:value.index,text:value[0]})).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
     const imageMatches=[...context.matchAll(/<(?:img|source)\b[^>]*(?:data-src|data-lazy-src|data-original|src)=["']([^"']+)["'][^>]*>/gi)];
     const nearestImage=imageMatches.map(value=>({index:value.index,url:value[1]}))
-      .filter(value=>/media\.col\.org\.il|\/files\/uploads\//i.test(value.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(value.url))
+      .filter(value=>/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com|\/files\/uploads\/)/i.test(value.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite|placeholder)/i.test(value.url))
       .sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
     let image=item.image||nearestImage?.url||'';
     if(image.startsWith('//'))image='https:'+image;else if(image.startsWith('/'))image=ORIGIN+image;
@@ -235,7 +236,7 @@ export function parseFlashList(html) {
     const contextStart=Math.max(0,match.index-2200),contextEnd=Math.min(top.length,re.lastIndex+1600);
     const context=top.slice(contextStart,contextEnd);
     const imageTags=[...context.matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/gi)];
-    const nearest=imageTags.map(item=>({index:item.index,url:item[1]})).filter(item=>/media\.col\.org\.il|\/files\/uploads\//i.test(item.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite)/i.test(item.url)).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
+    const nearest=imageTags.map(item=>({index:item.index,url:item[1]})).filter(item=>/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com|\/files\/uploads\/)/i.test(item.url)&&!/(?:logo|whatsapp|advert|banner|promo|sprite)/i.test(item.url)).sort((a,b)=>Math.abs(a.index-(match.index-contextStart))-Math.abs(b.index-(match.index-contextStart)))[0];
     let image=nearest?.url||'';
     if(image.startsWith('//'))image='https:'+image;else if(image.startsWith('/'))image=ORIGIN+image;
     if(!/^https?:\/\//i.test(image))continue;
@@ -265,7 +266,7 @@ export function parseSearchResults(html) {
     const titleAttr = match[1].match(/title=["']([^"']+)["']/i);
     const title = (titleAttr ? stripTags(titleAttr[1]) : stripTags(match[3])).replace(/\s+/g, ' ').trim();
     if (title.length < 5 || title.length > 300 || /^(?:קרא עוד|לכתבה|המשך קריאה)$/i.test(title)) continue;
-    const image = block.match(/<(?:img|source)[^>]*(?:src|data-src|data-lazy-src)=["'](https?:)?(\/\/media\.col\.org\.il[^"']+|[^"']*media\.col\.org\.il[^"']*)["']/i);
+    const image = block.match(/<(?:img|source)[^>]*(?:src|data-src|data-lazy-src)=["'](https?:)?(\/\/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com)[^"']+)["']/i);
     const date = block.match(/<time[^>]*>([\s\S]*?)<\/time>|class=["'][^"']*(?:date|time)[^"']*["'][^>]*>([\s\S]*?)<\//i);
     const excerpt = block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
     seen.add(id);
@@ -346,9 +347,10 @@ function sanitizeBody(html) {
       return href ? `<a href="${href[1]}" target="_blank" rel="noopener">` : '<a>';
     }
     if (t === 'img') {
-      const src = attrs.match(/(?:data-src|data-lazy-src|data-original|src)="(https:\/\/media\.col\.org\.il[^"]+|\/[^"]+)"/i);
+      const src = attrs.match(/(?:data-src|data-lazy-src|data-original|src)="((?:https?:)?\/\/(?:media\.col\.org\.il|col\.org\.il|lh3\.googleusercontent\.com|collive\.com)[^"]+|\/[^"]+)"/i);
       const alt = attrs.match(/alt="([^"]*)"/i);
-      const imageUrl = src ? (src[1].startsWith('/') ? ORIGIN + src[1] : src[1]) : '';
+      const rawImageUrl = src?.[1] || '';
+      const imageUrl = rawImageUrl.startsWith('//') ? 'https:' + rawImageUrl : (rawImageUrl.startsWith('/') ? ORIGIN + rawImageUrl : rawImageUrl);
       if (!imageUrl || /banners?_pay(ed)?_links|whats?app|wa[_-]?logo|advert|banner|promo/i.test(imageUrl+' '+(alt?.[1]||''))) return '';
       return '<img src="'+imageUrl+'" alt="'+decodeEntities(alt ? alt[1] : '')+'" loading="lazy">';
     }
@@ -400,7 +402,9 @@ function extractArticleGalleryImages(html) {
   for (const match of scopes.join('\n').matchAll(/<(?:img|source)\b[^>]*(?:src|data-src|data-lazy-src|data-original)=["']([^"']+)["'][^>]*>/gi)) {
     const raw = decodeEntities(match[1]);
     const url = raw.startsWith('//') ? 'https:' + raw : (raw.startsWith('/') ? ORIGIN + raw : raw);
-    if (/^https?:\/\//i.test(url) && /media\.col\.org\.il/i.test(url)
+    let host='';
+    try { host=new URL(url).hostname.toLowerCase(); } catch {}
+    if (/^https?:\/\//i.test(url) && APPROVED_IMAGE_HOSTS.has(host)
       && !isPromotionalArticleImage(url) && !/(?:c0d9ca76|dd419b2a|4a6cc7c8|f483ad18|1abbf90e|fb8902d8|6ce7c830|484496fc|e1f6eac1)/i.test(url)
       && !url.toLowerCase().split('?')[0].endsWith('.gif')) urls.push(url);
   }
